@@ -43,7 +43,14 @@ export function LivePanel({ onJourney, onPick }: { onJourney: (vid: string) => v
   const [webPage, setWebPage] = useState(0);
   useEffect(() => {
     let live = true;
-    const load = () => api<Live>(`/admin/live?app_page=${appPage}&web_page=${webPage}`).then((r) => { if (live) setD(r); }).catch(() => {});
+    const load = () => api<Partial<Live>>(`/admin/live?app_page=${appPage}&web_page=${webPage}`).then((r) => {
+      if (!live) return;
+      const app = r.app || [], web = r.web || [];
+      setD({
+        minutes: r.minutes ?? 5, page_size: r.page_size || 20,
+        app, web, app_total: r.app_total ?? app.length, web_total: r.web_total ?? web.length,
+      });
+    }).catch(() => {});
     load();
     const t = window.setInterval(load, 15000);
     return () => { live = false; window.clearInterval(t); };
