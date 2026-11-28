@@ -304,3 +304,7 @@
 
 /* Ticks in the dashboard use the brand coral. */
 .adm input[type="checkbox"], .adm-card input[type="checkbox"], .adm-extract input[type="checkbox"] { accent-color: #ff634a; }
+
+/* live panel: one line per opened drop / search, full text on hover */
+.adm-opened { max-width: 260px; }
+.adm-clip { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

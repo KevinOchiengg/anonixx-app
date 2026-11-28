@@ -41,6 +41,7 @@ BOT_RE = re.compile(
     re.I,
 )
 LIVE_MINUTES = 5
+LIVE_PAGE = 20
 
 # Per-IP budget so one script can't flood the collection. In memory: resets on a
 # restart, and Render runs a single instance, which is all this needs.
@@ -463,20 +464,28 @@ def _teaser(d) -> str:
 
 
 @router.get("/admin/live", summary="Who is here right now: site visitors and app users (super admin)")
-async def live_now(admin_id: str = Depends(require_super_admin), db=Depends(get_database)):
+async def live_now(
+    app_page: int = Query(0, ge=0),
+    web_page: int = Query(0, ge=0),
+    admin_id: str = Depends(require_super_admin),
+    db=Depends(get_database),
+):
     """Site visitors stay anonymous (a browser id, never an account); app users
     are signed in over the socket, so they come with their account."""
     from app.websockets.events import online_users
 
     now = _now()
-    rows = await db[EVENTS].aggregate([
+    facet = await db[EVENTS].aggregate([
         {"$match": {"created_at": {"$gte": now - timedelta(minutes=LIVE_MINUTES)}}},
         {"$sort": {"created_at": 1}},
         {"$group": {"_id": "$vid", "sid": {"$last": "$sid"}, "path": {"$last": "$path"}, "country": {"$last": "$country"},
                     "device": {"$last": "$device"}, "browser": {"$last": "$browser"}, "signed_in": {"$max": "$signed_in"},
                     "last": {"$last": "$created_at"}}},
-        {"$sort": {"last": -1}}, {"$limit": 50},
-    ]).to_list(50)
+        {"$sort": {"last": -1}},
+        {"$facet": {"total": [{"$count": "n"}], "rows": [{"$skip": web_page * LIVE_PAGE}, {"$limit": LIVE_PAGE}]}},
+    ]).to_list(1)
+    rows = facet[0]["rows"] if facet else []
+    web_total = facet[0]["total"][0]["n"] if facet and facet[0]["total"] else 0
     sids = [r["sid"] for r in rows]
     visits = {s["_id"]: s for s in await db[EVENTS].aggregate([
         {"$match": {"sid": {"$in": sids}, "created_at": {"$gte": now - timedelta(hours=6)}}},
@@ -507,7 +516,11 @@ async def live_now(admin_id: str = Depends(require_super_admin), db=Depends(get_
             "searches": [q for q in s.get("searches", []) if q][:5],
         })
 
-    online = online_users()
+    # Only the page being shown is looked up, longest-online first.
+    online_all = online_users()
+    far = now + timedelta(days=1)
+    start = app_page * LIVE_PAGE
+    online = dict(sorted(online_all.items(), key=lambda x: x[1] or far)[start:start + LIVE_PAGE])
     oids = [ObjectId(u) for u in online if ObjectId.is_valid(u)]
     users = {str(u["_id"]): u async for u in db["users"].find({"_id": {"$in": oids}}, {
         "anonymous_name": 1, "username": 1, "created_at": 1, "is_premium": 1, "is_admin": 1,
@@ -519,13 +532,21 @@ async def live_now(admin_id: str = Depends(require_super_admin), db=Depends(get_
             {"$group": {"_id": "$user_id", "n": {"$sum": 1}}},
         ]):
             paid[p["_id"]] = p["n"]
+    seen_by = {}
+    windows = [{"user_id": uid, "viewed_at": {"$gte": since}} for uid, since in online.items() if since]
+    if windows:
+        async for v in db["drop_views"].aggregate([
+            {"$match": {"$or": windows}},
+            {"$group": {"_id": "$user_id", "n": {"$sum": 1}}},
+        ]):
+            seen_by[v["_id"]] = v["n"]
     app = []
     code_of = {v: k for k, v in NAME_BY_CODE.items()}
     for uid, since in online.items():
         u = users.get(uid)
         if not u:
             continue
-        seen = await db["drop_views"].count_documents({"user_id": uid, "viewed_at": {"$gte": since}}) if since else 0
+        seen = seen_by.get(uid, 0)
         app.append({
             "user_id": uid, "name": u.get("anonymous_name") or u.get("username"),
             "country": known_country(u.get("location_country")) or u.get("location_country"),
@@ -536,7 +557,8 @@ async def live_now(admin_id: str = Depends(require_super_admin), db=Depends(get_
             "purchases": paid.get(uid, 0), "coins": u.get("coin_balance", 0), "drops_seen": seen,
         })
     app.sort(key=lambda a: a["since"] or now)
-    return {"minutes": LIVE_MINUTES, "web": web, "app": app[:100], "app_total": len(app)}
+    return {"minutes": LIVE_MINUTES, "page_size": LIVE_PAGE, "web": web, "web_total": web_total,
+            "app": app, "app_total": len(online_all)}
 
 
 @router.get("/admin/insights/country-tastes", summary="What each country opens: kinds and moods (super admin)")
