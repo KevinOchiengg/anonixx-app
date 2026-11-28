@@ -61,7 +61,7 @@ export async function blurredDropCard(source: Buffer, sigma: number = BLUR.media
           }}
         >
           {/* Chat apps crop the card to a centre square, so everything stays inside it. */}
-          <div style={{ display: "flex", fontSize: 36, letterSpacing: 2, color: "#FF634A", fontWeight: 700 }}>anonixx.com</div>
+          <div style={{ display: "flex", fontSize: 40, letterSpacing: 2, color: "#FF634A", fontWeight: 700 }}>Anonixx</div>
           <div style={{ display: "flex", marginTop: 16, fontSize: 60, fontWeight: 700 }}>Be alone for this 🤫</div>
         </div>
       </div>

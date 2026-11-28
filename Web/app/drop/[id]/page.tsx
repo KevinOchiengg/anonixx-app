@@ -23,8 +23,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const title = quote ? `“${quote}”` : "An anonymous confession";
   // Link previews stay content-free: a generic title and a blurred card.
   const share = {
-    title: "Anonixx",
-    // A blank, not empty: an empty one is dropped and apps fall back to the confession text.
+    // Blanks, not empty: empty ones are dropped and apps fall back to the confession text.
+    title: " ",
     description: " ",
     image: `${SITE_URL}/og/drop/${id}`,
   };
