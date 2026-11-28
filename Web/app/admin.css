@@ -308,3 +308,11 @@
 /* live panel: one line per opened drop / search, full text on hover */
 .adm-opened { max-width: 260px; }
 .adm-clip { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* visitor profile */
+.adm-profile { display: grid; gap: 16px; margin-bottom: 12px; }
+.adm-profile h3 { font-size: 14px; margin-bottom: 8px; }
+.adm-fields { display: grid; gap: 8px 16px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.adm-field { display: grid; gap: 2px; min-width: 0; }
+.adm-field > span { overflow-wrap: anywhere; }
+.adm-dropline { display: grid; gap: 2px; padding: 6px 0; border-bottom: 1px solid var(--line); }

@@ -1,7 +1,7 @@
 import { API_URL, deviceTz, getToken, viewerCountry, viewerPlace } from "./api";
 
-/** Anonymous visit tracking for the Visitors page. Random visitor id; sessions end after 30
- * idle minutes. Nothing is sent for Do Not Track, bots or admin pages. Batched as text/plain,
+/** Visit tracking for the Visitors page. Random visitor id, linked to the account when signed in
+ * (super admin only); sessions end after 30 idle minutes. Nothing is sent for Do Not Track, bots or admin pages. Batched as text/plain,
  * with sendBeacon when the tab hides. */
 
 type Ev = Record<string, unknown> & { t: string; p: string };
@@ -92,7 +92,7 @@ export function flush(beacon = false) {
   const place = viewerPlace();
   const body = JSON.stringify({
     vid: i.vid, sid: i.sid, cc: viewerCountry(), rg: place.region, ct: place.city,
-    tz: deviceTz(), in: Boolean(getToken()), events: queue.splice(0, 25),
+    tz: deviceTz(), in: Boolean(getToken()), tk: getToken() || undefined, events: queue.splice(0, 25),
   });
   const url = `${API_URL}/track`;
   try {

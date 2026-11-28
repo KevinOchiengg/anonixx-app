@@ -1,8 +1,9 @@
 """Anonymous website analytics: POST /track (from Web/lib/track.ts) and the super-admin
 Visitors, Live and country views.
 
-Privacy: a visitor is a random browser id, never tied to an account. No IPs, referrer host
-only, search text reduced to known terms. Events kept 180 days, visitors a year. Bots and
+Privacy: a visitor is a random browser id. When the browser is signed in, the visitor is linked
+to that account for the super admin only. No IPs, referrer host only, search text reduced to
+known terms. Events kept 180 days, visitors a year. Bots and
 Do-Not-Track browsers are skipped.
 """
 import asyncio
@@ -135,6 +136,16 @@ def _ref_host(v) -> Optional[str]:
     return host[:100]
 
 
+def _token_user(tk) -> Optional[str]:
+    """The account behind a signed-in browser's token, if the token is valid."""
+    if not isinstance(tk, str) or len(tk) > 2000:
+        return None
+    from app.core.jwt import decode_token
+    payload = decode_token(tk) or {}
+    sub = payload.get("sub")
+    return sub if isinstance(sub, str) and ObjectId.is_valid(sub) else None
+
+
 @router.post("/track", status_code=204, summary="Record anonymous site-visit events (web tracker)")
 async def track(request: Request, db=Depends(get_database)):
     ua = request.headers.get("user-agent", "")
@@ -165,6 +176,7 @@ async def track(request: Request, db=Depends(get_database)):
     region, city = _place(cc, body.get("rg"), body.get("ct"))
     device, browser = _device(ua)
     signed_in = bool(body.get("in"))
+    user_id = _token_user(body.get("tk"))
     tz = valid_tz(body.get("tz"))
     now = _now()
 
@@ -251,6 +263,8 @@ async def track(request: Request, db=Depends(get_database)):
     }
     if signed_in:
         update["$set"]["signed_in"] = True
+    if user_id:
+        update["$set"]["user_id"] = user_id
     if tz:
         update["$set"]["tz"] = tz
     if any(d["type"] == "signup" for d in docs):
@@ -730,7 +744,91 @@ async def visitor_journey(
         {"_id": 0, "vid": 0, "country": 0, "device": 0, "browser": 0},
     ).sort("created_at", -1).limit(300).to_list(300)
     v["vid"] = v.pop("_id")
-    return {"visitor": v, "events": events}
+    return {"visitor": v, "events": events, "profile": await _visitor_profile(db, vid, v)}
+
+
+def _age(dob) -> Optional[int]:
+    if isinstance(dob, str):
+        try:
+            dob = datetime.fromisoformat(dob[:10])
+        except ValueError:
+            return None
+    if not isinstance(dob, datetime):
+        return None
+    today = _now().date()
+    return today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+
+
+async def _drop_cards(db, ids: list[str]) -> list[dict]:
+    oids = [ObjectId(i) for i in ids if ObjectId.is_valid(i)]
+    found = {str(d["_id"]): d async for d in db["drops"].find(
+        {"_id": {"$in": oids}}, {"confession": 1, "content": 1, "kind": 1, "mood_tag": 1, "category": 1})} if oids else {}
+    return [{"id": i, "teaser": _teaser(found.get(i)), "kind": (found.get(i) or {}).get("kind"),
+             "mood": (found.get(i) or {}).get("mood_tag") or (found.get(i) or {}).get("category")} for i in ids if i in found]
+
+
+async def _visitor_profile(db, vid: str, v: dict) -> dict:
+    """Who this visitor is (when signed in), what brought them, what they love and where they are."""
+    # Account: linked by a signed-in visit, or by signing up from this browser.
+    user = None
+    uid = v.get("user_id")
+    if uid and ObjectId.is_valid(uid):
+        user = await db["users"].find_one({"_id": ObjectId(uid)})
+    if not user:
+        user = await db["users"].find_one({"signup_source.vid": vid})
+    account = None
+    if user:
+        uid = str(user["_id"])
+        src = user.get("signup_source") or {}
+        account = {
+            "id": uid, "username": user.get("username"), "anonymous_name": user.get("anonymous_name"),
+            "email": user.get("email"), "gender": user.get("gender"), "age": _age(user.get("date_of_birth")),
+            "country": known_country(user.get("location_country")) or user.get("location_country"),
+            "area": ", ".join(x for x in (user.get("location_estate"), user.get("location_sub_county"), user.get("location_county")) if x) or None,
+            "joined": _aware(user.get("created_at")), "premium": bool(user.get("is_premium")),
+            "coins": user.get("coin_balance", 0), "signed_up_via": src.get("method") or src.get("platform"),
+        }
+
+    # What brought them: the first page, site and campaign of their first visit.
+    first_path = v.get("first_path") or ""
+    m = DROP_PATH.match(first_path)
+    brought = {
+        "site": v.get("first_ref") or "direct", "campaign": (v.get("first_utm") or {}).get("campaign"),
+        "page": first_path or None, "drop": (await _drop_cards(db, [m.group(1)]) or [None])[0] if m else None,
+    }
+
+    # What they love: likes and saves on the account, then drops they stayed on longest.
+    liked, saved = [], []
+    if account:
+        liked = [str(d["_id"]) async for d in db["drops"].find({"liked_by": uid}, {"_id": 1}).sort("_id", -1).limit(8)]
+        saved = [s["drop_id"] async for s in db["saved_drops"].find({"user_id": uid}, {"drop_id": 1}).sort("created_at", -1).limit(8)]
+    lingered = await db[EVENTS].aggregate([
+        {"$match": {"vid": vid, "type": "leave", "path": {"$regex": "^/drop/"}}},
+        {"$group": {"_id": "$path", "ms": {"$sum": "$ms"}}},
+        {"$sort": {"ms": -1}}, {"$limit": 5},
+    ]).to_list(5)
+    stay = {m.group(1): round(r["ms"] / 1000) for r in lingered if (m := DROP_PATH.match(r["_id"]))}
+    totals = await db[EVENTS].aggregate([
+        {"$match": {"vid": vid}},
+        {"$group": {"_id": None, "ms": {"$sum": {"$ifNull": ["$ms", 0]}},
+                    "drops": {"$addToSet": {"$cond": [{"$regexMatch": {"input": "$path", "regex": "^/drop/"}}, "$path", "$$REMOVE"]}},
+                    "searches": {"$addToSet": "$q"}}},
+    ]).to_list(1)
+    t = totals[0] if totals else {}
+    stayed = await _drop_cards(db, list(stay))
+    for c in stayed:
+        c["seconds"] = stay[c["id"]]
+
+    return {
+        "account": account,
+        "brought_by": brought,
+        "loves": {"liked": await _drop_cards(db, liked), "saved": await _drop_cards(db, saved), "stayed_on": stayed},
+        "place": {"country": v.get("country"), "region": v.get("region"), "city": v.get("city"), "tz": v.get("tz"),
+                  "device": v.get("device"), "browser": v.get("browser")},
+        "activity": {"visits": v.get("sessions", 0), "pages": v.get("views", 0), "drops_opened": len(t.get("drops") or []),
+                     "time_on_site": round((t.get("ms") or 0) / 1000), "first_seen": _aware(v.get("first_seen")),
+                     "last_seen": _aware(v.get("last_seen")), "searches": [q for q in (t.get("searches") or []) if q][:10]},
+    }
 
 
 async def ensure_indexes(db) -> None:
@@ -738,3 +836,4 @@ async def ensure_indexes(db) -> None:
     await db[EVENTS].create_index([("type", 1), ("created_at", -1)], background=True)
     await db[EVENTS].create_index([("vid", 1), ("created_at", -1)], background=True)
     await db[VISITORS].create_index([("last_seen", 1)], expireAfterSeconds=365 * 24 * 3600, background=True)
+    await db["users"].create_index([("signup_source.vid", 1)], sparse=True, background=True)
