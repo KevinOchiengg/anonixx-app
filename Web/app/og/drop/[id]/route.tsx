@@ -1,4 +1,5 @@
 import { fetchPublicDrop, teaser } from "@/lib/api";
+import sharp from "sharp";
 import { BLUR, blurredDropCard, ogCard } from "@/lib/ogCard";
 
 export const revalidate = 3600;
@@ -15,18 +16,26 @@ async function fetchImage(url: string): Promise<Buffer | null> {
   }
 }
 
+// The card as a JPEG: about a quarter of the PNG's size, so it loads fast on mobile data.
+async function asJpeg(res: Response): Promise<Response> {
+  const jpg = await sharp(Buffer.from(await res.arrayBuffer())).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
+  return new Response(new Uint8Array(jpg), {
+    headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400" },
+  });
+}
+
 // Every drop shares as a blurred card, so no platform shows (or flags) what it says or shows.
 // Restricted (18+) or missing drops get the plain site card.
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const drop = await fetchPublicDrop(id);
-  if (!drop || drop.restricted) return ogCard(null);
+  if (!drop || drop.restricted) return asJpeg(ogCard(null));
 
   const { post } = drop;
   const media = post.card_image_url || post.cover_url || post.image_url || post.images?.[0];
   const image = media ? await fetchImage(media) : null;
-  if (image) return blurredDropCard(image, BLUR.media);
+  if (image) return asJpeg(await blurredDropCard(image, BLUR.media));
 
   const text = Buffer.from(await ogCard(teaser(post.content, 160) || null).arrayBuffer());
-  return blurredDropCard(text, BLUR.text);
+  return asJpeg(await blurredDropCard(text, BLUR.text));
 }
