@@ -77,12 +77,15 @@ def _stop_ringing(call: dict, db) -> None:
 
 
 async def _people(db, ids) -> dict:
-    """user_id -> {name, avatar} for display. Names are the anonymous ones, never contact details."""
+    """user_id -> {name, avatar, gender} for display. Names are the anonymous ones, never contact details."""
     oids = [ObjectId(i) for i in set(ids) if i and ObjectId.is_valid(i)]
     out = {}
     if oids:
-        async for u in db["users"].find({"_id": {"$in": oids}}, {"anonymous_name": 1, "avatar_url": 1}):
-            out[str(u["_id"])] = {"name": u.get("anonymous_name") or "Anonymous", "avatar_url": u.get("avatar_url")}
+        async for u in db["users"].find({"_id": {"$in": oids}}, {"anonymous_name": 1, "avatar_url": 1, "gender": 1}):
+            out[str(u["_id"])] = {
+                "name": u.get("anonymous_name") or "Anonymous", "avatar_url": u.get("avatar_url"),
+                "gender": u.get("gender") if u.get("gender") in ("male", "female", "nonbinary") else None,
+            }
     return out
 
 
@@ -409,7 +412,7 @@ async def start_direct_call(
 
     await _emit("call_incoming", {
         "call_id": str(call["_id"]), "connection_id": body.connection_id, "video": body.video,
-        "caller_id": current_user_id, "caller_name": me.get("name"), "caller_avatar": me.get("avatar_url"),
+        "caller_id": current_user_id, "caller_name": me.get("name"), "caller_avatar": me.get("avatar_url"), "caller_gender": me.get("gender"),
         "ring_seconds": RING_SECONDS,
     }, [callee_id])
     _push(callee_id, f"{me.get('name', 'Someone')} is calling 📞",

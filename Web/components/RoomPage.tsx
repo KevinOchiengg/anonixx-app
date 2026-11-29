@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { FONTS_HREF, fontStyleById } from "@/lib/chatTheme";
-import { intentLabel, timeLeft } from "@/lib/linkup";
+import { timeLeft } from "@/lib/linkup";
 import { roomThemeById, roomThemeVars } from "@/lib/roomThemes";
 import { ChatBackground } from "@/lib/chatTheme";
 import AppShell from "./AppShell";
@@ -16,7 +16,6 @@ import AgeGate from "./AgeGate";
 import LinkUpSheet from "./LinkUpSheet";
 import { useKnock } from "./KnockPay";
 import Sheet from "./Sheet";
-import KnockClues, { type KnockClue } from "./KnockClues";
 import { Ellipsis, Lock as LockIcon } from "lucide-react";
 import KnockLabel from "./KnockLabel";
 import { askConfirm } from "@/lib/confirm";
@@ -32,7 +31,7 @@ type Preview = {
   post: { id: string; kind: "hookup" | "confession" | null; content: string; hookup: Hookup; live_until: string | null; live: boolean; linkup_count: number } | null;
   connection_id: string | null;
   my_request: { id: string; status: string } | null;
-  incoming_request: (KnockClue & { id: string; pitch: string | null; intents: string[]; media_url: string | null; media_type: string | null }) | null;
+  incoming_request: { id: string } | null;
   linkup_cost: number;
 };
 
@@ -229,7 +228,7 @@ function Inner({ userId, postId }: { userId: string; postId: string | null }) {
     bar = (
       <div className="rm-bar decide">
         <button className="room-cta ghost" disabled={busy} onClick={() => respond(false)}>Decline</button>
-        <button className="room-cta rm-accent" disabled={busy} onClick={() => respond(true)}>{busy ? "…" : "Let In"}</button>
+        <button className="room-cta rm-accent" disabled={busy} onClick={() => respond(true)}>{busy ? "…" : "Accept"}</button>
       </div>
     );
   } else if (p.my_request) {
@@ -252,7 +251,7 @@ function Inner({ userId, postId }: { userId: string; postId: string | null }) {
         <button className="rm-knock" onClick={() => knockIn({ id: post.id, anonymous_name: name })}>
           <KnockLabel name={name} />
         </button>
-        <small>{cost ? `You go straight in. No reply in 7 days and your ${cost} coins come back.` : "Free for you. You go straight in."}</small>
+        <small>{cost ? `They decide. No answer in 7 days, your ${cost} coins come back.` : "Free for you. They decide."}</small>
       </div>
     );
   } else {
@@ -306,10 +305,7 @@ function Inner({ userId, postId }: { userId: string; postId: string | null }) {
 
           {inc ? (
             <section className="rm-card rm-pitch">
-              <div className="rm-label"><span>{name} knocked on your door</span></div>
-              <p>{inc.pitch ? <>&ldquo;{inc.pitch}&rdquo;</> : "No message, just the knock."}</p>
-              <KnockClues k={inc} />
-              {inc.intents.length ? <div className="room-intents">{inc.intents.map((i) => <i key={i}>{intentLabel(i)}</i>)}</div> : null}
+              <div className="rm-label"><span>{name} wants to link up</span></div>
             </section>
           ) : null}
 

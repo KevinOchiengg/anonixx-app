@@ -302,7 +302,7 @@ export default function CoinsScreen({ navigation, route }) {
   useEffect(() => {
     if (!knockFor || walking.current || (balance ?? 0) < (knockFor.cost || LINKUP_COST)) return;
     walking.current = true;
-    payIn(knockFor.id, !!knockFor.viaProfile, !!knockFor.ask).then((r) => {
+    payIn(knockFor.id, !!knockFor.viaProfile).then((r) => {
       if (r.connectionId) navigation.replace('DropChat', { connectionId: r.connectionId, linkedUp: !!r.fresh });
       else if (r.pending) navigation.goBack();
       else walking.current = false;
@@ -342,9 +342,7 @@ export default function CoinsScreen({ navigation, route }) {
       {!!knockFor && (
         <View style={styles.knockBanner}>
           <Text style={styles.knockBannerText}>
-            {knockFor.ask
-              ? `Top up ${knockFor.cost || LINKUP_COST} coins to send your request${knockFor.name ? ` to ${knockFor.name}` : ''}. Coins leave only if they let you in.`
-              : `Top up ${knockFor.cost || LINKUP_COST} coins to link up${knockFor.name ? ` with ${knockFor.name}` : ''}. You go straight in once it's paid.`}
+            {`Top up ${knockFor.cost || LINKUP_COST} coins to knock${knockFor.name ? ` on ${knockFor.name}` : ''}. If they don't let you in within 7 days, your coins come back.`}
           </Text>
         </View>
       )}

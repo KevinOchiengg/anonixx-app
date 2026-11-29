@@ -7,6 +7,7 @@ export type Chat = {
   confession: string | null;
   other_anonymous_name: string;
   other_avatar_url?: string | null;
+  other_gender?: string | null;
   other_user_id?: string;
   other_is_online: boolean;
   unread_count: number;

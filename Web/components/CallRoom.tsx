@@ -62,7 +62,7 @@ function Ava({ p, size }: { p?: Person | null; size: number }) {
   const name = p?.name || "A";
   return (
     <span className="cr-bigava" style={{ width: size, height: size }}>
-      {p?.avatar_url ? <Image src={p.avatar_url} alt="" fill sizes={`${size}px`} /> : <AuthorAvatar name={name} size={size} />}
+      {p?.avatar_url ? <Image src={p.avatar_url} alt="" fill sizes={`${size}px`} /> : <AuthorAvatar seed={p?.user_id} name={name} gender={p?.gender} size={size} />}
     </span>
   );
 }
@@ -78,7 +78,7 @@ function Tile({ label, track, muted, mirror, person }: { label: string; track?: 
   return (
     <div className={`cr-tile${mirror ? " mirror" : ""}`} data-remote={label.startsWith("You") ? undefined : "1"}>
       <div className="cr-video" ref={box} />
-      {!track ? (person?.avatar_url ? <span className="cr-av img"><Image src={person.avatar_url} alt="" width={72} height={72} /></span> : <span className="cr-av"><AuthorAvatar name={label} size={64} /></span>) : null}
+      {!track ? (person?.avatar_url ? <span className="cr-av img"><Image src={person.avatar_url} alt="" width={72} height={72} /></span> : <span className="cr-av"><AuthorAvatar seed={person?.user_id} name={person?.name || label} gender={person?.gender} size={64} /></span>) : null}
       {!track && !label.startsWith("You") ? <span className="cr-camoff">Camera off</span> : null}
       <span className="cr-label">{label}{muted ? " · muted" : ""}</span>
     </div>

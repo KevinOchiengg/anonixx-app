@@ -2,7 +2,7 @@
 import { api } from "./api";
 import type { CallInfo } from "@/components/CallRoom";
 
-export type Person = { user_id?: string; name?: string; avatar_url?: string | null };
+export type Person = { user_id?: string; name?: string; avatar_url?: string | null; gender?: string | null };
 type TokenReply = {
   call_id: string; channel: string; token: string; uid: number; app_id: string;
   kind?: "group" | "direct"; video?: boolean; status?: "ringing" | "active"; ring_seconds?: number; other?: Person;
@@ -14,7 +14,7 @@ export type LiveCall = {
   host?: Person; joined?: boolean; connection_id?: string; incoming?: boolean; other?: Person;
 };
 export type Live = { hosting: LiveCall | null; sessions: LiveCall[]; direct: LiveCall[] };
-export type Participant = { user_id: string; uid: number | null; is_host: boolean; name: string; avatar_url?: string | null };
+export type Participant = { user_id: string; uid: number | null; is_host: boolean; name: string; avatar_url?: string | null; gender?: string | null };
 
 const post = <T>(path: string, body?: unknown) => api<T>(`/drop-calls${path}`, { method: "POST", ...(body ? { body } : {}) });
 

@@ -1,18 +1,10 @@
 /** Small shared pieces for the Rooms messenger: avatar, times, durations, and a chat list row. */
 import React from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { BellOff, Camera, Check, Mic, Pin, Video as VideoIcon, Ban } from 'lucide-react-native';
 import { rs, rf, rp, FONT, SPACING } from '../../utils/responsive';
 import T from '../../utils/theme';
-
-const AVATAR_COLORS = ['#C96F53', '#C97B84', '#D98E4A', '#B56576', '#A8674F'];
-
-export function avatarColorFor(seed) {
-  if (!seed) return AVATAR_COLORS[0];
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  return AVATAR_COLORS[h % AVATAR_COLORS.length];
-}
+import AuthorAvatar from '../common/AuthorAvatar';
 
 function toDate(iso) {
   if (!iso) return null;
@@ -54,12 +46,11 @@ export function duration(sec) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
 }
 
-export function Avatar({ name, url, size = rs(50), online, seed }) {
+export function Avatar({ name, url, size = rs(50), online, seed, gender }) {
   return (
     <View style={{ width: size, height: size }}>
-      <View style={[st.ava, { width: size, height: size, borderRadius: size / 2, backgroundColor: url ? T.avatarBg : avatarColorFor(seed || name) }]}>
-        {url ? <Image source={{ uri: url }} style={StyleSheet.absoluteFill} />
-          : <Text style={[st.avaText, { fontSize: size * 0.4 }]}>{(name || 'A')[0].toUpperCase()}</Text>}
+      <View style={[st.ava, { width: size, height: size, borderRadius: size / 2, backgroundColor: T.avatarBg }]}>
+        <AuthorAvatar uri={url} seed={seed} name={name} gender={gender} />
       </View>
       {online ? <View style={[st.dot, { width: size * 0.26, height: size * 0.26, borderRadius: size * 0.13 }]} /> : null}
     </View>
@@ -90,7 +81,7 @@ export const ChatRow = React.memo(({ item, online, typing, selected, onPress, on
       accessibilityLabel={`${item.other_anonymous_name}${unread ? `, ${item.unread_count} unread` : ''}`}
     >
       <View>
-        <Avatar name={item.other_anonymous_name} url={item.other_avatar_url} online={online} seed={item.other_user_id} />
+        <Avatar name={item.other_anonymous_name} url={item.other_avatar_url} online={online} seed={item.other_user_id} gender={item.other_gender} />
         {selected ? <View style={st.check}><Check size={rs(12)} color="#fff" strokeWidth={2.5} /></View> : null}
       </View>
       <View style={st.body}>
@@ -127,7 +118,6 @@ export const ChatRow = React.memo(({ item, online, typing, selected, onPress, on
 
 export const st = StyleSheet.create({
   ava: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  avaText: { color: '#fff', fontWeight: '800' },
   dot: { position: 'absolute', right: 0, bottom: 0, backgroundColor: T.online, borderWidth: 2, borderColor: T.background },
   row: { flexDirection: 'row', alignItems: 'center', gap: rp(14), paddingHorizontal: SPACING.md, paddingVertical: rp(11) },
   rowSelected: { backgroundColor: T.primaryTint },

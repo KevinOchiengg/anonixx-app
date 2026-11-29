@@ -140,7 +140,7 @@ const CommentItem = React.memo(({
         activeOpacity={0.75}
         accessibilityLabel={`See ${item.anonymous_name || 'their'} profile`}
       >
-        <AuthorAvatar uri={item.avatar_url} seed={item.user_id} name={item.anonymous_name} />
+        <AuthorAvatar uri={item.avatar_url} seed={item.user_id} name={item.anonymous_name} gender={item.gender} />
       </TouchableOpacity>
 
       <Pressable style={st.commentBody} onLongPress={() => onLongPress?.(item, depth)} delayLongPress={350}>

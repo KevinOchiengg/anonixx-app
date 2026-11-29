@@ -3,6 +3,7 @@
  * tab becomes visible again it also asks GET /drop-calls/live, so a call that rang while the
  * socket was down still shows. Accept opens the call right here; decline tells the caller.
  * Mounted once in the root layout. */
+import AuthorAvatar from "@/components/AuthorAvatar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
@@ -15,7 +16,7 @@ import { callsApi, callInfo, QUICK_REPLIES, sendQuickReply } from "@/lib/calls";
 import CallRoom, { type CallInfo } from "./CallRoom";
 import { startCallSound, stopCallSound } from "@/lib/callSounds";
 
-type Ring = { call_id: string; connection_id?: string; caller_name?: string; caller_avatar?: string | null; video?: boolean; ring_seconds?: number };
+type Ring = { call_id: string; connection_id?: string; caller_id?: string; caller_name?: string; caller_avatar?: string | null; caller_gender?: string | null; video?: boolean; ring_seconds?: number };
 
 export default function IncomingCall() {
   const { user } = useAuth();
@@ -71,7 +72,7 @@ export default function IncomingCall() {
       try {
         const live = await callsApi.live();
         const r = live.direct.find((d) => d.incoming && d.status === "ringing");
-        if (r) show({ call_id: r.id, connection_id: r.connection_id, caller_name: r.other?.name, caller_avatar: r.other?.avatar_url, video: r.video });
+        if (r) show({ call_id: r.id, connection_id: r.connection_id, caller_id: r.other?.user_id, caller_name: r.other?.name, caller_avatar: r.other?.avatar_url, caller_gender: r.other?.gender, video: r.video });
       } catch { /* offline */ }
     };
     void check();
@@ -136,7 +137,7 @@ export default function IncomingCall() {
         <small>{ring.video ? <Video {...ico} /> : <Phone {...ico} />}{ring.video ? "Anonixx video call" : "Anonixx voice call"}</small>
         <span className="ic-ring">
           <span className="ic-ava">
-            {ring.caller_avatar ? <Image src={ring.caller_avatar} alt="" fill sizes="112px" /> : name[0].toUpperCase()}
+            {ring.caller_avatar ? <Image src={ring.caller_avatar} alt="" fill sizes="112px" /> : <AuthorAvatar seed={ring.caller_id} name={name} gender={ring.caller_gender} size={112} />}
           </span>
         </span>
         <b>{name}</b>

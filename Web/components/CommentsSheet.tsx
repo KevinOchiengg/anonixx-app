@@ -23,6 +23,7 @@ type Comment = {
   anonymous_name: string;
   user_id?: string | null;
   avatar_url?: string | null;
+  gender?: string | null;
   time_ago: string;
   likes_count: number;
   liked_by_me: boolean;
@@ -47,7 +48,7 @@ type GifItem = { id: string; tiny: string; full: string };
 const mmss = (s: number) => `0:${String(Math.floor(s)).padStart(2, "0")}`;
 const MENTION = /@([A-Za-z0-9_.]{2,30})/g;
 
-function Av({ name, src, small }: { name: string; src?: string | null; small?: boolean }) {
+function Av({ name, src, seed, gender, small }: { name: string; src?: string | null; seed?: string | null; gender?: string | null; small?: boolean }) {
   const n = name || "A";
   if (src) {
     const s = small ? 24 : 36;
@@ -55,7 +56,7 @@ function Av({ name, src, small }: { name: string; src?: string | null; small?: b
   }
   return (
     <span className={`cmt-av${small ? " sm" : ""}`} aria-hidden>
-      <AuthorAvatar name={n} size={small ? 24 : 36} />
+      <AuthorAvatar seed={seed} name={n} gender={gender} size={small ? 24 : 36} />
     </span>
   );
 }
@@ -108,7 +109,7 @@ export default function CommentsSheet({
       );
       if (t.connection_id) { router.push(`/chat/${t.connection_id}`); return; }
       if (!t.post) { setError(`${name} hasn't posted anything to link up on yet.`); return; }
-      await knock({ ...t.post, ask: true });
+      await knock(t.post);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -367,7 +368,7 @@ export default function CommentsSheet({
       <div key={c.id} className={`cmt${depth ? " nested" : ""}`}>
         <div className="cmt-main">
           <button type="button" className="cmt-who" onClick={openWho} disabled={!canOpen} aria-label={`See ${name}'s profile`}>
-            <Av name={name} src={c.avatar_url} small={depth > 0} />
+            <Av name={name} src={c.avatar_url} seed={c.user_id} gender={c.gender} small={depth > 0} />
           </button>
           <div
             className={`cmt-col${menuFor === c.id ? " held" : ""}`}

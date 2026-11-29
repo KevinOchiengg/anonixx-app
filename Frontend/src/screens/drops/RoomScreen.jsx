@@ -24,10 +24,9 @@ import AgeGate from '../../components/drops/AgeGate';
 import { useToast } from '../../components/ui/Toast';
 import { API_BASE_URL } from '../../config/api';
 import { CHAT_FONT_MAP, DEFAULT_CHAT_FONT } from '../../config/fonts';
-import { intentLabel, timeLeft } from '../../config/linkup';
+import { timeLeft } from '../../config/linkup';
 import { roomThemeById } from '../../config/roomThemes';
 import ChatBackground from '../../components/chat/ChatBackground';
-import KnockClues from '../../components/rooms/KnockClues';
 import { knockIn } from '../../utils/knock';
 import KnockLabel from '../../components/feed/KnockLabel';
 
@@ -288,7 +287,7 @@ export default function RoomScreen({ route, navigation }) {
           <Text style={[s.ghostText, { color: th.text }]}>Decline</Text>
         </TouchableOpacity>
         <TouchableOpacity style={[s.accentBtn, { backgroundColor: th.accent, flex: 1 }]} disabled={busy} onPress={() => respond(true)}>
-          {busy ? <ActivityIndicator color={th.bg} size="small" /> : <Text style={[s.accentText, { color: th.bg }]}>Let In</Text>}
+          {busy ? <ActivityIndicator color={th.bg} size="small" /> : <Text style={[s.accentText, { color: th.bg }]}>Accept</Text>}
         </TouchableOpacity>
       </>
     );
@@ -319,7 +318,7 @@ export default function RoomScreen({ route, navigation }) {
           </LinearGradient>
         </TouchableOpacity>
         <Text style={[s.fine, { color: th.muted }]}>
-          {cost ? `You go straight in. No reply in 7 days and your ${cost} coins come back.` : 'Free for you. You go straight in.'}
+          {cost ? `They decide. No answer in 7 days, your ${cost} coins come back.` : 'Free for you. They decide.'}
         </Text>
       </View>
     );
@@ -378,12 +377,7 @@ export default function RoomScreen({ route, navigation }) {
 
           {inc ? (
             <View style={[s.card, { backgroundColor: th.tint, borderColor: th.borderStrong }]}>
-              <Text style={[s.label, { color: th.muted, marginBottom: rp(8) }]}>{name.toUpperCase()} KNOCKED ON YOUR DOOR</Text>
-              <Text style={[s.pitchText, { color: th.text }]}>{inc.pitch ? `“${inc.pitch}”` : 'No message, just the knock.'}</Text>
-              <KnockClues item={inc} onOpenMedia={(m) => setBig({ media_url: m.url, media_type: m.type })} />
-              {!!inc.intents?.length && (
-                <View style={s.chips}>{inc.intents.map((i) => <Text key={i} style={[s.vibe, { borderColor: th.borderStrong, color: th.text }]}>{intentLabel(i)}</Text>)}</View>
-              )}
+              <Text style={[s.label, { color: th.muted }]}>{name.toUpperCase()} WANTS TO LINK UP</Text>
             </View>
           ) : null}
 

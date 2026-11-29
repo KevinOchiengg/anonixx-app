@@ -1470,6 +1470,7 @@ async def add_to_drop_thread(
         "content":        content,
         "anonymous_name": user.get("anonymous_name", "Anonymous"),
         "avatar_url":     user.get("avatar_url"),
+        "gender":         user.get("gender") if user.get("gender") in AUTHOR_GENDERS else None,
         "time_ago":       "just now",
         "likes_count":    0,
         "liked_by_me":    False,
@@ -1519,9 +1520,11 @@ async def get_drop_thread(
         except Exception:
             pass
     avatar_by_id: dict[str, Optional[str]] = {}
+    gender_by_id: dict[str, Optional[str]] = {}
     if author_oids:
-        async for u in db["users"].find({"_id": {"$in": author_oids}}, {"avatar_url": 1}):
+        async for u in db["users"].find({"_id": {"$in": author_oids}}, {"avatar_url": 1, "gender": 1}):
             avatar_by_id[str(u["_id"])] = u.get("avatar_url")
+            gender_by_id[str(u["_id"])] = u.get("gender") if u.get("gender") in AUTHOR_GENDERS else None
 
     def fmt(t):
         d = {
@@ -1530,6 +1533,7 @@ async def get_drop_thread(
             "anonymous_name": t.get("anonymous_name", "Anonymous"),
             "user_id":        t.get("user_id"),   # opens their profile and Room, like a post's author
             "avatar_url":     avatar_by_id.get(t.get("user_id")),
+            "gender":         gender_by_id.get(t.get("user_id")),
             "created_at":     t["created_at"].isoformat(),
             "time_ago":       get_time_ago(t["created_at"]),
             "likes_count":    t.get("likes_count", 0),
@@ -3710,7 +3714,7 @@ async def list_room_visitors(
     avatars = {}
     ids = [ObjectId(u) for u in rows if ObjectId.is_valid(u)]
     if ids:
-        async for u in db["users"].find({"_id": {"$in": ids}}, {"avatar_url": 1, "anonymous_name": 1}):
+        async for u in db["users"].find({"_id": {"$in": ids}}, {"avatar_url": 1, "anonymous_name": 1, "gender": 1}):
             avatars[str(u["_id"])] = u
     me = await db["users"].find_one({"_id": ObjectId(current_user_id)}, {"blocked_user_ids": 1}) or {}
     blocked = set(me.get("blocked_user_ids", []))
@@ -3723,6 +3727,7 @@ async def list_room_visitors(
             "connection_id": str(c["_id"]),
             "anonymous_name": u.get("anonymous_name") or c.get("unlocker_anonymous_name") or "Anonymous",
             "avatar_url": u.get("avatar_url"),
+            "gender": u.get("gender") if u.get("gender") in AUTHOR_GENDERS else None,
             "status": "blocked" if uid in blocked else ("removed" if removed else "inside"),
             "let_in_at": _ensure_aware(c.get("let_in_at") or c["created_at"]).isoformat(),
             "removable_at": None if removed else removable_at_of(c).isoformat(),

@@ -75,7 +75,7 @@ export default function PickChatSheet({ visible, mode = 'open', title, subtitle,
                   onPress={() => (mode === 'open' ? onOpen(item) : null)}
                   disabled={mode === 'call'}
                 >
-                  <Avatar name={item.other_anonymous_name} url={item.other_avatar_url} seed={item.other_user_id} size={rs(46)} />
+                  <Avatar name={item.other_anonymous_name} url={item.other_avatar_url} seed={item.other_user_id} gender={item.other_gender} size={rs(46)} />
                   <Text style={[rowSt.name, { flex: 1 }]} numberOfLines={1}>{item.other_anonymous_name}</Text>
                   {mode === 'call' ? (
                     <View style={s.callBtns}>

@@ -1,7 +1,7 @@
-"""Knocks: one tap pays the Link Up fee and opens the poster's Room chat straight away.
-If the poster never replies within REFUND_AFTER (7 days, the same as a hookup's lifetime) the coins
-go back on their own (refund_silent_knocks, run by the hourly cleanup worker), or as soon as the
-hookup is deleted. Mutual knocks connect free."""
+"""Knocks: every knock waits on the owner's list. The Link Up fee is held when it's sent; Let in keeps
+it and opens the chat, while Decline, Cancel, no answer within REQUEST_EXPIRY_DAYS, or the post being
+deleted give it back. After a Let in, the fee is still refunded if the owner never writes within
+REFUND_AFTER (refund_silent_knocks, run by the hourly cleanup worker). Mutual knocks connect free."""
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -31,6 +31,8 @@ from app.websockets.unlock_requests import (
 )
 
 router = APIRouter(prefix="/unlock-requests", tags=["Unlock Requests"])
+
+PUBLIC_GENDERS = {"male", "female", "nonbinary"}
 
 
 def now_utc() -> datetime:
@@ -74,8 +76,7 @@ class CreateUnlockRequestBody(BaseModel):
     # Sent from the poster's profile/Room rather than the post itself — the only
     # way to link up on a regular confession, which has no Link up button.
     via_profile: bool = False
-    # Ask first: the knock waits for the owner's yes, and coins leave only when they accept.
-    ask: bool = False
+    ask: bool = False   # ignored: every knock now waits on the owner's list (kept for older app builds)
 
 
 class AcceptAllBody(BaseModel):
@@ -131,12 +132,13 @@ async def _charge_and_complete(req: dict, target_doc: dict, db) -> str:
                 is_origin_author = True
         except Exception:
             pass
-    cost = (
+    held = req.get("held") or 0
+    cost = held or (
         ORIGIN_AUTHOR_UNLOCK_COST if is_origin_author
         else await unlock_cost_for(requester_id, db)
     )
 
-    if cost > 0:
+    if cost > 0 and not held:
         await debit_coins(
             db=db, user_id=requester_id, amount=cost, reason="drop_reveal",
             description=(
@@ -197,9 +199,13 @@ async def _accept_one(request_oid: ObjectId, owner_id: str, db) -> dict:
         )
         return {"error": "payment_failed", "reason": "Something went wrong completing this unlock."}
 
+    held = claimed.get("held") or 0
     await db["drop_unlock_requests"].update_one(
         {"_id": request_oid},
-        {"$set": {"status": "accepted", "responded_at": now_utc(), "connection_id": connection_id}},
+        {"$set": {
+            "status": "accepted", "responded_at": now_utc(), "connection_id": connection_id,
+            **({"paid_in": True, "cost": held, "refunded": False, "refund_due_at": now_utc() + REFUND_AFTER} if held else {}),
+        }},
     )
     await emit_unlock_request_accepted(claimed["requester_id"], {
         "request_id": str(request_oid), "connection_id": connection_id,
@@ -207,7 +213,7 @@ async def _accept_one(request_oid: ObjectId, owner_id: str, db) -> dict:
     await activity.record(db, claimed["requester_id"], "linkup_accepted", actor_id=owner_id,
                           url=f"/room/{owner_id}")
     await send_push_notification(
-        claimed["requester_id"], "You're inside 🔥", "They let you in. The Room is open, go say something.", db,
+        claimed["requester_id"], "Accepted 🔥", "They accepted your knock. The chat is open, say something.", db,
         # Lands on the owner's Room so the visitor gets the "You're inside" moment first.
         data={"type": "linkup_accepted", "connection_id": connection_id, "room_user_id": owner_id,
               "url": f"/room/{owner_id}"},
@@ -324,73 +330,7 @@ async def create_unlock_request(
     if mutual:
         return mutual
 
-    if data.ask:
-        return await _ask(data, doc, owner_id, current_user_id, requester, requester_name, snippet, pitch, intents, peek, rule, db)
-
-    # Pay and walk in. A knock still waiting from before is folded into this one.
-    await db["drop_unlock_requests"].update_many(
-        {"target_id": data.target_id, "requester_id": current_user_id, "status": "pending"},
-        {"$set": {"status": "cancelled", "responded_at": now_utc(), **CLUE_CLEARED}},
-    )
-    req_doc = {
-        "_id": ObjectId(),
-        "target_type": data.target_type,
-        "target_id": data.target_id,
-        "owner_id": owner_id,
-        "requester_id": current_user_id,
-        "requester_anonymous_name": requester_name,
-        "confession_snippet": snippet,
-        "payment_method": "coins",
-        "media_url": data.media_url,
-        "media_type": data.media_type,
-        "media_duration": data.media_duration,
-        "pitch": pitch,
-        "intents": intents,
-        "peek": peek,
-        "voice_url": data.voice_url,
-        "voice_duration": data.voice_duration if data.voice_url else None,
-        "door_rule": rule,
-        "status": "accepting",
-        "connection_id": None,
-        "created_at": now_utc(),
-        "responded_at": None,
-        "expires_at": now_utc() + timedelta(days=REQUEST_EXPIRY_DAYS),
-    }
-    from app.api.v1.drops import unlock_cost_for
-    cost = await unlock_cost_for(current_user_id, db)
-    try:
-        connection_id = await _charge_and_complete(req_doc, doc, db)
-    except ValueError as e:
-        if "insufficient" in str(e).lower():
-            raise HTTPException(status_code=402, detail={
-                "code": "coins_short", "cost": cost, "balance": (requester or {}).get("coin_balance", 0),
-                "message": f"Link Up is {cost} coins. Top up to go in.",
-            })
-        raise HTTPException(status_code=404, detail="User not found.")
-
-    now = now_utc()
-    req_doc.update({
-        "status": "accepted", "paid_in": True, "cost": cost, "connection_id": connection_id, "responded_at": now,
-        "refund_due_at": now + REFUND_AFTER if cost > 0 else None, "refunded": False,
-    })
-    await db["drop_unlock_requests"].insert_one(req_doc)
-    request_id = str(req_doc["_id"])
-    await taste.record_id(db, current_user_id, data.target_id, "knock")   # a knock is the strongest "more like this"
-
-    await emit_unlock_request_accepted(owner_id, {"request_id": request_id, "connection_id": connection_id})
-    await activity.record(db, owner_id, "linkup_in", actor_id=current_user_id, text=pitch,
-                          url=f"/chat/{connection_id}")
-    await send_push_notification(
-        owner_id,
-        f"{requester_name} is in your Room \U0001F525",
-        f"\u201c{pitch}\u201d" if pitch else "They linked up on your post. Say hi.",
-        db,
-        data={"type": "linkup_in", "connection_id": connection_id, "url": f"/chat/{connection_id}"},
-        category="linkup_request",
-        kind="knock",
-    )
-    return {"status": "accepted", "request_id": request_id, "connection_id": connection_id,
-            "room_user_id": owner_id, "cost": cost, "refund_after_hours": int(REFUND_AFTER.total_seconds() // 3600) if cost > 0 else None}
+    return await _ask(data, doc, owner_id, current_user_id, requester, requester_name, snippet, pitch, intents, peek, rule, db)
 
 
 LINK_GAP = timedelta(days=7)
@@ -415,13 +355,13 @@ async def person_link(db, viewer_id: str, other_id: str) -> dict:
 
 
 async def _ask(data, doc, owner_id, requester_id, requester, requester_name, snippet, pitch, intents, peek, rule, db) -> dict:
-    """A knock that waits: the owner accepts (coins are charged then) or declines (nothing is)."""
+    """A knock that waits on the owner's list. The fee is held now and given back unless they let you in."""
     from app.api.v1.drops import unlock_cost_for
     cost = await unlock_cost_for(requester_id, db)
     if cost > (requester or {}).get("coin_balance", 0):
         raise HTTPException(status_code=402, detail={
             "code": "coins_short", "cost": cost, "balance": (requester or {}).get("coin_balance", 0),
-            "message": f"Unlocking is {cost} coins. Top up to send it.",
+            "message": f"Link Up is {cost} coins. Top up to send it.",
         })
     waiting = await db["drop_unlock_requests"].find_one(
         {"target_id": data.target_id, "requester_id": requester_id, "status": "pending", "expires_at": {"$gt": now_utc()}},
@@ -429,6 +369,17 @@ async def _ask(data, doc, owner_id, requester_id, requester, requester_name, sni
     )
     if waiting:
         return {"status": "pending", "request_id": str(waiting["_id"]), "already": True, "cost": cost}
+    if cost > 0:
+        try:
+            await debit_coins(
+                db=db, user_id=requester_id, amount=cost, reason="linkup_hold",
+                description="Knock sent: held until they answer", meta={"drop_id": data.target_id},
+            )
+        except ValueError:
+            raise HTTPException(status_code=402, detail={
+                "code": "coins_short", "cost": cost, "balance": (requester or {}).get("coin_balance", 0),
+                "message": f"Link Up is {cost} coins. Top up to send it.",
+            })
     now = now_utc()
     req_doc = {
         "_id": ObjectId(), "target_type": data.target_type, "target_id": data.target_id,
@@ -438,25 +389,68 @@ async def _ask(data, doc, owner_id, requester_id, requester, requester_name, sni
         "pitch": pitch, "intents": intents, "peek": peek, "voice_url": data.voice_url,
         "voice_duration": data.voice_duration if data.voice_url else None, "door_rule": rule,
         "status": "pending", "connection_id": None, "created_at": now, "responded_at": None,
-        "expires_at": now + timedelta(days=REQUEST_EXPIRY_DAYS),
+        "expires_at": now + timedelta(days=REQUEST_EXPIRY_DAYS), "held": cost,
     }
     await db["drop_unlock_requests"].insert_one(req_doc)
     request_id = str(req_doc["_id"])
     await emit_unlock_request_received(owner_id, {"request_id": request_id, "requester_anonymous_name": requester_name})
     await activity.record(db, owner_id, "linkup_request", actor_id=requester_id, text=pitch, url="/inbox")
     await send_push_notification(
-        owner_id, f"{requester_name} wants in 🔥", "Let them in or decline. Your call.", db,
+        owner_id, f"{requester_name} wants to link up 🔥", "Accept or decline. Your call.", db,
         data={"type": "linkup_request", "request_id": request_id, "url": "/inbox"},
         category="linkup_request", kind="knock",
     )
-    return {"status": "pending", "request_id": request_id, "cost": cost}
+    return {"status": "pending", "request_id": request_id, "cost": cost, "held": cost}
+
+
+async def release_hold(db, request_oid, why: str, any_status: bool = False) -> int:
+    """Give back the fee held on a knock that didn't get in. Returns the coins returned (0 if none).
+    Safe to call more than once; only a closed knock is released unless `any_status`."""
+    match = {"_id": request_oid, "held": {"$gt": 0}, "hold_released": {"$ne": True}}
+    if not any_status:
+        match["status"] = {"$in": ["declined", "cancelled", "expired"]}
+    r = await db["drop_unlock_requests"].find_one_and_update(
+        match, {"$set": {"hold_released": True, "hold_released_at": now_utc()}},
+    )
+    if not r:
+        return 0
+    await credit_coins(
+        db=db, user_id=r["requester_id"], amount=r["held"], reason="linkup_refund",
+        description=f"Knock refunded: {why}", meta={"request_id": str(r["_id"])},
+    )
+    return r["held"]
+
+
+async def _expire_unanswered(db, limit: int = 200, drop_ids: Optional[list] = None) -> int:
+    """Close knocks nobody answered in time (or whose post is gone) and return their held coins."""
+    now = now_utc()
+    closing = {"status": "pending", "target_id": {"$in": drop_ids}} if drop_ids is not None else {"status": "pending", "expires_at": {"$lte": now}}
+    async for r in db["drop_unlock_requests"].find(closing, {"_id": 1}).limit(5000 if drop_ids is not None else limit):
+        await db["drop_unlock_requests"].update_one(
+            {"_id": r["_id"], "status": "pending"},
+            {"$set": {"status": "cancelled" if drop_ids is not None else "expired", "responded_at": now, **CLUE_CLEARED}},
+        )
+    done = 0
+    stuck = {"held": {"$gt": 0}, "hold_released": {"$ne": True}, "status": {"$in": ["declined", "cancelled", "expired"]}}
+    async for r in db["drop_unlock_requests"].find(stuck, {"_id": 1, "requester_id": 1}).limit(limit):
+        coins = await release_hold(db, r["_id"], "no answer")
+        if coins:
+            done += 1
+            await activity.record(db, r["requester_id"], "coins", title="Your coins are back",
+                                  text=f"Your knock wasn't answered, so your {coins} coins were returned.", url="/coins", coins=coins)
+            await send_push_notification(
+                r["requester_id"], "Your coins are back",
+                f"Your knock wasn't answered, so your {coins} coins were returned.", db,
+                data={"type": "linkup_refund", "url": "/coins"},
+            )
+    return done
 
 
 async def refund_silent_knocks(db, limit: int = 200, drop_ids: Optional[list] = None) -> int:
     """Give the coins back on paid knocks where the poster never wrote in the chat: once the
     REFUND_AFTER has passed, or straight away for `drop_ids` (hookup posts being deleted at 7 days)."""
     now = now_utc()
-    done = 0
+    done = await _expire_unanswered(db, limit, drop_ids)
     match = (
         {"paid_in": True, "refunded": False, "target_id": {"$in": drop_ids}, "refund_due_at": {"$ne": None}}
         if drop_ids is not None
@@ -507,6 +501,7 @@ async def _try_mutual(data, doc, owner_id, requester_id, requester_name, pitch, 
         {"_id": reverse["_id"]},
         {"$set": {"status": "accepted", "responded_at": now, "connection_id": connection_id, "mutual": True}},
     )
+    await release_hold(db, reverse["_id"], "it was mutual, so it's free", any_status=True)
     mine = {
         "_id": ObjectId(), "target_type": data.target_type, "target_id": data.target_id,
         "owner_id": owner_id, "requester_id": requester_id, "requester_anonymous_name": requester_name,
@@ -633,11 +628,13 @@ async def list_incoming_requests(
     # Knocker avatars in one query, so the owner sees who's asking.
     requester_ids = {r["requester_id"] for r in rows if r.get("requester_id")}
     requester_avatars: dict[str, Optional[str]] = {}
+    requester_genders: dict[str, Optional[str]] = {}
     requester_rooms: dict[str, dict] = {}
     if requester_ids:
         valid_oids = [ObjectId(rid) for rid in requester_ids if ObjectId.is_valid(rid)]
-        async for u in db["users"].find({"_id": {"$in": valid_oids}}, {"avatar_url": 1}):
+        async for u in db["users"].find({"_id": {"$in": valid_oids}}, {"avatar_url": 1, "gender": 1}):
             requester_avatars[str(u["_id"])] = u.get("avatar_url")
+            requester_genders[str(u["_id"])] = u.get("gender") if u.get("gender") in PUBLIC_GENDERS else None
         # Their Room is their clue: gallery thumbnails right in the inbox row.
         async for cp in db["chat_profiles"].find(
             {"user_id": {"$in": list(requester_ids)}},
@@ -663,6 +660,7 @@ async def list_incoming_requests(
             "confession_snippet": r.get("confession_snippet", ""),
             "requester_id": r["requester_id"],
             "requester_anonymous_name": r.get("requester_anonymous_name", "Anonymous"),
+            "requester_gender": requester_genders.get(r.get("requester_id")),
             "requester_avatar_url": (requester_rooms.get(r.get("requester_id"), {}).get("profile_picture_url")
                                      or requester_avatars.get(r.get("requester_id"))),
             "requester_gallery": [
@@ -691,15 +689,26 @@ async def list_sent_requests(
     after an app restart or a missed socket event."""
     requests = []
     now = now_utc()
-    async for r in db["drop_unlock_requests"].find({"requester_id": current_user_id}) \
-            .sort("created_at", -1).limit(50):
+    rows = await db["drop_unlock_requests"].find({"requester_id": current_user_id}).sort("created_at", -1).limit(50).to_list(50)
+    owner_ids = list({r["owner_id"] for r in rows if ObjectId.is_valid(r.get("owner_id", ""))})
+    owners = {str(u["_id"]): u async for u in db["users"].find(
+        {"_id": {"$in": [ObjectId(i) for i in owner_ids]}}, {"anonymous_name": 1, "avatar_url": 1, "gender": 1})}
+    rooms = {c["user_id"]: c async for c in db["chat_profiles"].find(
+        {"user_id": {"$in": owner_ids}}, {"user_id": 1, "profile_picture_url": 1})}
+    for r in rows:
         status = r["status"]
         if status == "pending" and _ensure_aware(r["expires_at"]) <= now:
             status = "expired"
+        owner = owners.get(r["owner_id"], {})
         requests.append({
             "id": str(r["_id"]),
             "target_type": r["target_type"],
             "target_id": r["target_id"],
+            "owner_id": r["owner_id"],
+            "owner_anonymous_name": owner.get("anonymous_name") or "Anonymous",
+            "owner_avatar_url": rooms.get(r["owner_id"], {}).get("profile_picture_url") or owner.get("avatar_url"),
+            "owner_gender": owner.get("gender") if owner.get("gender") in PUBLIC_GENDERS else None,
+            "held": r.get("held") or 0,
             "confession_snippet": r.get("confession_snippet", ""),
             "status": status,
             "connection_id": r.get("connection_id"),
@@ -735,6 +744,7 @@ async def get_request_status(
         )
         if flipped:
             req = flipped
+            await release_hold(db, oid, "no answer")
 
     return {"status": req["status"], "connection_id": req.get("connection_id")}
 
@@ -807,13 +817,11 @@ async def decline_unlock_request(
     if not req:
         raise HTTPException(status_code=404, detail="Request not found or already handled.")
 
+    back = await release_hold(db, oid, "they passed")
+    note = f"Your {back} coins are back. You can knock again later." if back else "No coins were charged. You can knock again later."
     await emit_unlock_request_declined(req["requester_id"], {"request_id": request_id})
-    await activity.record(db, req["requester_id"], "linkup_declined", title="Not this time",
-                          text="No coins were charged. You can knock again later.")
-    await send_push_notification(
-        req["requester_id"], "Not this time",
-        "No coins were charged. You can knock again later.", db,
-    )
+    await activity.record(db, req["requester_id"], "linkup_declined", title="Not this time", text=note)
+    await send_push_notification(req["requester_id"], "Not this time", note, db)
     return {"declined": True}
 
 
@@ -836,5 +844,6 @@ async def cancel_unlock_request(
     if not req:
         raise HTTPException(status_code=404, detail="Request not found or already handled.")
 
+    back = await release_hold(db, oid, "you took it back")
     await emit_unlock_request_cancelled(req["owner_id"], {"request_id": request_id})
-    return {"cancelled": True}
+    return {"cancelled": True, "refunded": back}

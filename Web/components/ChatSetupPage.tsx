@@ -13,12 +13,10 @@ import {
   FONTS,
   FONTS_HREF,
 } from "@/lib/chatTheme";
-import { intentLabel } from "@/lib/linkup";
 import {
   DEFAULT_ROOM_THEME, roomThemeById,
 } from "@/lib/roomThemes";
 import AppShell from "./AppShell";
-import KnockClues, { type KnockClue } from "./KnockClues";
 import RoomThemePicker, { RoomMini } from "./RoomThemePicker";
 import { askConfirm } from "@/lib/confirm";
 import AuthorAvatar from "./AuthorAvatar";
@@ -51,10 +49,11 @@ const NOTIFY_ROWS: [keyof Notify, string, string][] = [
   ["calls", "Calls", "Incoming and missed calls"],
   ["previews", "Show message text", "Off: notifications say \"New message\" without the words"],
 ];
-type Visitor = { user_id: string; anonymous_name: string; avatar_url: string | null; status: string; let_in_at: string };
+type Visitor = { user_id: string; anonymous_name: string; avatar_url: string | null; gender?: string | null; status: string; let_in_at: string };
 const hourLabel = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: "numeric" });
 
-type Knock = KnockClue & {
+type Knock = {
+  requester_gender?: string | null;
   id: string; requester_id: string; requester_anonymous_name: string; requester_avatar_url: string | null;
   pitch: string | null; intents: string[]; confession_snippet: string; created_at: string;
 };
@@ -395,19 +394,16 @@ function Inner() {
             <div className="u-empty">No one&apos;s at the door. Post something and watch the knocks come in.</div>
           ) : (
             <div>
-              <p className="rs-info">Knocking is free. Let them in and the fee leaves their wallet, once. Decline and nothing moves. You never pay to let someone in. <Link href="/coins">Your wallet and coin history</Link>.</p>
               {knocks.map((k) => (
                 <div className="rs-person" key={k.id}>
-                  <Ava src={k.requester_avatar_url} name={k.requester_anonymous_name || "A"} />
+                  <Ava src={k.requester_avatar_url} name={k.requester_anonymous_name || "A"} seed={k.requester_id} gender={k.requester_gender} />
                   <div className="rs-person-t">
                     <b>{k.requester_anonymous_name || "Anonymous"}</b>
-                    <small>{k.pitch ? `“${k.pitch}”` : "Just knocked"}{k.intents?.length ? ` · ${k.intents.map(intentLabel).join(", ")}` : ""}</small>
-                    <KnockClues k={k} compact />
+                    <small>Wants to link up</small>
                   </div>
                   <div className="rs-person-acts">
-                    <Link href={`/room/${k.requester_id}`}>Peek</Link>
                     <button disabled={busy === k.id} onClick={() => knock(k, false)}>Decline</button>
-                    <button className="a" disabled={busy === k.id} onClick={() => knock(k, true)}>{busy === k.id ? "…" : "Let In"}</button>
+                    <button className="a" disabled={busy === k.id} onClick={() => knock(k, true)}>{busy === k.id ? "…" : "Accept"}</button>
                   </div>
                 </div>
               ))}
@@ -441,7 +437,7 @@ function Inner() {
               {history.length ? <p className="rs-h">History</p> : null}
               {history.map((h) => (
                 <div className="rs-person past" key={h.user_id}>
-                  <Ava src={h.avatar_url} name={h.anonymous_name || "A"} />
+                  <Ava src={h.avatar_url} name={h.anonymous_name || "A"} seed={h.user_id} gender={h.gender} />
                   <div className="rs-person-t">
                     <b>{h.anonymous_name}</b>
                     <small>{h.status === "blocked" ? "Blocked" : "Removed"} · let in {new Date(h.let_in_at).toLocaleDateString([], { day: "numeric", month: "short" })}</small>

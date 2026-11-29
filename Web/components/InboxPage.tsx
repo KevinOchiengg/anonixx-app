@@ -10,18 +10,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { intentLabel } from "@/lib/linkup";
 import { callsApi, callInfo } from "@/lib/calls";
 import { chatsApi, chatTime, type Chat } from "@/lib/chats";
 import AppShell from "./AppShell";
-import KnockClues, { type KnockClue } from "./KnockClues";
 import CallRoom, { type CallInfo } from "./CallRoom";
 import RoomSettingsMenu from "./rooms/RoomSettingsMenu";
 import { CallsPanel, ChatRow, Icon, PickChats } from "./rooms/Messenger";
 import AuthorAvatar from "@/components/AuthorAvatar";
 import { askConfirm } from "@/lib/confirm";
 
-type Req = KnockClue & {
+type Req = {
   id: string;
   target_type: string;
   target_id: string;
@@ -29,13 +27,44 @@ type Req = KnockClue & {
   requester_id: string;
   requester_anonymous_name: string;
   requester_avatar_url?: string | null;
+  requester_gender?: string | null;
   pitch?: string | null;
   intents?: string[];
   media_url?: string | null;
   media_type?: string | null;
   created_at?: string;
 };
-type Sent = { id: string; target_type: string; status: string; connection_id: string | null; target_id: string };
+type Sent = {
+  id: string; target_type: string; status: string; connection_id: string | null; target_id: string;
+  owner_id: string; owner_anonymous_name?: string; owner_avatar_url?: string | null; owner_gender?: string | null;
+};
+
+// A sent knock's status, in one line.
+const SENT_STATUS: Record<string, string> = {
+  pending: "Waiting for them to accept",
+  accepted: "Accepted",
+  declined: "Not accepted · coins back",
+  expired: "No answer · coins back",
+  cancelled: "Cancelled · coins back",
+};
+
+// One person in the knock lists: tap to peek at their Room, actions on the right.
+function Person({ id, name, avatar, gender, meta, children }: { id: string; name?: string; avatar?: string | null; gender?: string | null; meta: string; children: React.ReactNode }) {
+  const router = useRouter();
+  const open = () => router.push(`/room/${id}`);
+  return (
+    <div className="lr-row" role="button" tabIndex={0} onClick={open} onKeyDown={(e) => e.key === "Enter" && open()}>
+      <span className="lr-ava">
+        <span>{avatar ? <Image src={avatar} alt="" width={48} height={48} /> : <AuthorAvatar seed={id} name={name || "A"} gender={gender} size={48} />}</span>
+      </span>
+      <span className="lr-main">
+        <b>{name || "Anonymous"}</b>
+        <small className="muted">{meta}</small>
+      </span>
+      <span className="lr-acts" onClick={(e) => e.stopPropagation()}>{children}</span>
+    </div>
+  );
+}
 type View = "chats" | "knocks" | "sent" | "calls" | "archived";
 type Tab = "chats" | "knocks" | "calls";
 const TABS: [Tab, string][] = [["chats", "Chats"], ["knocks", "Knocks"], ["calls", "Calls"]];
@@ -59,7 +88,7 @@ function Knocks({ view, setView, reqs, sent, reload }: { view: "knocks" | "sent"
     try {
       const d = await api<{ connection_id?: string }>(`/unlock-requests/${r.id}/accept`, { method: "POST" });
       if (d.connection_id) router.push(`/chat/${d.connection_id}`);
-      else { setNote("Let in. They're inside your Room."); reload(); }
+      else { setNote("Accepted. They're inside your Room."); reload(); }
     } catch (e) { setError((e as Error).message || "Could not let them in right now."); } finally { mark(r.id, false); }
   }
   async function decline(r: Req) {
@@ -97,47 +126,27 @@ function Knocks({ view, setView, reqs, sent, reload }: { view: "knocks" | "sent"
           </div>
         ) : (
           <div className="lr-list">
-            <p className="rs-info">Knocking is free. Let them in and their coins move, once. Decline: nothing.</p>
-            {reqs.map((r) => {
-              const b = busy.has(r.id);
-              const open = () => router.push(`/room/${r.requester_id}`);
-              return (
-                <div className="lr-row" key={r.id} role="button" tabIndex={0} onClick={open} onKeyDown={(e) => e.key === "Enter" && open()}>
-                  <span className="lr-ava">
-                    <span>{r.requester_avatar_url ? <Image src={r.requester_avatar_url} alt="" width={48} height={48} /> : <AuthorAvatar seed={r.requester_id} name={r.requester_anonymous_name} size={48} />}</span>
-                  </span>
-                  <span className="lr-main">
-                    <span className="lr-top"><b>{r.requester_anonymous_name || "Anonymous"}</b><time>{chatTime(r.created_at || null)}</time></span>
-                    <span className={`lr-pitch${r.pitch ? "" : " none"}`}>{r.pitch || "knocked on your door"}</span>
-                    {r.intents?.length ? <span className="room-intents">{r.intents.map((i) => <i key={i}>{intentLabel(i)}</i>)}</span> : null}
-                    {r.confession_snippet ? <span className="lr-on">on &ldquo;{r.confession_snippet}&rdquo;</span> : null}
-                    <KnockClues k={r} />
-                    <span className="lr-acts" onClick={(e) => e.stopPropagation()}>
-                      <button className="d" disabled={b} onClick={() => decline(r)}>Decline</button>
-                      <button className="a" disabled={b} onClick={() => accept(r)}>{b ? "…" : "Let In"}</button>
-                    </span>
-                  </span>
-                </div>
-              );
-            })}
+            {reqs.map((r) => (
+              <Person key={r.id} id={r.requester_id} name={r.requester_anonymous_name} avatar={r.requester_avatar_url} gender={r.requester_gender} meta={`Knocked ${chatTime(r.created_at || null)}`}>
+                <button className="d" disabled={busy.has(r.id)} onClick={() => decline(r)}>Decline</button>
+                <button className="a" disabled={busy.has(r.id)} onClick={() => accept(r)}>{busy.has(r.id) ? "…" : "Accept"}</button>
+              </Person>
+            ))}
           </div>
         )
       ) : sent === null ? <p className="muted center">Loading…</p> : sent.length === 0 ? (
-        <div className="u-empty">No knocks yet. Find a post you can&apos;t stop thinking about.</div>
-      ) : sent.map((s) => (
-        <div className="u-sent" key={s.id}>
-          {s.status === "pending" ? (<><b>Waiting for a response…</b><small>Nothing&apos;s charged unless they let you in.</small></>)
-            : s.status === "accepted" ? <b>You&apos;re inside.</b>
-            : s.status === "declined" ? (<><b>They&apos;re not up for it right now</b><small>You can knock again anytime. No coins were spent.</small></>)
-            : (<><b>{s.status === "expired" ? "This confession expired" : s.status[0].toUpperCase() + s.status.slice(1)}</b><small>Gone before they answered. No coins spent.</small></>)}
-          <div className="row">
-            {s.status === "accepted" && s.connection_id ? <Link href={`/chat/${s.connection_id}`} className="pill">Open chat</Link> : null}
-            {s.status === "pending" ? <button className="pill ghost" disabled={busy.has(s.id)} onClick={() => cancel(s)}>Take back knock</button> : null}
-            {s.status === "declined" ? <button className="pill" disabled={busy.has(s.id)} onClick={() => resend(s)}>Knock again</button> : null}
-            <Link href={`/drop/${s.target_id}`} className="pill ghost">View the post</Link>
-          </div>
+        <div className="u-empty">No knocks sent. Found someone you can&apos;t stop thinking about? Knock.</div>
+      ) : (
+        <div className="lr-list">
+          {sent.map((s) => (
+            <Person key={s.id} id={s.owner_id} name={s.owner_anonymous_name} avatar={s.owner_avatar_url} gender={s.owner_gender} meta={SENT_STATUS[s.status] || s.status}>
+              {s.status === "pending" ? <button className="d" disabled={busy.has(s.id)} onClick={() => cancel(s)}>Cancel</button> : null}
+              {s.status === "accepted" && s.connection_id ? <Link className="a" href={`/chat/${s.connection_id}`}>Chat</Link> : null}
+              {s.status === "declined" ? <button className="a" disabled={busy.has(s.id)} onClick={() => resend(s)}>Knock again</button> : null}
+            </Person>
+          ))}
         </div>
-      ))}
+      )}
     </div>
   );
 }

@@ -23,11 +23,11 @@ export const Icon = {
   search: ic(Search), close: ic(X), dots: ic(EllipsisVertical), send: ic(Send), compass: ic(Compass),
 };
 
-export function Ava({ name, url, seed, size = 50, online }: { name?: string; url?: string | null; seed?: string; size?: number; online?: boolean }) {
+export function Ava({ name, url, seed, gender, size = 50, online }: { name?: string; url?: string | null; seed?: string; gender?: string | null; size?: number; online?: boolean }) {
   return (
     <span className="mx-ava" style={{ width: size, height: size }}>
       <span>
-        {url ? <Image src={url} alt="" width={size} height={size} /> : <AuthorAvatar seed={seed} name={name} size={size} />}
+        {url ? <Image src={url} alt="" width={size} height={size} /> : <AuthorAvatar seed={seed} name={name} gender={gender} size={size} />}
       </span>
       {online ? <em /> : null}
     </span>
@@ -42,7 +42,7 @@ export function ChatRow({ c, href, onPrefs, onOpen }: { c: Chat; href?: string; 
   const text = c.last_message || (c.confession ? `“${c.confession}”` : "Say hello");
   const inner = (
     <>
-      <Ava name={c.other_anonymous_name} url={c.other_avatar_url} seed={c.other_user_id} online={c.other_is_online} />
+      <Ava name={c.other_anonymous_name} url={c.other_avatar_url} seed={c.other_user_id} gender={c.other_gender} online={c.other_is_online} />
       <span className="mx-body">
         <span className="mx-top">
           <b>{c.other_anonymous_name}</b>
@@ -122,7 +122,7 @@ export function PickChats({ mode, title, exclude, onClose, onOpen, onCall, extra
               <div className="mx-row" role={mode === "call" ? undefined : "button"} tabIndex={mode === "call" ? undefined : 0}
                 onClick={() => (mode === "open" ? onOpen?.(c) : undefined)}
                 onKeyDown={(e) => { if (e.key === "Enter" && mode === "open") onOpen?.(c); }}>
-                <Ava name={c.other_anonymous_name} url={c.other_avatar_url} seed={c.other_user_id} size={44} />
+                <Ava name={c.other_anonymous_name} url={c.other_avatar_url} seed={c.other_user_id} gender={c.other_gender} size={44} />
                 <span className="mx-body"><b>{c.other_anonymous_name}</b></span>
                 {mode === "call" ? (
                   <span className="mx-callbtns">
@@ -184,7 +184,7 @@ export function CallsPanel({ refreshKey }: { refreshKey: number }) {
       {error ? <div className="err pad">{error}</div> : null}
       {(live?.direct || []).map((c) => (
         <div key={c.id} className="mx-row static">
-          <Ava name={c.other?.name} url={c.other?.avatar_url} seed={c.other?.user_id} />
+          <Ava name={c.other?.name} url={c.other?.avatar_url} seed={c.other?.user_id} gender={c.other?.gender} />
           <span className="mx-body"><b>{c.other?.name || "Anonymous"}</b><small className="hot">{c.video ? "Video" : "Voice"} · {c.status === "ringing" ? (c.incoming ? "calling you" : "ringing") : "on now"}</small></span>
           <button className="mx-end" onClick={() => end(c.id, !!(c.incoming && c.status === "ringing"))} disabled={busy === c.id}>{c.incoming && c.status === "ringing" ? "Decline" : "End"}</button>
         </div>

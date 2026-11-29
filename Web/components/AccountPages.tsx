@@ -1,4 +1,5 @@
 "use client";
+import AuthorAvatar from "@/components/AuthorAvatar";
 import { useKept } from "@/lib/pageMemory";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
@@ -135,7 +136,7 @@ function EditProfileInner() {
         {avatar ? (
           <Image src={avatar} alt="Your photo" width={76} height={76} />
         ) : (
-          <span className="ph">{(original || "?").charAt(0).toUpperCase()}</span>
+          <span className="ph"><AuthorAvatar seed={user.id} name={original} gender={user.gender} size={76} /></span>
         )}
         <div>
           <button type="button" className="btn ghost" disabled={busy} onClick={() => fileRef.current?.click()}>{avatar ? "Change photo" : "Add photo"}</button>

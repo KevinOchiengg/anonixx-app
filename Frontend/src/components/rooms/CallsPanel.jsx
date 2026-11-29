@@ -116,7 +116,7 @@ const CallsPanel = forwardRef(function CallsPanel({ navigation, active, onMissed
     <View>
       {direct.map((c) => (
         <View key={c.id} style={rowSt.row}>
-          <Avatar name={c.other?.name} url={c.other?.avatar_url} seed={c.other?.user_id} />
+          <Avatar name={c.other?.name} url={c.other?.avatar_url} seed={c.other?.user_id} gender={c.other?.gender} />
           <View style={{ flex: 1 }}>
             <Text style={rowSt.name} numberOfLines={1}>{c.other?.name || 'Anonymous'}</Text>
             <Text style={[s.meta, { color: T.primary }]}>{c.video ? 'Video' : 'Voice'} · {c.status === 'ringing' ? (c.incoming ? 'calling you' : 'ringing') : 'on now'}</Text>

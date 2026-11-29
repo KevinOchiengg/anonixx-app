@@ -22,12 +22,10 @@ import { useToast } from '../../components/ui/Toast';
 import { API_BASE_URL } from '../../config/api';
 import { uploadViaBackend } from '../../utils/upload';
 import { CHAT_FONT_OPTIONS, DEFAULT_CHAT_FONT } from '../../config/fonts';
-import { intentLabel } from '../../config/linkup';
 import {
   DEFAULT_ROOM_THEME, roomThemeById,
 } from '../../config/roomThemes';
 import RoomThemePicker, { RoomMini } from '../../components/rooms/RoomThemePicker';
-import KnockClues from '../../components/rooms/KnockClues';
 import AuthorAvatar from '../../components/common/AuthorAvatar';
 
 // What a Knock on this Room must carry (Backend chat_profile.py DOOR_RULES).
@@ -423,20 +421,15 @@ export default function ChatProfileSetupScreen({ navigation, route }) {
               {knocks.map((k) => (
                 <View key={k.id} style={styles.person}>
                   <View style={styles.personAva}>
-                    <AuthorAvatar uri={k.requester_avatar_url} seed={k.requester_id} name={k.requester_anonymous_name} />
+                    <AuthorAvatar uri={k.requester_avatar_url} seed={k.requester_id} name={k.requester_anonymous_name} gender={k.requester_gender} />
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.personName} numberOfLines={1}>{k.requester_anonymous_name || 'Anonymous'}</Text>
-                    <Text style={styles.personSub} numberOfLines={2}>
-                      {k.pitch ? `“${k.pitch}”` : 'Just knocked'}{k.intents?.length ? ` · ${k.intents.map(intentLabel).join(', ')}` : ''}
-                    </Text>
-                    {/* Videos open full size in the Knocks inbox. */}
-                    <KnockClues item={k} onOpenMedia={() => navigation.navigate('UnlockRequestsScreen')} />
+                    <Text style={styles.personSub} numberOfLines={1}>Wants to link up</Text>
                     <View style={styles.personActs}>
-                      <TouchableOpacity style={styles.actBtn} onPress={() => navigation.navigate('Room', { userId: k.requester_id })}><Text style={styles.actText}>Peek</Text></TouchableOpacity>
                       <TouchableOpacity style={styles.actBtn} disabled={personBusy === k.id} onPress={() => handleKnock(k, false)}><Text style={styles.actText}>Decline</Text></TouchableOpacity>
                       <TouchableOpacity style={[styles.actBtn, styles.actPrimary]} disabled={personBusy === k.id} onPress={() => handleKnock(k, true)}>
-                        {personBusy === k.id ? <ActivityIndicator size="small" color="#fff" /> : <Text style={[styles.actText, { color: '#fff' }]}>Let In</Text>}
+                        {personBusy === k.id ? <ActivityIndicator size="small" color="#fff" /> : <Text style={[styles.actText, { color: '#fff' }]}>Accept</Text>}
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -476,7 +469,7 @@ export default function ChatProfileSetupScreen({ navigation, route }) {
               {history.map((h) => (
                 <View key={h.user_id} style={[styles.person, { opacity: 0.85 }]}>
                   <View style={styles.personAva}>
-                    <AuthorAvatar uri={h.avatar_url} seed={h.user_id} name={h.anonymous_name} />
+                    <AuthorAvatar uri={h.avatar_url} seed={h.user_id} name={h.anonymous_name} gender={h.gender} />
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.personName} numberOfLines={1}>{h.anonymous_name}</Text>

@@ -90,22 +90,3 @@
 .lu-voice label small { font-weight: 400; color: var(--muted); }
 .lu-missing { color: var(--rose); }
 
-/* Knock clues on the host side (KnockClues.tsx) */
-.kc { display: grid; gap: 8px; margin: 6px 0; }
-.kc-sig { display: flex; flex-wrap: wrap; gap: 6px; }
-.kc-sig i { font-style: normal; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); color: var(--muted); }
-.kc-sig i.good { background: rgba(52, 211, 153, 0.14); color: #34d399; }
-.kc-sig i.bad { background: rgba(255, 93, 108, 0.16); color: #ff5d6c; }
-.kc-tiles { display: flex; gap: 8px; flex-wrap: wrap; }
-.kc-tile { position: relative; width: 92px; height: 120px; border-radius: 12px; overflow: hidden; background: #000; flex: none; }
-.kc-tile.open { width: 180px; height: 240px; }
-.kc.compact .kc-tile { width: 64px; height: 84px; }
-.kc.compact .kc-tile.open { width: 150px; height: 200px; }
-.kc-tile img, .kc-tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.kc-tile:not(.open) img, .kc-tile:not(.open) video { filter: blur(18px) saturate(0.6); transform: scale(1.15); }
-.kc-veil { position: absolute; inset: 0; display: grid; place-content: center; gap: 2px; border: 0; background: rgba(0, 0, 0, 0.25); color: #fff; cursor: pointer; font: inherit; }
-.kc-veil b { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
-.kc-veil small { font-size: 11px; opacity: 0.85; }
-.kc-voice { display: grid; gap: 4px; }
-.kc-voice small { font-size: 11px; color: var(--muted); }
-.kc-voice audio { width: 100%; max-width: 280px; height: 36px; }

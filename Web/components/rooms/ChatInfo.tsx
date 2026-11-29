@@ -8,7 +8,7 @@ import { Ava, Icon } from "./Messenger";
 import { X } from "lucide-react";
 
 export type InfoConn = {
-  other_anonymous_name: string; other_user_id?: string; other_is_online: boolean; other_avatar_url?: string | null;
+  other_anonymous_name: string; other_user_id?: string; other_is_online: boolean; other_avatar_url?: string | null; other_gender?: string | null;
   is_sender?: boolean; inside_since?: string | null; knock_pitch?: string | null; knock_intents?: string[];
   pinned?: boolean; archived?: boolean; muted_until?: string | null;
 };
@@ -48,7 +48,7 @@ export default function ChatInfo({ id, conn, avatar, onClose, onPrefs, onCall, o
       <div className="ci-top"><button onClick={onClose} aria-label="Close contact info">{Icon.back(20)}</button><b>Contact info</b></div>
       <div className="ci-scroll">
         <div className="ci-hero">
-          <Ava name={name} url={conn.other_avatar_url || avatar} seed={conn.other_user_id} size={104} online={conn.other_is_online} />
+          <Ava name={name} url={conn.other_avatar_url || avatar} seed={conn.other_user_id} gender={conn.other_gender} size={104} online={conn.other_is_online} />
           <h2>{name}</h2>
           <small>{conn.other_is_online ? "online" : "offline"}</small>
           <div className="ci-acts">

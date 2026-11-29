@@ -179,7 +179,7 @@ export default function IncomingCallOverlay({ navigate }) {
               }]}
             />
             <View style={s.ava}>
-              <AuthorAvatar uri={call.caller_avatar} name={name} />
+              <AuthorAvatar uri={call.caller_avatar} seed={call.caller_id} name={name} gender={call.caller_gender} />
             </View>
           </View>
           <Text style={s.name} numberOfLines={1}>{name}</Text>

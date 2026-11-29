@@ -90,7 +90,7 @@ export default function ChatInfoScreen({ route, navigation }) {
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: rp(40) }}>
         <View style={s.hero}>
-          <Avatar name={name} url={avatar} seed={c.other_user_id} size={rs(112)} online={c.other_is_online} />
+          <Avatar name={name} url={avatar} seed={c.other_user_id} gender={c.other_gender} size={rs(112)} online={c.other_is_online} />
           <Text style={s.name}>{name}</Text>
           <Text style={s.presence}>{c.other_is_online ? 'online' : 'offline'}</Text>
           <View style={s.actions}>

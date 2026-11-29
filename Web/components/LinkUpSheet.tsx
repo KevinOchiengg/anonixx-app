@@ -141,7 +141,7 @@ export default function LinkUpSheet({
       setSent(true);
     } catch (e) {
       if (e instanceof ApiError && e.code === "age_verification_required") { setAgeGate(true); return; }
-      setError(e instanceof ApiError && e.status === 402 ? "Top up first, then you go straight in." : (e as Error).message);
+      setError(e instanceof ApiError && e.status === 402 ? "Top up first, then knock." : (e as Error).message);
     } finally {
       setBusy(false);
     }

@@ -28,6 +28,7 @@ import { ReactionLayer, ReactionPicker } from '../../components/calls/CallReacti
 import { activeCall } from '../../utils/activeCall';
 import { nativeCalls } from '../../native/calls';
 import { rs, rf, rp, SPACING, RADIUS, HIT_SLOP } from '../../utils/responsive';
+import AuthorAvatar from '../../components/common/AuthorAvatar';
 import { useToast } from '../../components/ui/Toast';
 import { useSocket } from '../../context/SocketContext';
 import { callsApi, callParams } from '../../services/calls';
@@ -55,11 +56,10 @@ function columnsFor(count) {
   return 4;
 }
 
-function Avatar({ name, url, size }) {
+function Avatar({ person, size }) {
   return (
     <View style={[styles.ava, { width: size, height: size, borderRadius: size / 2 }]}>
-      {url ? <Image source={{ uri: url }} style={StyleSheet.absoluteFill} />
-        : <Text style={[styles.avaInitial, { fontSize: size * 0.38 }]}>{(name || 'A')[0].toUpperCase()}</Text>}
+      <AuthorAvatar uri={person?.avatar_url} seed={person?.user_id} name={person?.name} gender={person?.gender} />
     </View>
   );
 }
@@ -100,7 +100,7 @@ const VideoTile = React.memo(({ uid, person, isLocal, muted, camOff, RtcView, si
       />
     ) : (
       <View style={[StyleSheet.absoluteFill, styles.tileFallback]}>
-        <Avatar name={person?.name} url={person?.avatar_url} size={small ? rs(36) : rs(64)} />
+        <Avatar person={person} size={small ? rs(36) : rs(64)} />
         {!small && !isLocal ? <Text style={styles.camOffText}>Camera off</Text> : null}
       </View>
     )}
@@ -625,7 +625,7 @@ export default function DropCallScreen({ route, navigation }) {
         {mainTile ? (
           <VideoTile {...tileProps(mainTile)} style={styles.mainTile} small />
         ) : (
-          <View style={styles.pipAva}><Avatar name={other?.name} url={other?.avatar_url} size={rs(64)} /></View>
+          <View style={styles.pipAva}><Avatar person={other} size={rs(64)} /></View>
         )}
       </View>
     );
@@ -636,7 +636,7 @@ export default function DropCallScreen({ route, navigation }) {
       <SafeAreaView style={styles.safe} edges={['top', 'left', 'right', 'bottom']}>
         <LinearGradient colors={[T.primaryGlow, 'transparent']} style={StyleSheet.absoluteFill} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 0.5 }} pointerEvents="none" />
         <View style={styles.stage}>
-          <Avatar name={other?.name} url={other?.avatar_url} size={rs(124)} />
+          <Avatar person={other} size={rs(124)} />
           <Text style={styles.stageName} numberOfLines={1}>{other?.name || 'Anonymous'}</Text>
           <Text style={styles.outcomeTitle}>{outcome.title}</Text>
           {outcome.sub ? <Text style={styles.stageStatus}>{outcome.sub}</Text> : null}
@@ -732,7 +732,7 @@ export default function DropCallScreen({ route, navigation }) {
                 }]}
               />
             )}
-            <Avatar name={other?.name} url={other?.avatar_url} size={rs(124)} />
+            <Avatar person={other} size={rs(124)} />
           </View>
           <Text style={styles.stageName} numberOfLines={1}>{other?.name || 'Anonymous'}</Text>
           <Text style={styles.stageStatus}>{phase === 'ringing' ? ringLabel : status}</Text>
@@ -893,7 +893,7 @@ export default function DropCallScreen({ route, navigation }) {
             <ScrollView contentContainerStyle={{ gap: rp(10), paddingBottom: rp(10) }}>
               {people.map((x) => (
                 <View key={x.user_id} style={styles.personRow}>
-                  <Avatar name={x.name} url={x.avatar_url} size={rs(40)} />
+                  <Avatar person={x} size={rs(40)} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.personName} numberOfLines={1}>{x.name}{x.is_host ? ' · host' : ''}</Text>
                     <Text style={styles.personSub}>{x.uid && remoteMuted[x.uid] ? 'Muted' : 'Connected'}</Text>
@@ -964,7 +964,6 @@ const styles = StyleSheet.create({
   selfPip: { position: 'absolute', right: SPACING.md, top: rp(8), width: rs(96), height: rs(132), borderRadius: RADIUS.md, overflow: 'hidden', borderWidth: 1, borderColor: T.borderStrong, backgroundColor: T.surface },
 
   ava: { backgroundColor: T.surfaceAlt, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 2, borderColor: T.primaryBorder },
-  avaInitial: { fontFamily: 'DMSans-Bold', color: T.primary },
 
   grid: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', alignItems: 'flex-start' },
   tile: { aspectRatio: 3 / 4, borderWidth: 1, borderColor: T.border, overflow: 'hidden', position: 'relative' },
