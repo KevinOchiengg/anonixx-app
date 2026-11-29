@@ -183,7 +183,7 @@ export async function api<T = unknown>(
   opts: { method?: string; body?: unknown; adult?: boolean } = {},
 ): Promise<T> {
   const headers: Record<string, string> = countryHeader();
-  if (path.startsWith("/auth/") || path.startsWith("/search") || path.startsWith("/ads")) headers["X-Device-Id"] = getDeviceId();
+  if (path.startsWith("/auth/") || path.startsWith("/search") || path.startsWith("/ads") || path.startsWith("/referrals")) headers["X-Device-Id"] = getDeviceId();
   const token = getToken();
   if (token) {
     headers.Authorization = `Bearer ${token}`;

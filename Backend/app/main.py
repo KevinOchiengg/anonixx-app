@@ -127,6 +127,8 @@ async def _ensure_indexes():
         await db["admin_audit"].create_index([("target_id", 1), ("created_at", -1)], background=True)
         await db["admin_alerts"].create_index([("type", 1), ("created_at", -1)], background=True)
         await db["signup_fingerprints"].create_index([("user_id", 1)], background=True)
+        await db["user_devices"].create_index([("user_id", 1), ("device_hash", 1)], unique=True, background=True)
+        await db["user_devices"].create_index([("device_hash", 1)], background=True)
         await db["drops"].create_index([("moderation_status", 1), ("risk_score", -1)], background=True)
         # Discover: Near (fresh Link Ups by place) and Stories (by kind, newest first).
         await db["drops"].create_index([("kind", 1), ("live_until", 1), ("created_at", -1)], background=True)

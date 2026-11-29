@@ -1,5 +1,5 @@
 """Referrals: get your code, apply a code at signup, credit both sides when onboarding ends."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from datetime import datetime, timezone
 import random
@@ -9,6 +9,7 @@ from bson import ObjectId
 from app.database import get_database
 from app.dependencies import get_current_user_id
 from app.utils.coin_service import credit_coins
+from app.utils.devices import remember_device, shares_device
 
 router = APIRouter(prefix="/referrals", tags=["referrals"])
 
@@ -38,9 +39,11 @@ class ApplyReferralRequest(BaseModel):
 
 @router.get("/my-code")
 async def get_my_referral_code(
+    request:         Request,
     current_user_id: str = Depends(get_current_user_id),
     db               = Depends(get_database),
 ):
+    await remember_device(db, request, current_user_id)   # the device sharing the invite link
     user = await db.users.find_one(
         {"_id": ObjectId(current_user_id)},
         {"referral_code": 1, "username": 1, "anonymous_name": 1},
@@ -121,6 +124,10 @@ async def credit_referral(db, user_id: str) -> bool:
     if not claimed:
         return False
     referrer_id = claimed["referred_by_user_id"]
+    # A second account made on the inviter's own phone or browser earns nothing.
+    if await shares_device(db, user_id, referrer_id):
+        await db.users.update_one({"_id": ObjectId(user_id)}, {"$set": {"referral_blocked": "same_device"}})
+        return False
     current_month = _now().strftime("%Y-%m")
     referrer = await db.users.find_one({"_id": ObjectId(referrer_id)}, {"monthly_ref_count": 1, "monthly_ref_month": 1})
     if not referrer:

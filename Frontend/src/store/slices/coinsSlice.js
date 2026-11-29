@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from '../../config/api';
+import { getDeviceId } from '../../utils/deviceId';
 import { countryHeader } from '../../utils/country';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -123,7 +124,7 @@ export const fetchReferralCode = createAsyncThunk(
   'coins/fetchReferralCode',
   async (_, { rejectWithValue }) => {
     try {
-      const headers = await authHeaders();
+      const headers = { ...(await authHeaders()), 'X-Device-Id': await getDeviceId() };
       const res     = await fetch(`${API_BASE_URL}/api/v1/referrals/my-code`, { headers });
       const data    = await res.json();
       if (!res.ok) return rejectWithValue(data);

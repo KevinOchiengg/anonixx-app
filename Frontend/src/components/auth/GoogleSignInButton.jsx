@@ -11,6 +11,7 @@ import { setBalance } from '../../store/slices/coinsSlice';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { API_BASE_URL, GOOGLE_WEB_CLIENT_ID } from '../../config/api';
+import { getDeviceId } from '../../utils/deviceId';
 import { THEME } from '../../utils/theme';
 import { rs, rf, rp, SPACING, FONT, RADIUS, ICON, INPUT_HEIGHT, BUTTON_HEIGHT, HIT_SLOP } from '../../utils/responsive';
 import { ANONYMOUS_NAME_RE, ANONYMOUS_NAME_HINT, normalizeNameSpaces } from '../../utils/anonymousName';
@@ -37,7 +38,7 @@ const GENDER_OPTIONS = [
 async function postGoogle(body) {
   const res = await fetch(`${API_BASE_URL}/api/v1/auth/google`, {
     method:  'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Device-Id': await getDeviceId() },
     body:    JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));

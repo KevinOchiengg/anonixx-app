@@ -2,6 +2,7 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authAPI } from '../../services/api';
 import { API_BASE_URL } from '../../config/api';
+import { getDeviceId } from '../../utils/deviceId';
 
 // ─── Safe JSON parse ──────────────────────────────────────────
 // Prevents crash when server returns HTML error page or plain text
@@ -21,7 +22,7 @@ export const login = createAsyncThunk(
     try {
       const response = await fetch(`${API_BASE_URL}/api/v1/auth/login`, {
         method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Device-Id': await getDeviceId() },
         body:    JSON.stringify(credentials),
       });
 

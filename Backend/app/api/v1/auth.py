@@ -211,6 +211,8 @@ async def _record_fingerprint(db, request: Request, user_id: str) -> None:
     person (shown to admins as "linked accounts"). Hashes only; expires after 90 days."""
     from app.utils.fingerprint import fingerprint_hash
     from app.utils.geoip import client_ip
+    from app.utils.devices import remember_device
+    await remember_device(db, request, user_id)
     try:
         device = request.headers.get("X-Device-Id") or ""
         ip = client_ip(request)
@@ -315,10 +317,12 @@ async def register(data: RegisterRequest, request: Request, db=Depends(get_datab
 
 
 @router.post("/login", response_model=TokenResponse)
-async def login(data: LoginRequest, db=Depends(get_database)):
+async def login(data: LoginRequest, request: Request, db=Depends(get_database)):
     user = await db["users"].find_one({"email": data.email})
     if not user or not verify_password(data.password, user["password"]):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Incorrect email or password")
+    from app.utils.devices import remember_device
+    await remember_device(db, request, str(user["_id"]))
 
     access_token = create_access_token({"sub": str(user["_id"]), "tv": user.get("token_version", 0)})
     return {
@@ -411,6 +415,8 @@ async def google_auth(data: GoogleAuthRequest, request: Request, db=Depends(get_
                 {"$set": {"google_sub": sub, "updated_at": _now()}},
             )
     if user:
+        from app.utils.devices import remember_device
+        await remember_device(db, request, str(user["_id"]))
         return _session(user, is_new=False)
 
     if not data.date_of_birth and not data.adult_confirmed:
