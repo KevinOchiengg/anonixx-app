@@ -119,6 +119,11 @@ async def _ensure_indexes():
             [("created_at", 1)], expireAfterSeconds=90 * 24 * 3600, background=True
         )
         await visits.ensure_indexes(db)
+        # Hookups are never hidden or veiled (older ones were marked mature for being hookups).
+        await db["drops"].update_many(
+            {"kind": "hookup", "$or": [{"sensitivity": "mature"}, {"blur": True}]},
+            {"$set": {"sensitivity": "general", "blur": False}},
+        )
         from app.utils import activity
         await activity.ensure_indexes(db)
         await db["user_activity_days"].create_index([("user_id", 1), ("day", 1)], background=True)

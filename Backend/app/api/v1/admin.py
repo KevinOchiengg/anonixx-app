@@ -522,7 +522,7 @@ async def edit_admin_drop(
     except Exception:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid drop ID")
 
-    drop = await db["drops"].find_one({"_id": oid}, {"is_admin_drop": 1, "sender_id": 1, "location_detail": 1, "media_url": 1, "media_type": 1})
+    drop = await db["drops"].find_one({"_id": oid}, {"is_admin_drop": 1, "sender_id": 1, "location_detail": 1, "media_url": 1, "media_type": 1, "kind": 1})
     if not drop:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Drop not found")
     if not drop.get("is_admin_drop"):
@@ -544,7 +544,7 @@ async def edit_admin_drop(
 
     if data.mature is not None:
         from app.utils.content_mode import classify_sensitivity
-        extra["blur"] = data.mature
+        extra["blur"] = data.mature and drop.get("kind") != "hookup"   # hookups are never veiled
         extra["sensitivity"] = classify_sensitivity(text, marked_mature=data.mature)
 
     unset: dict = {}

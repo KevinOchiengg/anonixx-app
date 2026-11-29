@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     description,
     alternates: { canonical: `${SITE_URL}/drop/${id}` },
     // Short drops nobody has reacted to are thin pages: keep them out of the index, keep links followed.
-    ...(isThinDrop(post) ? { robots: { index: false, follow: true } } : {}),
+    ...(isThinDrop(post) || post.kind === "hookup" ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       type: "article",
       title: share.title,

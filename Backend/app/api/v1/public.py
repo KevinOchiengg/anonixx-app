@@ -103,7 +103,8 @@ async def public_drop(drop_id: str, db = Depends(get_database)):
 
 @router.get("/sitemap")
 async def public_sitemap(page: int = Query(0, ge=0), db = Depends(get_database)):
-    query = {"$and": [{**_LIVE, **SAFE_FILTER}, _NOT_THIN]}
+    # Hookups stay out of search: they carry a place and an age.
+    query = {"$and": [{**_LIVE, **SAFE_FILTER, "kind": {"$ne": "hookup"}}, _NOT_THIN]}
     total = await db["drops"].count_documents(query)
     rows = await db["drops"].find(query, {"_id": 1, "created_at": 1}) \
         .sort([("created_at", -1), ("_id", -1)]) \

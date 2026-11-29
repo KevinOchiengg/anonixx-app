@@ -864,11 +864,13 @@ async def create_drop(
         "reaction_counts": {r: 0 for r in VALID_REACTIONS},
         "report_count": 0,
         "moderation_status": "visible",   # "visible" | "flagged" | "hidden"
-        "sensitivity": classify_sensitivity(
+        # Hookups are never hidden: everyone, guests too, sees them (curiosity brings sign-ups).
+        "sensitivity": "general" if kind == "hookup" else classify_sensitivity(
             data.confession, data.poll.question if data.poll else None,
-            marked_mature=data.sensitivity == "mature" or kind == "hookup",
+            marked_mature=data.sensitivity == "mature",
         ),
-        "blur": data.sensitivity == "mature",  # the poster ticked it: veiled for every viewer
+        # The poster ticked it: veiled for every viewer. Never on a hookup: those aren't "disturbing".
+        "blur": data.sensitivity == "mature" and kind != "hookup",
         # All drops are always public in the marketplace.
         # target_user_id means "also deliver to this inbox" — not "private only".
         "is_marketplace": True,
@@ -2087,7 +2089,7 @@ async def batch_format_drops(drops: list, current_user_id: Optional[str], db) ->
             "live_until":       _aware(drop["live_until"]).isoformat() if drop.get("live_until") else None,
             "linkup_count":     linkup_counts.get(did, 0) if drop.get("kind") == "hookup" else None,
             "sensitivity":      drop.get("sensitivity", "general"),
-            "blur":             bool(drop.get("blur")),
+            "blur":             bool(drop.get("blur")) and drop.get("kind") != "hookup",
             "intensity":        drop.get("intensity"),
             "media_url":        drop.get("media_url"),
             "media_type":       drop.get("media_type"),
@@ -2590,7 +2592,7 @@ async def edit_drop(
         if violates_policy(text):
             raise HTTPException(status_code=400, detail=MODERATION_ERROR)
         update["confession"] = text
-        update["sensitivity"] = classify_sensitivity(text, marked_mature=drop.get("sensitivity") == "mature")
+        update["sensitivity"] = "general" if drop.get("kind") == "hookup" else classify_sensitivity(text, marked_mature=drop.get("sensitivity") == "mature")
         if drop.get("kind") != "hookup":
             update["topics"] = detect_topics(text) or None
     if data.location_country is not None:

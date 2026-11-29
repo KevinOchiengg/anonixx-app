@@ -226,7 +226,6 @@ export default function GuidedConfession({ navigation, onBack }) {
         },
         theme: 'desire',
         mood_tag: 'longing',
-        sensitivity: 'mature',
         font_style: 'classic',
         publisher_opt_in: false,
       });

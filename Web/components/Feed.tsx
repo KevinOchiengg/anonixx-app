@@ -261,7 +261,8 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
       out.push({ kind: "post", post, first: i === 0 });
       const n = i + 1;
       const next = posts[i + 1];
-      const calm = post.sensitivity !== "mature" && next?.sensitivity !== "mature";
+      // Ads (and promos) only sit between calm posts: never next to mature or hookup posts.
+      const calm = [post, next].every((p) => !p || (p.sensitivity !== "mature" && p.kind !== "hookup"));
       if (!calm) return;
       if (n % LIVE_EVERY === 0 && lives.length > 0 && lIdx < lives.length * 3) {
         const l = lives[lIdx % lives.length];

@@ -101,7 +101,8 @@ export default function Slide({
 
   // Ticked "Mature" by the poster: veiled for everyone until tapped, post by post.
   const [revealed, setRevealed] = useState(false);
-  const mature = post.blur ? !revealed : post.sensitivity === "mature" && !matureOk && !user?.age_verified;
+  // Hookups are never veiled as mature or disturbing.
+  const mature = post.kind === "hookup" ? false : post.blur ? !revealed : post.sensitivity === "mature" && !matureOk && !user?.age_verified;
 
   useEffect(() => {
     if (!active || viewed.current || mature) return;
