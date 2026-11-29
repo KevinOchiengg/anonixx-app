@@ -155,3 +155,8 @@ button.mx-row, a.mx-row, div.mx-row[role="button"] { cursor: pointer; }
 .brand-row { flex: none; display: flex; align-items: center; gap: 8px; height: 34px; padding: 6px 18px 0; text-decoration: none; }
 .brand-row i { width: 8px; height: 8px; border-radius: 50%; background: var(--rose); box-shadow: 0 0 10px var(--rose); }
 .brand-row b { font-size: 11px; font-weight: 800; letter-spacing: 3px; color: var(--rose); opacity: 0.85; }
+.mx-pane { touch-action: pan-y; }
+.mx-pane.from-right { animation: mx-in-right 0.22s ease-out; }
+.mx-pane.from-left { animation: mx-in-left 0.22s ease-out; }
+@keyframes mx-in-right { from { transform: translateX(24px); opacity: 0.4; } to { transform: none; opacity: 1; } }
+@keyframes mx-in-left { from { transform: translateX(-24px); opacity: 0.4; } to { transform: none; opacity: 1; } }

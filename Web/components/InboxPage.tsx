@@ -5,7 +5,7 @@
  * and every Room setting.
  * ?tab=chats|knocks|sent|calls (old connections / requests still work; updates / live / myroom open Chats). */
 import { useKept } from "@/lib/pageMemory";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -247,6 +247,27 @@ export default function InboxPage() {
   }, [chats, inbox, archived, filter, q, view]);
 
   const tab: Tab | null = view === "sent" ? "knocks" : view === "archived" ? null : (view as Tab);
+
+  // Swipe left or right across the list to move between Chats, Knocks and Calls.
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const [slide, setSlide] = useState<"left" | "right" | null>(null);
+  const swipeStart = (e: React.TouchEvent) => {
+    const t = e.target as HTMLElement;
+    swipe.current = searching || !tab || t.closest("input, textarea, .mx-chips") ? null
+      : { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+  const swipeEnd = (e: React.TouchEvent) => {
+    const start = swipe.current;
+    swipe.current = null;
+    if (!start || !tab) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const next = TABS[TABS.findIndex(([k]) => k === tab) + (dx < 0 ? 1 : -1)];
+    if (!next) return;
+    setSlide(dx < 0 ? "right" : "left");
+    setView(next[0]);
+  };
   const counts: Record<Tab, number> = { chats: unreadChats, knocks: reqs?.length || 0, calls: missed };
 
   const right = searching ? null : (
@@ -328,7 +349,7 @@ export default function InboxPage() {
             {TABS.map(([k, label]) => {
               const n = counts[k];
               return (
-                <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setView(k)}>
+                <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => { setSlide(null); setView(k); }}>
                   {label}
                   {n ? <b className={k === "knocks" ? "hot" : ""}>{n > 99 ? "99+" : n}</b> : null}
                 </button>
@@ -337,9 +358,11 @@ export default function InboxPage() {
           </nav>
         )}
         {error ? <div className="err pad">{error}</div> : null}
-        {view === "chats" || view === "archived" ? chatsList : null}
-        {view === "knocks" || view === "sent" ? <Knocks view={view} setView={setView} reqs={reqs} sent={sent} reload={load} /> : null}
-        {view === "calls" ? <CallsPanel refreshKey={callsKey} /> : null}
+        <div className={`mx-pane${slide ? ` from-${slide}` : ""}`} key={tab || view} onTouchStart={swipeStart} onTouchEnd={swipeEnd}>
+          {view === "chats" || view === "archived" ? chatsList : null}
+          {view === "knocks" || view === "sent" ? <Knocks view={view} setView={setView} reqs={reqs} sent={sent} reload={load} /> : null}
+          {view === "calls" ? <CallsPanel refreshKey={callsKey} /> : null}
+        </div>
         {fab && !searching ? <button className="mx-fab" onClick={fab.on} aria-label={fab.label} title={fab.label}>{fab.icon}</button> : null}
       </div>
       {picker === "chat" ? (
