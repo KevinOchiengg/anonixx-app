@@ -490,7 +490,7 @@ export default function CommentsSheet({
             <div className="cmt-join">
               <p>Join the thread. Your name stays hidden.</p>
               <div>
-                <Link href={`/signup?next=${encodeURIComponent(`/drop/${postId}`)}`} className="pill">Join free</Link>
+                <Link href={`/signup?next=${encodeURIComponent(`/drop/${postId}`)}`} className="pill">Join for free</Link>
                 <Link href={`/login?next=${encodeURIComponent(`/drop/${postId}`)}`} className="pill ghost">Log in</Link>
               </div>
             </div>

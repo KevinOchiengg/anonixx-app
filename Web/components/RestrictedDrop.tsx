@@ -34,7 +34,7 @@ export default function RestrictedDrop({ id }: { id: string }) {
             <p>This confession is 18+. Sign in to read it.</p>
             <div className="cta">
               <Link href={`/login?next=/drop/${id}`} className="pill">Sign in</Link>
-              <Link href={`/signup?next=/drop/${id}`} className="pill ghost">Join free</Link>
+              <Link href={`/signup?next=/drop/${id}`} className="pill ghost">Join for free</Link>
             </div>
           </>
         ) : (

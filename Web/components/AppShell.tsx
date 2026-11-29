@@ -50,7 +50,7 @@ export default function AppShell({
               <p>It takes a minute and your name stays hidden.</p>
               <div className="row">
                 <Link href={`/login?next=${encodeURIComponent(path)}`} className="pill">Sign in</Link>
-                <Link href={`/signup?next=${encodeURIComponent(path)}`} className="pill ghost">Join free</Link>
+                <Link href={`/signup?next=${encodeURIComponent(path)}`} className="pill ghost">Join for free</Link>
               </div>
             </div>
           ) : (

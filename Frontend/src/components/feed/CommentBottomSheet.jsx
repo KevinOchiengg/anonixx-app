@@ -914,7 +914,7 @@ export const CommentBottomSheet = React.memo(({
             <View style={st.joinBtns}>
               <TouchableOpacity style={st.joinPrimary} activeOpacity={0.85}
                 onPress={() => { onClose?.(); navigation?.navigate?.('AuthNav', { screen: 'SignUp' }); }}>
-                <Text style={st.joinPrimaryText}>Join free</Text>
+                <Text style={st.joinPrimaryText}>Join for free</Text>
               </TouchableOpacity>
               <TouchableOpacity style={st.joinGhost} activeOpacity={0.85}
                 onPress={() => { onClose?.(); navigation?.navigate?.('AuthNav', { screen: 'Login' }); }}>

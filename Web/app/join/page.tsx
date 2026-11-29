@@ -64,7 +64,7 @@ export default async function Join({ searchParams }: { searchParams: Promise<{ r
         up only if you both want to.
       </p>
       <div className="cta">
-        <Link href={signup} className="pill">Join free</Link>
+        <Link href={signup} className="pill">Join for free</Link>
         {PLAY ? <a href={PLAY} className="pill ghost">Get it on Google Play</a> : null}
         <Link href="/" className="pill ghost">Read confessions first</Link>
       </div>
