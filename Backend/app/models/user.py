@@ -68,7 +68,7 @@ class User(BaseModel):
                 "_id": "user123",
                 "email": "user@echo.com",
                 "username": "johndoe",
-                "anonymous_name": "Quiet Soul 427",
+                "anonymous_name": "Velvet Tease",
                 "interests": ["anxiety", "relationships"],
                 "city": "San Francisco",
                 "age_range": "20s",

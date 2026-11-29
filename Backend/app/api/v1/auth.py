@@ -111,31 +111,35 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm="HS256")
 
 _NAME_ADJECTIVES = [
-    "Quiet", "Gentle", "Brave", "Kind", "Thoughtful", "Peaceful",
-    "Calm", "Hopeful", "Strong", "Soft", "Wise", "Warm",
+    "Naughty", "Wicked", "Sultry", "Steamy", "Restless", "Tempting", "Velvet", "Midnight",
+    "Hungry", "Thirsty", "Shameless", "Reckless", "Wild", "Teasing", "Silky", "Bare",
+    "Sinful", "Secret", "Forbidden", "Feverish", "Breathless", "Sweaty", "Flirty", "Lustful",
+    "Dirty", "Spicy", "Sticky", "Lonely", "Needy", "Greedy", "Late-Night", "Burning",
 ]
 _NAME_NOUNS = [
-    "Soul", "Heart", "Spirit", "Mind", "Voice", "Light",
-    "Star", "Moon", "Sky", "Dream", "Hope", "Dawn",
+    "Lover", "Tease", "Temptation", "Kiss", "Desire", "Fling", "Sin", "Crush",
+    "Flame", "Touch", "Bite", "Affair", "Fantasy", "Heat", "Lips", "Moan",
+    "Whisper", "Craving", "Hookup", "Thrill", "Rush", "Ache", "Sweetheart", "Stranger",
+    "Muse", "Obsession", "Seduction", "Secret", "Spark", "Body", "Pulse", "Night",
 ]
 
 
-def generate_anonymous_name() -> str:
-    return f"{random.choice(_NAME_ADJECTIVES)} {random.choice(_NAME_NOUNS)} {random.randint(100, 999)}"
+def generate_anonymous_name(words: int = 2) -> str:
+    """'Velvet Tease', or 'Wicked Velvet Tease' when two-word names are crowded."""
+    adjectives = random.sample(_NAME_ADJECTIVES, words - 1)
+    noun = random.choice([n for n in _NAME_NOUNS if n not in adjectives])
+    return " ".join([*adjectives, noun])
 
 
 async def generate_unique_anonymous_name(db, attempts: int = 12) -> str:
-    """A random anonymous name that isn't taken. Retries, then widens the number range."""
-    for _ in range(attempts):
-        name = generate_anonymous_name()
-        if not await db["users"].find_one({"anonymous_name": name}, {"_id": 1}):
-            return name
-    # Pool is crowded — fall back to a wider suffix rather than risk a clash.
+    """A random name nobody has: two words, then three, then (only if those run out) a number."""
+    for words in (2, 3):
+        for _ in range(attempts):
+            name = generate_anonymous_name(words)
+            if not await db["users"].find_one({"anonymous_name": name}, {"_id": 1}):
+                return name
     while True:
-        name = (
-            f"{random.choice(_NAME_ADJECTIVES)} {random.choice(_NAME_NOUNS)} "
-            f"{random.randint(1000, 999999)}"
-        )
+        name = f"{generate_anonymous_name(3)} {random.randint(10, 9999)}"
         if not await db["users"].find_one({"anonymous_name": name}, {"_id": 1}):
             return name
 
