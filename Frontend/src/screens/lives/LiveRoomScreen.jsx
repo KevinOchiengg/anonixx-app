@@ -424,7 +424,7 @@ export default function LiveRoomScreen({ navigation, route }) {
         <View style={[s.overlay, s.card]}>
           <Lock size={rs(40)} color={T.primary} />
           <Text style={s.cardTitle}>{user ? 'Your preview is over' : live.title}</Text>
-          <Text style={s.cardText}>{user ? `Join to keep watching ${host?.name || 'the host'} and chat live.` : 'Sign in to watch a free 30-second preview.'}</Text>
+          <Text style={s.cardText}>{user ? `Join to keep watching ${host?.name || 'the host'} and chat live.` : 'Sign in to watch'}</Text>
           {user ? (
             <TouchableOpacity style={[s.pill, s.joinBig]} onPress={join}>
               <Text style={s.pillText}>Join ·</Text><Coins size={rs(16)} color={T.gold} /><Text style={s.pillText}>{live.price}</Text>

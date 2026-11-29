@@ -412,7 +412,7 @@ function DropCard({
 
   const handleLike = useCallback(async () => {
     if (animating) return;
-    if (!isAuthenticated) { showToast({ type: 'warning', message: "Sign in to like it — they'll never know it was you." }); return; }
+    if (!isAuthenticated) { showToast({ type: 'warning', message: "Sign in to like" }); return; }
     setAnimating(true);
     const newLiked = !liked;
     setLiked(newLiked);
@@ -474,7 +474,7 @@ function DropCard({
   }, [liked, isAuthenticated, post.id, scaleAnim, showToast]);
 
   const handleVote = useCallback(async (optionIndex) => {
-    if (!isAuthenticated) { showToast({ type: 'info', message: 'Sign in to vote — your pick stays anonymous.' }); return; }
+    if (!isAuthenticated) { showToast({ type: 'info', message: 'Sign in to vote' }); return; }
     try {
       const token = await AsyncStorage.getItem('token');
       const res   = await fetch(`${API_BASE_URL}/api/v1/drops/${post.id}/vote`, {
@@ -498,7 +498,7 @@ function DropCard({
 
   const handleShare = useCallback(async () => {
     if (!isAuthenticated) {
-      showToast({ type: 'warning', message: 'Sign in to share it.' });
+      showToast({ type: 'warning', message: 'Sign in to share' });
       navigation.navigate('AuthNav', { screen: 'Login' });
       return;
     }

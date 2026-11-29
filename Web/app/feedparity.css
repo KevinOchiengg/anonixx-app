@@ -708,3 +708,12 @@
 .adult-card p { margin: 0; color: var(--muted); }
 .adult-card .cta { display: flex; gap: 10px; justify-content: center; margin-top: 8px; }
 .adult-card .age-gate { width: 100%; text-align: left; }
+
+/* ---------- sign-in gate ---------- */
+.gate-sheet { display: grid; justify-items: center; gap: 10px; text-align: center; padding-bottom: 22px; }
+.gate-sheet h3 { margin: 4px 0 0; font-family: var(--font-serif); font-style: italic; font-size: 24px; }
+.gate-sheet p { margin: 0 0 6px; color: var(--muted); }
+.gate-sheet .pill { width: 100%; max-width: 340px; justify-content: center; text-align: center; box-sizing: border-box; }
+.gate-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; color: var(--rose); background: var(--rose-dim); }
+.gate-icon svg { width: 24px; height: 24px; }
+.gate-later { border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; padding: 6px 12px; cursor: pointer; }

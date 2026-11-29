@@ -24,7 +24,7 @@ export default function ReportSheet({ visible, post, onClose, onBlocked }) {
   const auth = useCallback(async () => {
     const token = await AsyncStorage.getItem('token');
     if (!token) {
-      showToast({ type: 'info', message: 'Sign in to report or block.' });
+      showToast({ type: 'info', message: 'Sign in to report' });
       return null;
     }
     return { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };

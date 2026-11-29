@@ -8,7 +8,7 @@ import AdSlot from "./AdSlot";
 import { LiveSlide } from "./FeedPromo";
 import { useMatureOk } from "@/lib/matureConsent";
 import { livesApi, type LiveCard } from "@/lib/lives";
-import { MapPin, MenuIcon, SearchIcon, ShieldIcon } from "./feedicons";
+import { Lock, MapPin, MenuIcon, SearchIcon, ShieldIcon } from "./feedicons";
 import BottomNav from "./BottomNav";
 import AdultWelcome from "./AdultWelcome";
 import CommentsSheet from "./CommentsSheet";
@@ -77,6 +77,9 @@ function replayRound(posts: Post[], lastId: string | undefined): string[] {
 
 const BACK_KEY = "anx_feed_back";
 const BACK_TTL_MS = 30 * 60 * 1000;
+
+// After signing in from the gate, land back on what they were looking at.
+const gateNext = () => (typeof window === "undefined" ? "/" : window.location.pathname + window.location.search);
 
 export default function Feed({ initialPosts, initialCursor, startId, fillAfterStart = false }: Props) {
   const { user, ready } = useAuth();
@@ -540,7 +543,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
   }, []);
 
   const share = useCallback(async (post: Post) => {
-    if (!user) { setGate("Sign in to share it."); return; }
+    if (!user) { setGate("Sign in to share"); return; }
     const url = `${window.location.origin}/drop/${post.id}`;
     try {
       if (navigator.share) {
@@ -557,7 +560,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
   const [speed, setSpeed] = useState(1);
   const [clear, setClear] = useState(false);
   const copyLink = useCallback(async (post: Post) => {
-    if (!user) { setGate("Sign in to share it."); return; }
+    if (!user) { setGate("Sign in to share"); return; }
     try { await navigator.clipboard.writeText(`${window.location.origin}/drop/${post.id}`); flash("Link copied."); } catch {}
   }, [flash, user]);
   const notInterested = useCallback((post: Post) => {
@@ -658,15 +661,14 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
 
         {gate ? (
           <div className="sheet-back" onClick={() => setGate(null)}>
-            <div className="sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet gate-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={gate}>
               <span className="sheet-handle" aria-hidden />
+              <span className="gate-icon" aria-hidden><Lock /></span>
               <h3>{gate}</h3>
-              <p>It&apos;s free. Your name stays hidden the whole way.</p>
-              <div className="row">
-                <Link href="/signup" className="pill">Join Anonixx</Link>
-                <Link href="/login" className="pill ghost">Sign in</Link>
-                <button className="pill ghost" onClick={() => setGate(null)}>Not now</button>
-              </div>
+              <p>Free. Always anonymous.</p>
+              <Link href={`/signup?next=${encodeURIComponent(gateNext())}`} className="pill">Join free</Link>
+              <Link href={`/login?next=${encodeURIComponent(gateNext())}`} className="pill ghost">I have an account</Link>
+              <button type="button" className="gate-later" onClick={() => setGate(null)}>Not now</button>
             </div>
           </div>
         ) : null}
@@ -677,7 +679,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
             isOwner={Boolean(commentsFor.is_own_post)}
             onClose={() => setCommentsFor(null)}
             onCount={onCount}
-            onNeedAuth={() => { setCommentsFor(null); setGate("Sign in to join the thread. Your name stays hidden."); }}
+            onNeedAuth={() => { setCommentsFor(null); setGate("Sign in to comment"); }}
           />
         ) : null}
         {profileFor ? <AuthorSheet post={profileFor} onClose={() => setProfileFor(null)} onLinkUp={knockIn} /> : null}

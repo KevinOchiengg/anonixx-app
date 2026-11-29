@@ -104,7 +104,7 @@ export default function AnonProfileSheet({
     try {
       const token = await AsyncStorage.getItem('token');
       if (!token) {
-        setError('Sign in to see who they are.');
+        setError('Sign in to see who');
         return;
       }
       // Look up by id (names aren't unique); by name only if there's no id.

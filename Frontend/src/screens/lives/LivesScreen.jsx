@@ -101,7 +101,7 @@ export default function LivesScreen({ navigation }) {
           contentContainerStyle={s.list}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={T.primary} />}
           renderItem={({ item }) => <LiveTile live={item} width={tileWidth} onPress={() => navigation.navigate('LiveRoom', { liveId: item.id })} />}
-          ListEmptyComponent={<Text style={s.empty}>{error || (tab === 'mine' && !user ? 'Sign in to host a live.' : EMPTY[tab])}</Text>}
+          ListEmptyComponent={<Text style={s.empty}>{error || (tab === 'mine' && !user ? 'Sign in to go live' : EMPTY[tab])}</Text>}
         />
       )}
 

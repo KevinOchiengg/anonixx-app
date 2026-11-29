@@ -1470,7 +1470,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
 
   const handleLike = useCallback(async (postId) => {
     if (!isAuthenticated) {
-      showToast({ type: 'warning', message: "Sign in to like it — they'll never know it was you." });
+      showToast({ type: 'warning', message: "Sign in to like" });
       navigation.navigate('AuthNav', { screen: 'Login' });
       return;
     }
@@ -1495,7 +1495,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
   const handleUnlock = useCallback(async (post, { silent } = {}) => {
     const price = post.paywall?.price;
     if (!isAuthenticated) {
-      showToast({ type: 'info', message: 'Sign up to unlock it — nobody sees what you watch.' });
+      showToast({ type: 'info', message: 'Sign up to unlock' });
       navigation.navigate('AuthNav', { screen: 'Login' });
       return null;
     }
@@ -1540,7 +1540,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
 
   const handleSave = useCallback(async (postId) => {
     if (!isAuthenticated) {
-      showToast({ type: 'warning', message: 'Sign in to keep it — only you can see your saves.' });
+      showToast({ type: 'warning', message: 'Sign in to save' });
       navigation.navigate('AuthNav', { screen: 'Login' });
       return;
     }
@@ -1562,7 +1562,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
 
   // Sharing is for members: guests are sent to sign in, like Like and Save.
   const askToSignIn = useCallback(() => {
-    showToast({ type: 'warning', message: 'Sign in to share it.' });
+    showToast({ type: 'warning', message: 'Sign in to share' });
     navigation.navigate('AuthNav', { screen: 'Login' });
   }, [showToast, navigation]);
   const handleShare = useCallback((post) => {
@@ -1586,7 +1586,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
 
   const handleVote = useCallback(async (postId, optionIndex) => {
     if (!isAuthenticated) {
-      showToast({ type: 'info', message: 'Sign in to vote — your pick stays anonymous.' });
+      showToast({ type: 'info', message: 'Sign in to vote' });
       return;
     }
     try {

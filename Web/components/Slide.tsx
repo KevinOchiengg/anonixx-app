@@ -148,7 +148,7 @@ export default function Slide({
 
   async function unlock() {
     if (!pw || unlocking) return;
-    if (!user) return onGate("Sign up to unlock it. Nobody sees what you watch.");
+    if (!user) return onGate("Sign up to unlock");
     if (!(await askConfirm({ title: `Unlock for ${pw.price} coins?`, message: "Yours to rewatch any time.", confirmLabel: "Unlock", icon: "coins" }))) return;
     setUnlocking(true);
     try {
@@ -278,7 +278,7 @@ export default function Slide({
   const longText = !hasMedia && cut;
 
   async function like() {
-    if (!user) return onGate("Sign in to like it. They'll never know it was you.");
+    if (!user) return onGate("Sign in to like");
     const was = Boolean(post.is_liked);
     onPatch(post.id, { is_liked: !was, likes_count: Math.max(0, post.likes_count + (was ? -1 : 1)) });
     try {
@@ -301,7 +301,7 @@ export default function Slide({
   }
 
   async function save() {
-    if (!user) return onGate("Sign in to save it for later.");
+    if (!user) return onGate("Sign in to save");
     const was = Boolean(post.is_saved);
     const n = post.saves_count ?? 0;
     onPatch(post.id, { is_saved: !was, saves_count: Math.max(0, n + (was ? -1 : 1)) });
@@ -315,7 +315,7 @@ export default function Slide({
   }
 
   async function vote(i: number) {
-    if (!user) return onGate("Sign in to vote. Your pick stays anonymous.");
+    if (!user) return onGate("Sign in to vote");
     if (!post.poll || post.poll.voted_option !== null) return;
     try {
       const r = await api<{
@@ -330,7 +330,7 @@ export default function Slide({
   }
 
   const canLinkUp = !post.is_admin_drop && !post.is_own_post && post.kind !== "confession";
-  const knock = () => (user ? onLinkUp(post) : onGate("Sign in to knock. Your name stays hidden until they let you in."));
+  const knock = () => (user ? onLinkUp(post) : onGate("Sign in to knock"));
   const linkBtn = (
     <button className="linkup" onClick={knock} aria-label={`Knock on ${post.anonymous_name || "their"} door`}>
       {post.kind === "hookup" ? <HeartFill className="lu-heart" fill="currentColor" strokeWidth={2} aria-hidden /> : <Link2 />}
@@ -540,7 +540,7 @@ export default function Slide({
       <div className="rail">
         {!post.is_admin_drop && post.user_id ? (
           <button
-            onClick={() => (user ? onProfile(post) : onGate("Sign in to see who they are."))}
+            onClick={() => (user ? onProfile(post) : onGate("Sign in to see who"))}
             aria-label={`Open ${post.anonymous_name || "their"} profile`}
             className="r-ava"
           >
@@ -607,7 +607,7 @@ export default function Slide({
               </button>
             ) : null}
             {canReport ? (
-              <button className="opt-row pm-danger" onClick={() => { setMenu(false); user ? onReport(post) : onGate("Sign in to report a post."); }}>
+              <button className="opt-row pm-danger" onClick={() => { setMenu(false); user ? onReport(post) : onGate("Sign in to report"); }}>
                 <span className="pm-ic"><LFlag /></span>Report or block
               </button>
             ) : null}
