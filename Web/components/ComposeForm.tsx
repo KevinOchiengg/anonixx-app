@@ -5,7 +5,7 @@ import { api, COST } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import AppShell from "./AppShell";
 import GuidedConfession, { GUIDED_SAVE_KEY } from "./compose/GuidedConfession";
-import { Flame, MessageSquareLock } from "lucide-react";
+import { MessageSquareLock, VenusAndMars } from "lucide-react";
 
 const MAX = 900;
 const DRAFT_KEY = "anonixx.drops.draft.v1";
@@ -93,7 +93,7 @@ function Inner() {
         <h2>What are you dropping tonight?</h2>
         <p className="muted small">Either way, nobody sees who you are.</p>
         <button type="button" className="kind-card" onClick={() => setKind("hookup")}>
-          <span className="kind-ico" aria-hidden><Flame strokeWidth={2} /></span>
+          <span className="kind-ico" aria-hidden><VenusAndMars strokeWidth={2} /></span>
           <span className="kind-body">
             <strong>Hookup confession</strong>
             <span>Who you are, who you want, when. The right one knocks.</span>

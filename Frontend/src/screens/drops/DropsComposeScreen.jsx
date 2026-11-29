@@ -16,7 +16,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useDispatch } from 'react-redux';
 import {
   ChevronLeft, Images, BarChart2, AudioLines, AlertTriangle, X,
-  MapPin, UserPlus, Sparkles, Share2, Shuffle, Send, Film, Rocket, Flame, MessageSquareLock, Music,
+  MapPin, UserPlus, Sparkles, Share2, Shuffle, Send, Film, Rocket, VenusAndMars, MessageSquareLock, Music,
 } from 'lucide-react-native';
 import * as VideoThumbnails from 'expo-video-thumbnails';
 import { useAudioPlayer } from 'expo-audio';
@@ -234,7 +234,7 @@ function KindChooser({ isAdmin, onPick, onBack }) {
         <Text style={s.kindTitle}>What are you dropping tonight?</Text>
         <Text style={s.kindLead}>Either way, nobody sees who you are.</Text>
         <TouchableOpacity style={s.kindCard} activeOpacity={0.85} onPress={() => onPick('hookup')}>
-          <View style={s.kindIcon}><Flame size={rs(20)} color={T.primary} /></View>
+          <View style={s.kindIcon}><VenusAndMars size={rs(20)} color={T.primary} /></View>
           <View style={{ flex: 1, gap: rp(4) }}>
             <Text style={s.kindCardTitle}>Hookup confession</Text>
             <Text style={s.kindCardSub}>Who you are, who you want, when. The right one knocks.</Text>
