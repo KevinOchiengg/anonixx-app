@@ -7,6 +7,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, Bookmark, LockOpen } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { stripMarks } from '../../utils/captionMarks';
 import { API_BASE_URL } from '../../config/api';
 import { useToast } from '../../components/ui/Toast';
 import { rs, rf, rp, SPACING, FONT, RADIUS, HIT_SLOP } from '../../utils/responsive';
@@ -91,7 +92,7 @@ const PostCard = React.memo(({ post, onPress, unlocked = false }) => {
 
         {/* Confession text — Playfair Display for emotional weight */}
         <Text style={styles.cardContent} numberOfLines={6}>
-          {unlocked ? post.content : post.confession}
+          {stripMarks(unlocked ? post.content : post.confession)}
         </Text>
 
         {!unlocked && post.confession?.length > 200 && (

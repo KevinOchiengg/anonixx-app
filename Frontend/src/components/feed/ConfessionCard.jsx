@@ -4,6 +4,8 @@
  * "Read the rest" expands the text in place (it scrolls inside the card); "Show less" folds it.
  * Same design as the website (Web/components/ConfessionCard.tsx). The slide around it
  * (rail, author row, gestures, menus) stays in DropsSwipeScreen. */
+import { hasMarks, parseMarks, plainOf } from '../../utils/captionMarks';
+import Marks from '../common/Marks';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -98,7 +100,9 @@ function ConfessionCard({
   const { height: winH } = useWindowDimensions();
   const cat = categoryOf(post);
   const meta = CATEGORIES[cat];
-  const { head, body } = useMemo(() => splitConfession(post.content), [post.content]);
+  // Admin text with *bold* / _italic_: the whole text as written, no automatic headline.
+  const segs = useMemo(() => (post.is_admin_drop && hasMarks(post.content) ? parseMarks(post.content) : null), [post.is_admin_drop, post.content]);
+  const { head, body } = useMemo(() => (segs ? { head: null, body: plainOf(segs) } : splitConfession(post.content)), [post.content, segs]);
   const facts = useMemo(
     () => (cat === 'linkup' ? linkUpFacts(post.hookup, post.live_until) : []),
     [cat, post.hookup, post.live_until],
@@ -131,7 +135,7 @@ function ConfessionCard({
         </Text>
       ) : null}
       {body ? (
-        <Text style={[c.body, !head && c.bodyLead]} numberOfLines={open ? undefined : bodyLines}>{body}</Text>
+        <Text style={[c.body, !head && c.bodyLead]} numberOfLines={open ? undefined : bodyLines}>{segs ? <Marks segs={segs} /> : body}</Text>
       ) : null}
     </View>
   );

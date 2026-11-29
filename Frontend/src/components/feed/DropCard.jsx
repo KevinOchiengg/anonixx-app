@@ -12,6 +12,7 @@ import {
   Share, StyleSheet, Text, TouchableOpacity, TouchableWithoutFeedback, View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { stripMarks } from '../../utils/captionMarks';
 import { API_BASE_URL } from '../../config/api';
 import { linkedChat } from '../../utils/knock';
 import { useAuth } from '../../context/AuthContext';
@@ -572,7 +573,7 @@ function DropCard({
                 >
                   {post.content}
                 </Text>
-                <Text style={styles.content} numberOfLines={showFullContent ? undefined : 5}>{post.content}</Text>
+                <Text style={styles.content} numberOfLines={showFullContent ? undefined : 5}>{stripMarks(post.content)}</Text>
                 {textTruncated && !showFullContent && (
                   <TouchableOpacity onPress={handleReadMore} hitSlop={HIT_SLOP}>
                     <Text style={styles.readMore}>Read more</Text>

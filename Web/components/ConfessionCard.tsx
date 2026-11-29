@@ -7,6 +7,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Post } from "@/lib/api";
 import { CATEGORIES, categoryOf, linkUpFacts, splitConfession, type Category, type Fact } from "@/lib/confession";
+import { hasMarks, Marks, parseMarks, plainOf } from "@/lib/captionMarks";
 import { Sparkles, VenusAndMars } from "lucide-react";
 import KnockLabel from "./KnockLabel";
 
@@ -50,7 +51,9 @@ type Props = {
 function ConfessionCard({ post, headline, fontStyle, onKnock, extend }: Props) {
   const cat = categoryOf(post);
   const meta = CATEGORIES[cat];
-  const { head, body } = useMemo(() => splitConfession(post.content), [post.content]);
+  // Admin text with *bold* / _italic_: the whole text as written, no automatic headline.
+  const segs = useMemo(() => (post.is_admin_drop && hasMarks(post.content) ? parseMarks(post.content) : null), [post.is_admin_drop, post.content]);
+  const { head, body } = useMemo(() => (segs ? { head: "", body: plainOf(segs) } : splitConfession(post.content)), [post.content, segs]);
   const facts = useMemo(
     () => (cat === "linkup" ? linkUpFacts(post.hookup, post.live_until) : []),
     [cat, post.hookup, post.live_until],
@@ -81,7 +84,7 @@ function ConfessionCard({ post, headline, fontStyle, onKnock, extend }: Props) {
       <CategoryLabel c={cat} />
       <div className={`cc-copy${open ? " open" : ""}`} ref={copyRef} id={`cc-${post.id}`}>
         {head ? <Head className={`cc-head${body ? "" : " solo"}`} style={fontStyle}>{head}</Head> : null}
-        {body ? (headline && !head ? <h1 className="cc-body lead">{body}</h1> : <p className={`cc-body${head ? "" : " lead"}`}>{body}</p>) : null}
+        {body ? (headline && !head ? <h1 className="cc-body lead">{segs ? <Marks segs={segs} /> : body}</h1> : <p className={`cc-body${head ? "" : " lead"}`}>{segs ? <Marks segs={segs} /> : body}</p>) : null}
       </div>
       {cut || open ? (
         <button type="button" className="cc-more" onClick={toggle} aria-expanded={open} aria-controls={`cc-${post.id}`}>

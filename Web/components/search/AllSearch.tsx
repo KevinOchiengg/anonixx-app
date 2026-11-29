@@ -1,6 +1,7 @@
 "use client";
 // Search across every drop (backend search.py): videos, audio, photos, confessions, hookups.
 // Tapping a result opens the swipe feed at that drop and carries on through the results.
+import { stripMarks } from "@/lib/captionMarks";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -169,7 +170,7 @@ function Tile({ post, onOpen }: { post: Post; onOpen: () => void }) {
     <button type="button" className={`as-tile${cover ? "" : " plain"}`} onClick={onOpen}>
       <span className="as-thumb">
         {cover ? <Image src={cover} alt="" fill sizes="(max-width: 520px) 50vw, 240px" /> : null}
-        {!cover ? <span className="as-quote">{audio ? <AudioLines size={34} strokeWidth={2} aria-hidden /> : (post.content || "").slice(0, 140)}</span> : null}
+        {!cover ? <span className="as-quote">{audio ? <AudioLines size={34} strokeWidth={2} aria-hidden /> : stripMarks(post.content || "").slice(0, 140)}</span> : null}
         <span className="as-badge" aria-hidden><Badge size={13} strokeWidth={2} /></span>
         {post.kind === "hookup" ? <span className="as-kind"><Flame size={12} strokeWidth={2} aria-hidden /> Hookup</span> : null}
         <span className="as-likes">{compact(post.likes_count || 0)} likes</span>
@@ -177,7 +178,7 @@ function Tile({ post, onOpen }: { post: Post; onOpen: () => void }) {
       {post.kind === "hookup" && hookupTags(post.hookup).length ? (
         <span className="as-tags">{hookupTags(post.hookup).slice(0, 3).map((t) => <span key={t}>{t}</span>)}</span>
       ) : null}
-      {cover && post.content ? <span className="as-cap">{post.content}</span> : null}
+      {cover && post.content ? <span className="as-cap">{stripMarks(post.content)}</span> : null}
     </button>
   );
 }

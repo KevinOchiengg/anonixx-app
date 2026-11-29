@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, FlatList, StyleSheet, ScrollView, Image, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AudioLines, Bell, BellRing, Flame, Image as ImageIcon, Play, Type } from 'lucide-react-native';
+import { stripMarks } from '../../utils/captionMarks';
 import { API_BASE_URL } from '../../config/api';
 import { getDeviceId } from '../../utils/deviceId';
 import { rs, rf } from '../../utils/responsive';
@@ -194,7 +195,7 @@ function Tile({ post, onPress }) {
       <View style={[s.thumb, !cover && s.thumbPlain]}>
         {cover ? <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : (
           <View style={s.quote}>
-            {audio ? <AudioLines size={rs(34)} color={T.primary} /> : <Text style={s.quoteText} numberOfLines={7}>{post.content}</Text>}
+            {audio ? <AudioLines size={rs(34)} color={T.primary} /> : <Text style={s.quoteText} numberOfLines={7}>{stripMarks(post.content)}</Text>}
           </View>
         )}
         <View style={s.badge}><Badge size={rs(13)} color="#fff" /></View>
@@ -208,7 +209,7 @@ function Tile({ post, onPress }) {
           {hookupFacts(post.hookup).map((t) => <Text key={t} style={s.tag}>{t}</Text>)}
         </View>
       )}
-      {!!cover && !!post.content && <Text style={s.cap} numberOfLines={2}>{post.content}</Text>}
+      {!!cover && !!post.content && <Text style={s.cap} numberOfLines={2}>{stripMarks(post.content)}</Text>}
     </TouchableOpacity>
   );
 }

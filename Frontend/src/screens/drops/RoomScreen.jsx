@@ -21,6 +21,7 @@ import { ChevronLeft, Lock, MoreHorizontal, X } from 'lucide-react-native';
 import { T } from '../../utils/colorTokens';
 import { rs, rf, rp, SPACING, FONT, RADIUS, HIT_SLOP } from '../../utils/responsive';
 import { useToast } from '../../components/ui/Toast';
+import { stripMarks } from '../../utils/captionMarks';
 import { API_BASE_URL } from '../../config/api';
 import { CHAT_FONT_MAP, DEFAULT_CHAT_FONT } from '../../config/fonts';
 import { timeLeft } from '../../config/linkup';
@@ -359,7 +360,7 @@ export default function RoomScreen({ route, navigation }) {
                   {!!h.looking_for && <Text style={[s.fact, { color: th.muted }]}>· into {h.looking_for}</Text>}
                 </View>
               )}
-              {!!post.content && <Text style={[s.postText, { color: th.text }]}>“{post.content}”</Text>}
+              {!!post.content && <Text style={[s.postText, { color: th.text }]}>“{stripMarks(post.content)}”</Text>}
               {!!h?.vibes?.length && (
                 <View style={s.chips}>{h.vibes.map((v) => <Text key={v} style={[s.vibe, { borderColor: th.borderStrong, color: th.text }]}>{v}</Text>)}</View>
               )}

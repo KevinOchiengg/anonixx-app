@@ -2,6 +2,7 @@
 /** My posts: everything the user has dropped, with its engagement, and edit / boost (hookups,
  * BOOST_COST coins) / add time / delete. Backend: GET /drops/mine, PATCH /drops/{id},
  * POST /drops/{id}/boost, POST /drops/{id}/extend, DELETE /drops/{id}. */
+import { stripMarks } from "@/lib/captionMarks";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Bookmark, Eye, Heart, MessageCircle, DoorOpen, Rocket, Pencil, Trash2 } from "lucide-react";
@@ -107,7 +108,7 @@ function Card({ p, cost, hours, onChange, onRemove, onToast, autoEdit = false }:
           </div>
         </div>
       ) : (
-        <Link href={`/drop/${p.id}`} className="mp-text">{p.content || "Media post"}</Link>
+        <Link href={`/drop/${p.id}`} className="mp-text">{stripMarks(p.content || "") || "Media post"}</Link>
       )}
 
       <div className="mp-chips">

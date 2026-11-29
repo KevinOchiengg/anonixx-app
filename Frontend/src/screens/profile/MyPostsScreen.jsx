@@ -12,6 +12,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ArrowLeft, Eye, Heart, MessageCircle, Bookmark, DoorOpen, Rocket, Pencil, Clock, Trash2,
 } from 'lucide-react-native';
+import { stripMarks } from '../../utils/captionMarks';
 import { API_BASE_URL } from '../../config/api';
 import { timeLeft } from '../../config/linkup';
 import { fetchBalance } from '../../store/slices/coinsSlice';
@@ -113,7 +114,7 @@ function PostCard({ p, cost, hours, onChange, onRemove, autoEdit = false }) {
           </View>
         </View>
       ) : (
-        <Text style={s.text} numberOfLines={4}>{p.content || 'Media post'}</Text>
+        <Text style={s.text} numberOfLines={4}>{stripMarks(p.content) || 'Media post'}</Text>
       )}
 
       {(p.under_review || hookup || boostLeft) && (

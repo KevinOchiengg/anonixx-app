@@ -15,6 +15,7 @@ import {
 import { THEME } from '../../utils/theme';
 import { rs, rf, rp, HIT_SLOP } from '../../utils/responsive';
 import { useToast } from '../../components/ui/Toast';
+import { stripMarks } from '../../utils/captionMarks';
 import { API_BASE_URL } from '../../config/api';
 
 const MIN_WITHDRAWAL_COINS = 100;
@@ -224,7 +225,7 @@ export default function DashboardScreen({ navigation }) {
             {posts.map((post, idx) => (
               <View key={post.id} style={[s.postRow, idx === posts.length - 1 && { borderBottomWidth: 0 }]}>
                 <View style={s.postInfo}>
-                  <Text style={s.postContent} numberOfLines={2}>{post.content || '(media drop)'}</Text>
+                  <Text style={s.postContent} numberOfLines={2}>{stripMarks(post.content) || '(media drop)'}</Text>
                   <View style={s.postMetaRow}>
                     <Eye size={rs(11)} color={THEME.textMuted} />
                     <Text style={s.postMetaText}>{post.views_count}</Text>

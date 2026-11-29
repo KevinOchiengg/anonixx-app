@@ -1,6 +1,7 @@
 "use client";
 /** Someone's Room, in their theme. After a Let In, the first visit plays the entrance: their
  * way to start talking. */
+import { stripMarks } from "@/lib/captionMarks";
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -283,7 +284,7 @@ function Inner({ userId, postId }: { userId: string; postId: string | null }) {
                   {h.looking_for ? <span>into {h.looking_for}</span> : null}
                 </div>
               ) : null}
-              {post.content ? <p>&ldquo;{post.content}&rdquo;</p> : null}
+              {post.content ? <p>&ldquo;{stripMarks(post.content)}&rdquo;</p> : null}
               {h?.vibes?.length ? <div className="room-vibes">{h.vibes.map((v) => <i key={v}>{v}</i>)}</div> : null}
               {post.linkup_count ? <small className="rm-count">{post.linkup_count} {post.linkup_count === 1 ? "knock" : "knocks"} on this one</small> : null}
             </section>

@@ -4,13 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native';
 import { splitHook } from '../../utils/captionHook';
 import { hasMarks, parseMarks, sliceSegs } from '../../utils/captionMarks';
-
-// Admin *bold* / _italic_ pieces as nested Text.
-const Marks = ({ segs }) => segs.map((s, k) => (
-  s.b ? <Text key={k} style={MK_B}>{s.t}</Text> : s.i ? <Text key={k} style={MK_I}>{s.t}</Text> : s.t
-));
-const MK_B = { fontWeight: '800' };
-const MK_I = { fontStyle: 'italic' };
+import Marks from './Marks';
 
 const SUFFIX_ROOM = 8;   // characters given up for "… more" (bold, so a little wider than it reads)
 const STEP = 6;          // further trim per re-check
