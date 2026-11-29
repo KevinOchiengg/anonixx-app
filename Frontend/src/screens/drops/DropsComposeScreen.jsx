@@ -269,7 +269,7 @@ export default function DropsComposeScreen({ navigation, route }) {
   const isAdmin = !!user?.is_admin;
 
   // Fresh balance so the cost line below isn't showing stale/zero numbers —
-  // same per-screen pattern used by PostUnlockScreen/MarketItemScreen.
+  // same per-screen pattern used by PostUnlockScreen.
   useEffect(() => {
     dispatch(fetchBalance());
   }, [dispatch]);

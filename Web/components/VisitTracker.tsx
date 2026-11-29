@@ -5,7 +5,7 @@ import { CONSENT_EVENT } from "@/lib/consent";
 import { flush, rememberFirstTouch, startsSession, track, trackingAllowed } from "@/lib/track";
 
 // Links worth knowing about when clicked: the doors into Anonixx.
-const KEY_PATHS = ["/signup", "/join", "/login", "/coins", "/compose", "/whatsapp", "/search", "/market"];
+const KEY_PATHS = ["/signup", "/join", "/login", "/coins", "/compose", "/whatsapp", "/search"];
 
 // Drop ids and other long ids collapse, so clicks group by kind of link.
 const shape = (path: string) => path.replace(/\/[0-9a-f]{24}\b/g, "/:id");

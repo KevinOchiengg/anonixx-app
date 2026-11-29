@@ -36,23 +36,16 @@
 .wave-time { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .wave-play { width: 52px; height: 52px; margin: 14px auto 0; border-radius: 50%; background: var(--rose); color: #fff; font-size: 18px; display: grid; place-items: center; }
 
-/* ---------- ad + market slides ---------- */
+/* ---------- ad and live slides ---------- */
 .promo-slide { justify-content: center; padding: 72px 20px 80px; background: var(--bg); }
 .promo-center { width: 100%; max-width: 420px; margin: 0 auto; }
-.fad-card, .mk-card { display: block; position: relative; overflow: hidden; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); color: var(--fg); }
-.fad-cover, .mk-cover { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; background: var(--surface-alt); }
-.fad-badge, .mk-badge { position: absolute; top: 12px; left: 12px; padding: 3px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.6); color: var(--gold); font-size: 11px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; }
+.fad-card { display: block; position: relative; overflow: hidden; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); color: var(--fg); }
+.fad-cover { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; background: var(--surface-alt); }
+.fad-badge { position: absolute; top: 12px; left: 12px; padding: 3px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.6); color: var(--gold); font-size: 11px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; }
 .fad-title { padding: 14px 16px 6px; font-size: 17px; font-weight: 700; line-height: 1.3; }
 .fad-audio { display: block; width: calc(100% - 32px); margin: 8px 16px; }
-.ad-cta, .mk-cta { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 16px 16px; padding: 13px; border-radius: 14px; background: var(--rose); color: #fff; font-weight: 800; font-size: 15px; }
-.ad-cta svg, .mk-cta svg { width: 16px; height: 16px; }
-.mk-card { background: linear-gradient(160deg, #1a1030, #151924); border-color: rgba(179, 107, 255, 0.35); }
-.mk-card .mk-badge { color: var(--violet); }
-.mk-top { padding: 52px 16px 6px; display: flex; align-items: center; justify-content: space-between; }
-.mk-label { font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--violet); }
-.mk-title { padding: 6px 16px 0; font-size: 19px; font-weight: 800; }
-.mk-teaser { padding: 6px 16px 0; color: var(--muted); line-height: 1.5; filter: blur(0.4px); }
-.mk-faux { height: 8px; margin: 10px 16px 0; border-radius: 4px; background: rgba(255, 255, 255, 0.08); filter: blur(2px); }
+.ad-cta { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 16px 16px; padding: 13px; border-radius: 14px; background: var(--rose); color: #fff; font-weight: 800; font-size: 15px; }
+.ad-cta svg { width: 16px; height: 16px; }
 
 /* ---------- end of feed ---------- */
 .limit-slide { align-items: center; justify-content: center; text-align: center; gap: 10px; }

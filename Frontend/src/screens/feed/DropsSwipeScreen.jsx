@@ -1,5 +1,5 @@
 /** The feed: every drop (text, image, video, audio, poll) as a full-screen vertical swipe, with
- * market items and ads mixed in. */
+ * promoted lives and ads mixed in. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, Animated, Dimensions, Easing, FlatList, Image, Linking,
@@ -26,7 +26,6 @@ import { CommentBottomSheet } from '../../components/feed/CommentBottomSheet';
 import AnonProfileSheet from '../../components/connect/AnonProfileSheet';
 import { PollCard } from '../../components/feed/DropCard';
 import ConfessionCard from '../../components/feed/ConfessionCard';
-import MarketCard from '../../components/feed/MarketCard';
 import HamburgerMenu from '../../components/ui/HamburgerMenu';
 import { useToast } from '../../components/ui/Toast';
 import ReportSheet from '../../components/feed/ReportSheet';
@@ -49,7 +48,6 @@ import { timeLeft } from '../../config/linkup';
 import FitImage, { FitBackdrop } from '../../components/feed/FitImage';
 import AuthorAvatar from '../../components/common/AuthorAvatar';
 import { fillsFrame } from '../../utils/mediaFit';
-import { fetchMarketItems, selectMarketFeed } from '../../store/slices/marketSlice';
 import * as Clipboard from 'expo-clipboard';
 import { fetchBalance } from '../../store/slices/coinsSlice';
 import LivePromoCard from '../../components/lives/LivePromoCard';
@@ -102,8 +100,6 @@ const sharePost = async (p) => {
   } catch {}
 };
 
-// Every 7th drop gets a market slide, every 8th an ad (they can coincide).
-const MARKET_FREQUENCY = 7;
 const FEED_AD_FREQUENCY = 9;
 const LIVE_FREQUENCY = 5;
 
@@ -1236,15 +1232,6 @@ const PollSlide = ({
   );
 };
 
-// ─── Market slide: MarketCard centred on a dark screen.
-const MarketSlide = ({ item, onPress }) => (
-  <View style={[ss.slide, sw.promoSlide]}>
-    <View style={sw.promoCenter}>
-      <MarketCard item={item} onPress={onPress} />
-    </View>
-  </View>
-);
-
 // ─── Promoted live slide
 const LiveSlide = ({ live, onPress }) => (
   <View style={[ss.slide, sw.promoSlide]}>
@@ -1266,7 +1253,6 @@ export default function DropsSwipeScreen({ navigation, route }) {
   // Height of the header (inset + padding + icon row), so text isn't hidden under it.
   const headerHeight = insets.top + rp(8) + rs(34) + rp(12);
   const dispatch = useDispatch();
-  const marketFeed = useSelector(selectMarketFeed);
 
   // ── Two-finger hold hides all overlays except the header; lifting a finger brings them back.
   // Uses gesture-handler (PanResponder can't see a second finger join), with an exact
@@ -1317,10 +1303,8 @@ export default function DropsSwipeScreen({ navigation, route }) {
   const viewedRef = useRef(new Set());
   const flatListRef = useRef(null);
 
-  // Market/ad pools — fetched once, injected client-side into the drop
-  // stream below (see `data`). Same source DropsFeedScreen used.
+  // Promoted lives — fetched once, mixed into the drop stream below (see `data`).
   useEffect(() => {
-    dispatch(fetchMarketItems({ offset: 0, limit: 20 }));
     livesApi.promoted().then((r) => setPromotedLives(r.lives || [])).catch(() => {});
   }, [dispatch]);
 
@@ -1455,7 +1439,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
       setActiveIndex(item.index);
       const it = item.item;
       // Only real drops are view-tracked.
-      const postId = it && !it.__market && !it.__ad && !it.__live ? it.id : null;
+      const postId = it && !it.__ad && !it.__live ? it.id : null;
       flushDwell(postId);
       if (postId && !viewedRef.current.has(postId)) {
         viewedRef.current.add(postId);
@@ -1639,10 +1623,6 @@ export default function DropsSwipeScreen({ navigation, route }) {
     navigation.navigate('PostUnlock', { post });
   }, [isAuthenticated, navigation, showToast]);
 
-  const handleMarketOpen = useCallback((id) => {
-    navigation.navigate('MarketItem', { itemId: id });
-  }, [navigation]);
-
   // A failed "load more" retries quietly every few seconds.
   useEffect(() => {
     if (!loadError || !posts.length || !screenFocused) return;
@@ -1674,15 +1654,14 @@ export default function DropsSwipeScreen({ navigation, route }) {
   const keyExtractor = useCallback((item) => item.__replayKey || item.id, []);
 
 
-  // Mix in a market slide every MARKET_FREQUENCY drops and an ad every FEED_AD_FREQUENCY.
+  // Mix in a promoted live every LIVE_FREQUENCY drops and an ad every FEED_AD_FREQUENCY.
   const data = useMemo(() => {
     const lead = linkedQueue || (linkedPost ? [linkedPost] : null);
     const leadIds = new Set((lead || []).map((p) => p.id));
     const base = lead ? [...lead, ...posts.filter((p) => !leadIds.has(p.id))] : posts;
     let out = base;
-    if (marketFeed.length > 0 || feedAds.length > 0 || promotedLives.length > 0) {
+    if (feedAds.length > 0 || promotedLives.length > 0) {
       out = [];
-      let mIdx = 0;
       let aIdx = 0;
       let lIdx = 0;
       base.forEach((p, i) => {
@@ -1693,10 +1672,6 @@ export default function DropsSwipeScreen({ navigation, route }) {
           lIdx++;
           out.push({ id: `live-${l.id}-${n}`, __live: l });
         }
-        if (n % MARKET_FREQUENCY === 0 && mIdx < marketFeed.length) {
-          const m = marketFeed[mIdx++];
-          out.push({ id: `market-${m.id}`, __market: m });
-        }
         if (n % FEED_AD_FREQUENCY === 0 && feedAds.length > 0) {
           const a = feedAds[aIdx % feedAds.length];
           aIdx++;
@@ -1705,14 +1680,14 @@ export default function DropsSwipeScreen({ navigation, route }) {
       });
     }
     return replay.length ? [...out, ...replay] : out;
-  }, [posts, linkedPost, linkedQueue, marketFeed, feedAds, promotedLives, replay]);
+  }, [posts, linkedPost, linkedQueue, feedAds, promotedLives, replay]);
 
   // Guests: the sign-up screen opens after every 9th drop they've seen; Back dismisses it.
   const guestSeen = useRef(new Set());
   useEffect(() => {
     if (isAuthenticated || !screenFocused) return;
     const item = data[activeIndex];
-    if (!item || item.__market || item.__ad || item.__live) return;
+    if (!item || item.__ad || item.__live) return;
     const key = item.__replayKey || item.id;
     if (guestSeen.current.has(key)) return;
     guestSeen.current.add(key);
@@ -1795,7 +1770,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
     if (data.length > 0 && activeIndex >= data.length - PREFETCH_AHEAD) handleEndReached();
     for (let i = activeIndex + 1; i <= activeIndex + 3 && i < data.length; i++) {
       const it = data[i];
-      if (!it || it.__market || it.__ad || it.__live) continue;
+      if (!it || it.__ad || it.__live) continue;
       [it.image_url, it.card_image_url, ...(it.images || []).map((im) => (typeof im === 'string' ? im : im?.url))]
         .filter(Boolean)
         .forEach((u) => Image.prefetch(u).catch(() => {}));
@@ -1803,13 +1778,6 @@ export default function DropsSwipeScreen({ navigation, route }) {
   }, [activeIndex, data, handleEndReached]);
 
   const renderItem = useCallback(({ item, index }) => {
-    if (item.__market) {
-      return (
-        <View style={{ height: listHeight, width }}>
-          <MarketSlide item={item.__market} onPress={handleMarketOpen} />
-        </View>
-      );
-    }
     if (item.__ad) {
       return (
         <View style={{ height: listHeight, width }}>
@@ -1867,7 +1835,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
     return <View style={{ height: listHeight, width }}>{slide}</View>;
   }, [
     activeIndex, screenFocused, likeMap, saveMap, saveCounts, commentCounts, listHeight,
-    handleLike, handleSave, handleLinkUp, handleVote, handleShare, handleMarketOpen, hideAd, handleUnlock,
+    handleLike, handleSave, handleLinkUp, handleVote, handleShare, hideAd, handleUnlock,
     isAuthenticated, navigation, headerHeight, chromeHidden, clearMode, playSpeed, user?.is_premium, noteDuration,
   ]);
 

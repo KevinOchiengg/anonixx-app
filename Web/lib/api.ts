@@ -262,7 +262,6 @@ export type FeedAd = {
   adult?: boolean;
   ad_type?: string;
 };
-export type MarketTease = { id: string; title: string; teaser: string; media_url?: string | null; price_coins: number };
 
 export function getDeviceId(): string {
   try {

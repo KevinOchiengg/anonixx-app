@@ -91,7 +91,7 @@ const CustomTabBarButton = ({ children, onPress }) => (
 );
 
 // ─── FEED STACK ───────────────────────────────────────────────
-// FeedSwipe: full-screen vertical swipe through confessions, market items and ads.
+// FeedSwipe: full-screen vertical swipe through confessions, promoted lives and ads.
 function FeedStack() {
   return (
     <Stack.Navigator initialRouteName="FeedSwipe" screenOptions={{ headerShown: false }}>

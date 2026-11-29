@@ -11,7 +11,7 @@ from app.config import settings
 from app.database import connect_to_mongo, close_mongo_connection
 from app.sio import sio
 import app.websockets.events  # noqa: F401 — registers all @sio.event handlers
-from app.api.v1 import geo_pricing, market
+from app.api.v1 import geo_pricing
 from app.api.v1 import drops, rewards, referrals, guided
 from app.api.v1 import admin
 from app.api.v1 import captions
@@ -92,12 +92,6 @@ async def _ensure_indexes():
         )
         await db["deception_reports"].create_index(
             [("status", 1), ("created_at", -1)], background=True
-        )
-        await db["market_items"].create_index(
-            [("status", 1), ("published_at", -1)], background=True
-        )
-        await db["market_unlocks"].create_index(
-            [("user_id", 1), ("item_id", 1)], unique=True, background=True
         )
         await db["coin_purchases"].create_index(
             [("iap_transaction_id", 1)],
@@ -350,7 +344,6 @@ app.include_router(users.router, prefix=settings.API_V1_PREFIX)
 app.include_router(impact.router, prefix=settings.API_V1_PREFIX)
 app.include_router(connect.router, prefix=settings.API_V1_PREFIX)
 app.include_router(geo_pricing.router,   prefix=settings.API_V1_PREFIX)
-app.include_router(market.router,        prefix=settings.API_V1_PREFIX)
 app.include_router(drops.router, prefix=settings.API_V1_PREFIX)
 app.include_router(guided.router, prefix=settings.API_V1_PREFIX)
 app.include_router(rewards.router, prefix=settings.API_V1_PREFIX)

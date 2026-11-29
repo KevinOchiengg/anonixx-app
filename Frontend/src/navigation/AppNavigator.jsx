@@ -29,8 +29,6 @@ import DropChatScreen from '../screens/drops/DropChatScreen';
 import ChatInfoScreen from '../screens/rooms/ChatInfoScreen';
 import ArchivedChatsScreen from '../screens/rooms/ArchivedChatsScreen';
 import ChatMediaScreen from '../screens/rooms/ChatMediaScreen';
-import MarketScreen from '../screens/market/MarketScreen';
-import MarketItemScreen from '../screens/market/MarketItemScreen';
 import PostUnlockScreen from '../screens/drops/PostUnlockScreen';
 import UnlockWaitingScreen from '../screens/drops/UnlockWaitingScreen';
 import UnlockRequestsScreen from '../screens/drops/UnlockRequestsScreen';
@@ -83,8 +81,6 @@ const linking = {
       LiveEarnings:          'lives/earnings',
       Profile:               'profile',
       LiveRoom:              'lives/:liveId',
-      Market:                'market',
-      MarketItem:            'market/:itemId',
       DropsCompose:          'drops/new',
       DropsRecord:           'drops/voice',
       DropsPublish:          'drops/publish',
@@ -210,8 +206,6 @@ export default function AppNavigator({ fontsReady }) {
         <Stack.Screen name="BlockList"          component={withBackdrop(BlockListScreen)} />
         <Stack.Screen name="ModerationHistory"  component={withBackdrop(ModerationHistoryScreen)} />
         <Stack.Screen name="FeedLocation"       component={withBackdrop(FeedLocationScreen)} />
-        <Stack.Screen name="Market"         component={withBackdrop(MarketScreen)} />
-        <Stack.Screen name="MarketItem"     component={withBackdrop(MarketItemScreen)} />
       </Stack.Navigator>
       {!loading && <CallReturnBar navigationRef={navigationRef} />}
       {!loading && <IncomingCallOverlay navigate={navigateRoot} />}

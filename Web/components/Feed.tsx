@@ -1,11 +1,11 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { api, API_URL, getDeviceId, getToken, loadMoreClient, type FeedAd, type MarketTease, type Post, type Sound } from "@/lib/api";
+import { api, API_URL, getDeviceId, getToken, loadMoreClient, type FeedAd, type Post, type Sound } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import Slide from "./Slide";
 import AdSlot from "./AdSlot";
-import { LiveSlide, MarketSlide } from "./FeedPromo";
+import { LiveSlide } from "./FeedPromo";
 import { useMatureOk } from "@/lib/matureConsent";
 import { livesApi, type LiveCard } from "@/lib/lives";
 import { MapPin, MenuIcon, SearchIcon, ShieldIcon } from "./feedicons";
@@ -26,7 +26,6 @@ type Item =
   | { kind: "post"; post: Post; first: boolean; key?: string }
   | { kind: "ad"; key: string }
   | { kind: "promo"; key: string; ad: FeedAd }
-  | { kind: "market"; key: string; item: MarketTease }
   | { kind: "live"; key: string; live: LiveCard }
   | { kind: "join"; key: string }
   | { kind: "status" };
@@ -43,7 +42,6 @@ type AuthedFeed = {
 };
 
 const AD_EVERY = 6;
-const MARKET_EVERY = 7;
 const FEED_AD_EVERY = 9;
 const LIVE_EVERY = 5;
 const ADSENSE_ON = Boolean(process.env.NEXT_PUBLIC_ADSENSE_CLIENT && process.env.NEXT_PUBLIC_ADSENSE_SLOT);
@@ -107,7 +105,6 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
   const [reportFor, setReportFor] = useState<Post | null>(null);
   const [ads, setAds] = useState<FeedAd[]>([]);
   const matureOk = useMatureOk();
-  const [market, setMarket] = useState<MarketTease[]>([]);
   const [lives, setLives] = useState<LiveCard[]>([]);
   const scroller = useRef<HTMLDivElement>(null);
   const [coach, setCoach] = useState(false);
@@ -122,7 +119,6 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
   useEffect(() => {
     if (!ready) return;
     api<{ sounds?: Sound[] }>("/sounds").then((r) => setSounds(r.sounds || [])).catch(() => {});
-    api<{ items?: MarketTease[] }>("/market/items?limit=20&offset=0").then((r) => setMarket(r.items || [])).catch(() => {});
     livesApi.promoted().then((r) => setLives(r.lives)).catch(() => {});
   }, [ready, user]);
 
@@ -254,7 +250,6 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
 
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
-    let mIdx = 0;
     let aIdx = 0;
     let lIdx = 0;
     posts.forEach((post, i) => {
@@ -268,10 +263,6 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
         const l = lives[lIdx % lives.length];
         lIdx++;
         out.push({ kind: "live", key: `live-${l.id}-${n}`, live: l });
-      }
-      if (n % MARKET_EVERY === 0 && mIdx < market.length) {
-        const m = market[mIdx++];
-        out.push({ kind: "market", key: `market-${m.id}`, item: m });
       }
       if (n % FEED_AD_EVERY === 0 && ads.length > 0) {
         const a = ads[aIdx % ads.length];
@@ -290,7 +281,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
       });
     }
     return out;
-  }, [posts, replay, ads, market, lives, first, user, ready]);
+  }, [posts, replay, ads, lives, first, user, ready]);
 
   // Out of new posts (no next page, or the server's session cap): add another replay round
   // as the viewer nears the end, so the scroll never hits a wall.
@@ -607,7 +598,6 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
           {items.map((it, i) => {
             if (it.kind === "ad") return <AdSlot key={it.key} index={i} />;
             if (it.kind === "promo") return <AdDrop key={it.key} ad={it.ad} index={i} isActive={i === active} onHide={(id) => setAds((cur) => cur.filter((a) => a.id !== id))} />;
-            if (it.kind === "market") return <MarketSlide key={it.key} item={it.item} index={i} />;
             if (it.kind === "live") return <LiveSlide key={it.key} live={it.live} index={i} />;
             if (it.kind === "join") {
               return (
