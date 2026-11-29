@@ -1,6 +1,5 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CircleDollarSign, CreditCard, Smartphone, type LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import AppShell from "./AppShell";
@@ -137,8 +136,13 @@ function Inner() {
         {payWays(mpesa).map((w) => (
           <li key={w.name}>
             <div className="row-item">
-              <span className="ibox"><w.Icon size={18} strokeWidth={2} aria-hidden /></span>
-              <span className="grow"><b>{w.name}</b>{w.sub ? <small>{w.sub}</small> : null}</span>
+              <span className="grow">
+                <b>{w.name}</b>
+                <span className="pay-logos">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {w.logos.map((l) => <img key={l} src={`/pay/${l}.svg`} alt={LOGO_ALT[l]} />)}
+                </span>
+              </span>
               {w.on ? null : <span className="soon">Soon</span>}
             </div>
           </li>
@@ -179,14 +183,16 @@ function Inner() {
   );
 }
 
-type PayWay = { name: string; sub?: string; Icon: LucideIcon; on: boolean };
+type PayWay = { name: string; logos: string[]; on: boolean };
+
+const LOGO_ALT: Record<string, string> = { mpesa: "M-Pesa", visa: "Visa", mastercard: "Mastercard", amex: "American Express", paypal: "PayPal" };
 
 // M-Pesa shows only where it's offered; the rest are listed ahead of launch.
 function payWays(mpesa: boolean): PayWay[] {
   return [
-    ...(mpesa ? [{ name: "M-Pesa", Icon: Smartphone, on: true }] : []),
-    { name: "Card", sub: "Visa, Mastercard, American Express", Icon: CreditCard, on: false },
-    { name: "PayPal", Icon: CircleDollarSign, on: false },
+    ...(mpesa ? [{ name: "M-Pesa", logos: ["mpesa"], on: true }] : []),
+    { name: "Card", logos: ["visa", "mastercard", "amex"], on: false },
+    { name: "PayPal", logos: ["paypal"], on: false },
   ];
 }
 

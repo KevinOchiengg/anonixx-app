@@ -23,11 +23,9 @@ import {
   ArrowLeft,
   ArrowUpRight,
   ChevronRight,
-  CircleDollarSign,
   Coins,
   Crown,
   CreditCard,
-  Smartphone,
   Flame,
   Gift,
   ShoppingBag,
@@ -50,7 +48,9 @@ import {
   USE_PLAY_BILLING, COIN_PACKS, buyCoins, fetchCoinPrices, recoverCoinPurchases, isCancelled,
 } from '../../utils/playBilling';
 import { HIT_SLOP, rf, rp, rs } from '../../utils/responsive';
+import { SvgXml } from 'react-native-svg';
 import { THEME } from '../../utils/theme';
+import { PAY_LOGOS } from '../../components/payments/payLogos';
 
 // ─── Static maps ─────────────────────────────────────────────────────────────
 const REASON_META = {
@@ -150,9 +150,9 @@ const PremiumCard = React.memo(({ user, onPress }) => {
 // M-Pesa shows only where it's offered; the rest are listed ahead of launch.
 function payWays(showMpesa) {
   return [
-    ...(showMpesa ? [{ name: 'M-Pesa', Icon: Smartphone, on: !USE_PLAY_BILLING }] : []),
-    { name: 'Card', sub: 'Visa, Mastercard, American Express', Icon: CreditCard, on: !USE_PLAY_BILLING },
-    { name: 'PayPal', Icon: CircleDollarSign, on: false },
+    ...(showMpesa ? [{ name: 'M-Pesa', logos: ['mpesa'], on: !USE_PLAY_BILLING }] : []),
+    { name: 'Card', logos: ['visa', 'mastercard', 'amex'], on: !USE_PLAY_BILLING },
+    { name: 'PayPal', logos: ['paypal'], on: false },
   ];
 }
 
@@ -162,10 +162,13 @@ const PayWays = React.memo(({ showMpesa }) => (
     <View style={payStyles.card}>
       {payWays(showMpesa).map((w, i, all) => (
         <View key={w.name} style={[payStyles.row, i === all.length - 1 && { borderBottomWidth: 0 }]}>
-          <View style={payStyles.tile}><w.Icon size={rs(18)} color={THEME.primary} strokeWidth={2} /></View>
           <View style={{ flex: 1 }}>
             <Text style={payStyles.name}>{w.name}</Text>
-            {w.sub ? <Text style={payStyles.sub}>{w.sub}</Text> : null}
+            <View style={payStyles.logos}>
+              {w.logos.map((l) => (
+                <View key={l} style={payStyles.logo}><SvgXml xml={PAY_LOGOS[l]} width="100%" height="100%" /></View>
+              ))}
+            </View>
           </View>
           {w.on ? null : <Text style={payStyles.soon}>Soon</Text>}
         </View>
@@ -182,6 +185,8 @@ const payStyles = StyleSheet.create({
   tile: { width: rs(34), height: rs(34), borderRadius: rs(10), backgroundColor: 'rgba(255,99,74,0.12)', alignItems: 'center', justifyContent: 'center' },
   name: { color: THEME.text, fontSize: rf(14), fontWeight: '600' },
   sub: { color: THEME.textSub, fontSize: rf(12), marginTop: rp(1) },
+  logos: { flexDirection: 'row', gap: rp(6), marginTop: rp(6) },
+  logo: { width: rs(46), height: rs(30), paddingHorizontal: rp(6), paddingVertical: rp(4), backgroundColor: '#fff', borderRadius: rs(6) },
   soon: { color: THEME.textSub, fontSize: rf(11), fontWeight: '700', borderWidth: 1, borderColor: THEME.border, borderRadius: rs(20), paddingHorizontal: rp(9), paddingVertical: rp(3), overflow: 'hidden' },
 });
 
