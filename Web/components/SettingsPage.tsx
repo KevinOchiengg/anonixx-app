@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import AppShell from "./AppShell";
 import { disablePush, enablePush, pushEnabled, pushSupported } from "@/lib/push";
-import { Ban, Bell, Bookmark, ChevronRight, Coins, Crown, FileText, Flag, Gift, Headphones, Lock, LogOut, MapPin, Megaphone, MessageCircle, ShieldCheck, ShieldEllipsis, ShoppingBag, Sparkles, Trash2, Wallet } from "lucide-react";
+import { Ban, Bell, Bookmark, ChevronRight, Coins, Crown, FileText, Flag, Gift, Headphones, Lock, LogOut, MapPin, Megaphone, MessageCircle, ShieldCheck, ShieldEllipsis, ShoppingBag, Trash2, Wallet } from "lucide-react";
 import AuthorAvatar from "@/components/AuthorAvatar";
 
 
@@ -102,7 +102,6 @@ function Inner() {
         <li><Link href="/premium" className="row-item"><span className="ibox gold"><Crown size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Premium</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
         <li><Link href="/dashboard" className="row-item"><span className="ibox gold"><Wallet size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Earnings</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
         <li><Link href="/market" className="row-item"><span className="ibox"><ShoppingBag size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Market</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
-        <li><Link href="/vibe" className="row-item"><span className="ibox rose"><Sparkles size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Vibe score</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
         <li><Link href="/whatsapp" className="row-item"><span className="ibox"><MessageCircle size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Send anonymous WhatsApp</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
         <li><Link href="/ads" className="row-item"><span className="ibox"><Megaphone size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Advertise</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
         <li><Link href="/referrals" className="row-item"><span className="ibox rose"><Gift size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Invite friends</b><small>Earn coins for every friend who joins</small></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>

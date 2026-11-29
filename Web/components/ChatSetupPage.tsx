@@ -267,7 +267,7 @@ function Inner() {
     setBusy(c.id);
     try {
       // Blocking closes the conversation and any call straight away, server side.
-      await api(`/users/${c.other_user_id}/block`, { method: "POST" });
+      await api(`/users/${c.other_user_id}/block?via=your_room`, { method: "POST" });
       setNote("Blocked. They can't see your Room or knock again.");
       await loadPeople();
     } catch (e) {

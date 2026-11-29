@@ -510,28 +510,6 @@ def get_time_ago(dt: datetime) -> str:
     return dt.strftime("%b %Y")
 
 
-async def update_vibe_score(user_id: str, action: str, db):
-    """Vibe score points: card_created +2, card_unlocked +5, reaction_received +1, streak_day +2."""
-    weights = {
-        "card_created": 2,
-        "card_unlocked": 5,
-        "reaction_received": 1,
-        "streak_day": 2,
-    }
-    points = weights.get(action, 0)
-    if points == 0:
-        return
-
-    await db["vibe_scores"].update_one(
-        {"user_id": user_id},
-        {
-            "$inc": {"score": points, f"events.{action}": 1},
-            "$set": {"updated_at": now_utc()}
-        },
-        upsert=True
-    )
-
-
 # Room notification kinds -> the switch in chat_profiles.notify (chat_profile.NOTIFY_DEFAULTS).
 PUSH_KIND_PREF = {"knock": "knocks", "message": "messages", "call": "calls", "session": "sessions"}
 
@@ -993,9 +971,6 @@ async def create_drop(
             db,
         )
 
-    # Update vibe score
-    await update_vibe_score(current_user_id, "card_created", db)
-
     # Update confession streak
     await _update_confession_streak(current_user_id, db)
 
@@ -1022,7 +997,6 @@ async def _update_confession_streak(user_id: str, db):
             "longest_streak": 1,
             "created_at": now_utc()
         })
-        await update_vibe_score(user_id, "streak_day", db)
         return
 
     last = doc.get("last_confession")
@@ -1043,7 +1017,6 @@ async def _update_confession_streak(user_id: str, db):
                 "longest_streak": max(longest, new_streak)
             }}
         )
-        await update_vibe_score(user_id, "streak_day", db)
     else:
         await db["confession_streaks"].update_one(
             {"user_id": user_id},
@@ -2750,8 +2723,6 @@ async def _complete_unlock(
             {"$set": {"expires_at": now_utc() + timedelta(days=grace_days)}},
         )
 
-    await update_vibe_score(drop["sender_id"], "card_unlocked", db)
-
     # Notify sender
     unlock_count = drop.get("unlock_count", 0) + 1
     await send_push_notification(
@@ -3775,58 +3746,6 @@ async def list_room_guests(
 
 
 # ==================== RENEW DROP ====================
-
-
-# ==================== VIBE SCORE ====================
-
-@router.get("/vibe-score")
-async def get_vibe_score(
-    current_user_id: str = Depends(get_current_user_id),
-    db = Depends(get_database)
-):
-    doc = await db["vibe_scores"].find_one({"user_id": current_user_id})
-    score = doc.get("score", 0) if doc else 0
-    events = doc.get("events", {}) if doc else {}
-
-    # Admirer count (unique viewers of your drops)
-    admirer_count = await db["admirer_logs"].count_documents({
-        "drop_sender_id": current_user_id
-    })
-
-    # Confession streak
-    streak_doc = await db["confession_streaks"].find_one({"user_id": current_user_id})
-    streak = streak_doc.get("streak", 0) if streak_doc else 0
-    longest_streak = streak_doc.get("longest_streak", 0) if streak_doc else 0
-
-    # Vibe tier
-    if score >= 500:
-        tier = "Legendary 🔥"
-    elif score >= 200:
-        tier = "Electric ⚡"
-    elif score >= 100:
-        tier = "Rising 🌙"
-    elif score >= 50:
-        tier = "Awakening ✨"
-    else:
-        tier = "Fresh 🌱"
-
-    return {
-        "score": score,
-        "tier": tier,
-        "admirer_count": admirer_count,
-        "confession_streak": streak,
-        "longest_streak": longest_streak,
-        "events": events,
-        "next_tier_at": _next_tier(score),
-    }
-
-
-def _next_tier(score: int) -> int:
-    tiers = [50, 100, 200, 500]
-    for t in tiers:
-        if score < t:
-            return t
-    return score
 
 
 # ==================== DAILY LIMIT (removed) ====================

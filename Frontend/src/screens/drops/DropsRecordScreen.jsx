@@ -24,7 +24,6 @@ import {
 } from '../../utils/responsive';
 import { useToast } from '../../components/ui/Toast';
 import { API_BASE_URL } from '../../config/api';
-import { awardMilestone } from '../../store/slices/coinsSlice';
 import { uploadToR2 } from '../../utils/upload';
 import { DROP_THEMES, CARD_INTENTS } from '../../components/drops/DropCardRenderer';
 import { T } from '../../utils/colorTokens';
@@ -311,7 +310,6 @@ export default function DropsRecordScreen({ navigation, route }) {
         title:   'Your audio is on its way.',
         message: 'They\'ll hear it, unnamed.',
       });
-      dispatch(awardMilestone('first_drop'));
 
       // Land back in the main feed — the voice drop shows up there as a
       // genuine post now (see create_drop's post-mirroring on the backend).

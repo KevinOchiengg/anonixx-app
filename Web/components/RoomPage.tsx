@@ -162,7 +162,7 @@ function Inner({ userId, postId }: { userId: string; postId: string | null }) {
     if (!(await askConfirm({ title: "Block this person?", message: "Their Room closes for you and they can't knock on yours.", confirmLabel: "Block", tone: "danger", icon: "block" }))) return;
     setBusy(true);
     try {
-      await api(`/users/${userId}/block`, { method: "POST" });
+      await api(`/users/${userId}/block?via=their_room`, { method: "POST" });
       router.push("/");
     } catch (e) {
       setToast((e as Error).message);

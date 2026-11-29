@@ -16,7 +16,7 @@ import { rs, rf, rp, SPACING, FONT, RADIUS, BUTTON_HEIGHT, HIT_SLOP } from '../.
 import { useToast } from '../ui/Toast';
 import { API_BASE_URL } from '../../config/api';
 import { countryHeader } from '../../utils/country';
-import { awardMilestone, fetchBalance } from '../../store/slices/coinsSlice';
+import { fetchBalance } from '../../store/slices/coinsSlice';
 import { WANTS, MEET_WHEN, FRESH_FOR_WHEN } from '../../utils/hookupDraft';
 import AgeGate from './AgeGate';
 import { ConfessionPreview, linkUpFacts, alpha } from '../feed/ConfessionCard';
@@ -239,7 +239,6 @@ export default function GuidedConfession({ navigation, onBack }) {
       await AsyncStorage.removeItem(SAVE_KEY);
       AsyncStorage.setItem(MY_AGE_KEY, a.age).catch(() => {});
       showToast({ type: 'success', title: 'Dropped.', message: 'Someone out there is about to read your secret.' });
-      dispatch(awardMilestone('first_drop'));
       backToMain(navigation, { refreshFeed: true });
     } catch (err) {
       showToast({ type: 'error', message: err?.message || 'Could not drop it. Try again.' });

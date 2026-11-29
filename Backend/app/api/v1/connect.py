@@ -77,8 +77,11 @@ async def _build_anonymous_profile(user: dict, current_user_id: str, db) -> dict
         {"user_id": target_id}, {"streak": 1, "longest_streak": 1}
     ) or {}
 
-    vibe_doc = await db["vibe_scores"].find_one({"user_id": target_id}, {"events": 1})
-    reactions_received = ((vibe_doc or {}).get("events", {}) or {}).get("reaction_received", 0)
+    likes = await db["drops"].aggregate([
+        {"$match": {"sender_id": target_id}},
+        {"$group": {"_id": None, "n": {"$sum": "$likes_count"}}},
+    ]).to_list(1)
+    reactions_received = likes[0]["n"] if likes else 0
 
     # County + country only, never anything that narrows someone to a neighbourhood.
     location = ", ".join(

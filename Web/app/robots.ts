@@ -27,7 +27,6 @@ export default function robots(): MetadataRoute.Robots {
           "/compose",
           "/ads",
           "/market",
-          "/vibe",
           "/coins",
           "/premium",
           "/whatsapp",

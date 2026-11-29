@@ -12,13 +12,11 @@ function Inner() {
   const { user } = useAuth();
   const [posts, setPosts] = useState<number | null>(null);
   const [likes, setLikes] = useState<number | null>(null);
-  const [streak, setStreak] = useState<number | null>(null);
 
   useEffect(() => {
     api<{ total_posts: number; total_likes: number }>("/drops/mine")
       .then((r) => { setPosts(r.total_posts); setLikes(r.total_likes); })
       .catch(() => { setPosts(0); setLikes(0); });
-    api<{ streak: number }>("/rewards/streak").then((r) => setStreak(r.streak)).catch(() => setStreak(0));
   }, []);
 
   if (!user) return null;
@@ -38,7 +36,6 @@ function Inner() {
       <div className="prof-stats">
         <div><b>{posts === null ? "–" : compact(posts)}</b><span>Posts</span></div>
         <div><b>{likes === null ? "–" : compact(likes)}</b><span>Likes</span></div>
-        <div><b>{streak === null ? "–" : streak}</b><span>Streak</span></div>
       </div>
 
       <Link href="/dashboard" className="prof-card">

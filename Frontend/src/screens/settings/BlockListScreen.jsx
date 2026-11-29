@@ -10,6 +10,18 @@ import { useToast } from '../../components/ui/Toast';
 import { API_BASE_URL } from '../../config/api';
 import T from '../../utils/theme';
 
+const BLOCK_VIA = { chat: 'from a chat', your_room: 'from your Room', their_room: 'from their Room', drop: 'from a drop' };
+
+function blockedLine(u) {
+  const parts = [];
+  if (u.blocked_at) {
+    const days = Math.floor((Date.now() - new Date(u.blocked_at).getTime()) / 86400000);
+    parts.push(days < 1 ? 'Blocked today' : days === 1 ? 'Blocked yesterday' : days < 30 ? `Blocked ${days} days ago` : `Blocked ${new Date(u.blocked_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`);
+  }
+  if (BLOCK_VIA[u.via]) parts.push(BLOCK_VIA[u.via]);
+  return parts.join(' · ');
+}
+
 export default function BlockListScreen({ navigation }) {
   const { showToast } = useToast();
   const [users, setUsers] = useState([]);
@@ -77,9 +89,12 @@ export default function BlockListScreen({ navigation }) {
               <View style={s.rowIcon}>
                 <UserX size={rs(16)} color={T.textMuted} />
               </View>
-              <Text style={s.rowLabel} numberOfLines={1}>
-                {item.username || item.anonymous_name}
-              </Text>
+              <View style={s.rowText}>
+                <Text style={s.rowLabel} numberOfLines={1}>
+                  {item.username || item.anonymous_name}
+                </Text>
+                {blockedLine(item) ? <Text style={s.rowSub} numberOfLines={1}>{blockedLine(item)}</Text> : null}
+              </View>
               <TouchableOpacity
                 style={s.unblockBtn}
                 onPress={() => handleUnblock(item.id)}
@@ -121,7 +136,9 @@ const s = StyleSheet.create({
     backgroundColor: T.surfaceAlt, alignItems: 'center', justifyContent: 'center',
     marginRight: rp(12),
   },
-  rowLabel: { flex: 1, color: T.text, fontSize: FONT.md, fontWeight: '500' },
+  rowText: { flex: 1, marginRight: rp(8) },
+  rowLabel: { color: T.text, fontSize: FONT.md, fontWeight: '500' },
+  rowSub: { color: T.textSecondary, fontSize: rf(12), marginTop: rp(2) },
   unblockBtn: {
     paddingHorizontal: rp(12), paddingVertical: rp(6),
     borderRadius: rs(8), borderWidth: 1, borderColor: T.border,

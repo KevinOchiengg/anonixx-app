@@ -50,7 +50,7 @@
 .chips button { background: var(--surface); border: 1px solid rgba(255,255,255,0.08); }
 .chips button.on { background: var(--rose); border-color: var(--rose); }
 
-.balance, .vibe-hero {
+.balance {
   background: linear-gradient(135deg, #1a1530, #0b0f18); border: 1px solid rgba(251,191,36,0.22); border-radius: 18px;
 }
 .balance strong { color: var(--gold); }
@@ -81,3 +81,5 @@
 .row-chev { transition: transform 0.2s; }
 .del-form { margin: 4px 0 24px; }
 .del-form .row { display: flex; gap: 10px; margin-top: 12px; }
+.blocked-list .grow { min-width: 0; }
+.blocked-list .grow small { display: block; margin-top: 2px; font-size: 12px; }

@@ -26,7 +26,7 @@ export function confirmBlock(userId, onDone, onError) {
     "They can't knock, message or call you. Your chat closes and their posts disappear.",
     [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Block', style: 'destructive', onPress: () => post(`/users/${userId}/block`).then(() => onDone('Blocked.')).catch((e) => onError(e.message)) },
+      { text: 'Block', style: 'destructive', onPress: () => post(`/users/${userId}/block?via=chat`).then(() => onDone('Blocked.')).catch((e) => onError(e.message)) },
     ],
   );
 }

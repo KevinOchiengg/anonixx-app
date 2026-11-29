@@ -17,19 +17,17 @@ import Avatar from '../../components/common/Avatar'
 import CoinBadge from '../../components/common/CoinBadge'
 import { THEME } from '../../utils/theme'
 import { API_BASE_URL } from '../../config/api'
-import { fetchStreak } from '../../store/slices/coinsSlice'
 
 export default function ProfileScreen({ navigation }) {
   const dispatch = useDispatch()
   const { user } = useSelector((state) => state.auth)
-  const { balance, streak } = useSelector((state) => state.coins)
+  const { balance } = useSelector((state) => state.coins)
 
   // Real post/reaction counts — was hardcoded (42/328) before the dashboard existed.
   const [postCount, setPostCount] = useState(null)
   const [reactionCount, setReactionCount] = useState(null)
 
   useEffect(() => {
-    dispatch(fetchStreak())
     ;(async () => {
       try {
         const token   = await AsyncStorage.getItem('token')
@@ -97,10 +95,6 @@ export default function ProfileScreen({ navigation }) {
           <View style={styles.statCard}>
             <Text style={styles.statNumber}>{reactionCount ?? '—'}</Text>
             <Text style={styles.statLabel}>Reactions</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statNumber}>{streak ?? 0}</Text>
-            <Text style={styles.statLabel}>Streak</Text>
           </View>
         </View>
 

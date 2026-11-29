@@ -167,7 +167,19 @@ export const EditProfilePage = () => (
 );
 
 // ── Blocked users ────────────────────────────────────────────────────────────
-type Blocked = { id: string; username: string; anonymous_name: string };
+type Blocked = { id: string; username: string; anonymous_name: string; blocked_at?: string | null; via?: string | null };
+
+const BLOCK_VIA: Record<string, string> = { chat: "from a chat", your_room: "from your Room", their_room: "from their Room", drop: "from a drop" };
+
+function blockedLine(u: Blocked): string {
+  const parts: string[] = [];
+  if (u.blocked_at) {
+    const days = Math.floor((Date.now() - new Date(u.blocked_at).getTime()) / 86_400_000);
+    parts.push(days < 1 ? "Blocked today" : days === 1 ? "Blocked yesterday" : days < 30 ? `Blocked ${days} days ago` : `Blocked ${new Date(u.blocked_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`);
+  }
+  if (u.via && BLOCK_VIA[u.via]) parts.push(BLOCK_VIA[u.via]);
+  return parts.join(" · ");
+}
 function BlockedInner() {
   const [items, setItems] = useState<Blocked[] | null>(null);
   const [err, setErr] = useState("");
@@ -195,10 +207,10 @@ function BlockedInner() {
       {items.length === 0 ? (
         <div className="empty"><h2>Nobody blocked</h2><p>People you block can&apos;t see your posts or message you.</p></div>
       ) : (
-        <ul className="rows">
+        <ul className="rows blocked-list">
           {items.map((u) => (
             <li key={u.id} className="row-item">
-              <span className="grow"><b>{u.anonymous_name || "Anonymous"}</b></span>
+              <span className="grow"><b>{u.anonymous_name || "Anonymous"}</b>{blockedLine(u) ? <small>{blockedLine(u)}</small> : null}</span>
               <button className="pill ghost" onClick={() => unblock(u.id)}>Unblock</button>
             </li>
           ))}
@@ -392,7 +404,7 @@ function ReferralsInner() {
   return (
     <div className="pad">
       <h2 style={{ margin: "0 0 6px" }}>Bring someone along.</h2>
-      <p className="muted small">You get {stats?.reward_per_ref ?? 30} coins for every friend who joins with your link.</p>
+      <p className="muted small">You get {stats?.reward_per_ref ?? 3} coins for every friend who joins with your link.</p>
       <div className="acct-code">{code.code}</div>
       <button className="btn" onClick={share}>{copied ? "Link copied" : "Share your link"}</button>
       <div className="acct-stats">

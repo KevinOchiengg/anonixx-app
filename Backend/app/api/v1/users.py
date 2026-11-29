@@ -231,24 +231,36 @@ async def list_blocked_users(
     if not blocked_ids:
         return {"users": []}
 
-    object_ids = [ObjectId(uid) for uid in blocked_ids]
+    meta = user.get("blocked_meta") or {}
+    object_ids = [ObjectId(uid) for uid in blocked_ids if ObjectId.is_valid(uid)]
     cursor = db["users"].find(
         {"_id": {"$in": object_ids}},
         {"_id": 1, "username": 1, "anonymous_name": 1},
     )
     users = []
     async for u in cursor:
+        uid = str(u["_id"])
+        m = meta.get(uid) or {}
+        at = m.get("at")
         users.append({
-            "id":             str(u["_id"]),
+            "id":             uid,
             "username":       u.get("username", ""),
             "anonymous_name": u.get("anonymous_name", "Anonymous"),
+            "blocked_at":     at.replace(tzinfo=timezone.utc).isoformat() if at else None,
+            "via":            m.get("via"),
         })
+    users.sort(key=lambda x: x["blocked_at"] or "", reverse=True)
     return {"users": users}
+
+
+# Where a block happened, shown in the block list.
+BLOCK_SOURCES = {"chat", "your_room", "their_room", "drop"}
 
 
 @router.post("/{user_id}/block")
 async def block_user(
     user_id: str,
+    via: Optional[str] = None,
     current_user_id: str = Depends(get_current_user_id),
     db = Depends(get_database),
 ):
@@ -262,7 +274,13 @@ async def block_user(
 
     await db["users"].update_one(
         {"_id": ObjectId(current_user_id)},
-        {"$addToSet": {"blocked_user_ids": user_id}},
+        {
+            "$addToSet": {"blocked_user_ids": user_id},
+            "$set": {f"blocked_meta.{user_id}": {
+                "at": datetime.now(timezone.utc),
+                "via": via if via in BLOCK_SOURCES else None,
+            }},
+        },
     )
     # A block closes any Room threads and calls between them straight away; unblocking
     # doesn't reopen them (they'd knock again).
@@ -280,7 +298,7 @@ async def unblock_user(
     """Unblock a previously blocked user."""
     await db["users"].update_one(
         {"_id": ObjectId(current_user_id)},
-        {"$pull": {"blocked_user_ids": user_id}},
+        {"$pull": {"blocked_user_ids": user_id}, "$unset": {f"blocked_meta.{user_id}": ""}},
     )
     return {"message": "User unblocked"}
 

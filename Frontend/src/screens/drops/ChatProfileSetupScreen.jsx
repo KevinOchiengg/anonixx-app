@@ -263,7 +263,7 @@ export default function ChatProfileSetupScreen({ navigation, route }) {
         setPersonBusy(c.id);
         try {
           // Blocking closes the conversation and any call straight away, server side.
-          await post(`/users/${c.other_user_id}/block`);
+          await post(`/users/${c.other_user_id}/block?via=your_room`);
           showToast({ type: 'info', message: "Blocked. They can't see your Room or knock again." });
           await loadPeople();
         } catch (e) { showToast({ type: 'error', message: e.message }); } finally { setPersonBusy(null); }

@@ -1,4 +1,4 @@
-/** Wallet: balance, top up (M-Pesa + card in M-Pesa countries, card elsewhere), streak, history. */
+/** Wallet: balance, top up (M-Pesa + card in M-Pesa countries, card elsewhere), history. */
 
 import React, {
   useCallback,
@@ -36,10 +36,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import {
   fetchBalance,
   fetchTransactions,
-  fetchStreak,
   fetchGeoConfig,
 } from '../../store/slices/coinsSlice';
-import DailyRewardBanner       from '../../components/rewards/DailyRewardBanner';
 import MpesaPaymentSheet       from '../../components/payments/MpesaPaymentSheet';
 import StripePaymentSheet      from '../../components/payments/StripePaymentSheet';
 import { useToast } from '../../components/ui/Toast';
@@ -126,7 +124,7 @@ const txStyles = StyleSheet.create({
 });
 
 // ─── Wallet header ────────────────────────────────────────────────────────────
-const WalletHeader = React.memo(({ balance, streak, geoConfig, onMpesa, onStripe }) => {
+const WalletHeader = React.memo(({ balance, geoConfig, onMpesa, onStripe }) => {
   const scaleAnim   = useRef(new Animated.Value(0.85)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
   const showMpesa   = geoConfig?.show_mpesa ?? false;
@@ -152,13 +150,6 @@ const WalletHeader = React.memo(({ balance, streak, geoConfig, onMpesa, onStripe
           <Text style={hStyles.balance}>{balance.toLocaleString()}</Text>
         </View>
         <Text style={hStyles.balanceSub}>coins available</Text>
-
-        {streak > 0 && (
-          <View style={hStyles.streakChip}>
-            <Flame size={rs(13)} color={THEME.gold} />
-            <Text style={hStyles.streakChipText}>{streak}-day streak</Text>
-          </View>
-        )}
 
         {/* M-Pesa button — only for M-Pesa countries */}
         {!USE_PLAY_BILLING && showMpesa && (
@@ -247,19 +238,6 @@ const hStyles = StyleSheet.create({
     marginTop:    rp(4),
     marginBottom: rp(16),
   },
-  streakChip: {
-    flexDirection:     'row',
-    alignItems:        'center',
-    gap:               rs(5),
-    backgroundColor:   'rgba(251,191,36,0.12)',
-    borderRadius:      rs(20),
-    paddingHorizontal: rp(12),
-    paddingVertical:   rp(5),
-    borderWidth:       1,
-    borderColor:       THEME.goldBorder,
-    marginBottom:      rp(16),
-  },
-  streakChipText: { color: THEME.gold, fontSize: rf(12), fontWeight: '600' },
   topUpBtn:          { width: '100%', marginBottom: rp(0) },
   topUpBtnSecondary: { width: '100%', marginTop: rp(8) },
   topUpGrad: {
@@ -337,7 +315,7 @@ export default function CoinsScreen({ navigation, route }) {
   const knockFor = route?.params?.knockFor || null;
   const walking = React.useRef(false);
   const dispatch = useDispatch();
-  const { balance, transactions, streak, loading, geoConfig } =
+  const { balance, transactions, loading, geoConfig } =
     useSelector((state) => state.coins);
 
   const [mpesaVisible,  setMpesaVisible]  = useState(false);
@@ -346,7 +324,6 @@ export default function CoinsScreen({ navigation, route }) {
   useEffect(() => {
     dispatch(fetchBalance());
     dispatch(fetchTransactions());
-    dispatch(fetchStreak());
     dispatch(fetchGeoConfig());
   }, []);
 
@@ -387,26 +364,24 @@ export default function CoinsScreen({ navigation, route }) {
       )}
       <WalletHeader
         balance={balance}
-        streak={streak}
         geoConfig={geoConfig}
         onMpesa={handleMpesa}
         onStripe={handleStripe}
       />
       {USE_PLAY_BILLING && <PlayCoinPacks onBought={refreshWallet} />}
-      <DailyRewardBanner />
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Transaction History</Text>
         <Text style={styles.sectionSub}>{transactions.length} records</Text>
       </View>
     </>
-  ), [balance, streak, geoConfig, transactions.length, handleMpesa, handleStripe, refreshWallet, knockFor]);
+  ), [balance, geoConfig, transactions.length, handleMpesa, handleStripe, refreshWallet, knockFor]);
 
   const ListEmpty = useMemo(() => (
     <View style={styles.emptyWrap}>
       <Coins size={rs(40)} color={THEME.border} />
       <Text style={styles.emptyTitle}>Nothing spent or earned yet</Text>
       <Text style={styles.emptySub}>
-        Claim your daily reward or top up to get started.
+        Top up to get started.
       </Text>
     </View>
   ), []);

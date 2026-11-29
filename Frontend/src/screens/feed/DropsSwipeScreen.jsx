@@ -27,7 +27,6 @@ import AnonProfileSheet from '../../components/connect/AnonProfileSheet';
 import { PollCard } from '../../components/feed/DropCard';
 import ConfessionCard from '../../components/feed/ConfessionCard';
 import MarketCard from '../../components/feed/MarketCard';
-import DailyRewardBanner from '../../components/rewards/DailyRewardBanner';
 import HamburgerMenu from '../../components/ui/HamburgerMenu';
 import { useToast } from '../../components/ui/Toast';
 import ReportSheet from '../../components/feed/ReportSheet';
@@ -1956,13 +1955,6 @@ export default function DropsSwipeScreen({ navigation, route }) {
         </View>
       </View>
 
-      {/* Daily-claim banner below the header (hides itself when nothing to claim). */}
-      {isAuthenticated && !chromeHidden && !clearMode && (
-        <View style={[sw.rewardBannerWrap, { top: insets.top + rp(8) + rs(34) + rp(12) }]} pointerEvents="box-none">
-          <DailyRewardBanner />
-        </View>
-      )}
-
       <CoachHint top={headerHeight + rp(10)} />
 
       <CommentBottomSheet
@@ -2117,7 +2109,6 @@ const sw = StyleSheet.create({
   liveChipHot: { backgroundColor: 'rgba(255,99,74,0.88)' },
   liveExtend: { backgroundColor: '#fbbf24', paddingHorizontal: rp(10), paddingVertical: rp(4), borderRadius: 999 },
   liveExtendText: { fontSize: rf(11), fontWeight: '800', color: '#3a2400' },
-  rewardBannerWrap: { position: 'absolute', left: 0, right: 0, zIndex: 90 },
 
   // Author avatar at the top of the rail, above Like.
   railAvatarRing: {

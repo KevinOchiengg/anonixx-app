@@ -47,7 +47,7 @@ export default function ReportSheet({
     setBusy(true);
     setError("");
     try {
-      await api(`/users/${post.user_id}/block`, { method: "POST" });
+      await api(`/users/${post.user_id}/block?via=drop`, { method: "POST" });
       onBlocked?.(post);
       onDone("Blocked.");
     } catch {

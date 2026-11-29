@@ -14,7 +14,6 @@ import * as ImagePicker from 'expo-image-picker';
 import { rs, rf, rp, SPACING, FONT, RADIUS, BUTTON_HEIGHT, HIT_SLOP } from '../../utils/responsive';
 import { useToast } from '../../components/ui/Toast';
 import { API_BASE_URL } from '../../config/api';
-import { awardMilestone } from '../../store/slices/coinsSlice';
 import { uploadToR2 } from '../../utils/upload';
 import DropScreenHeader from '../../components/drops/DropScreenHeader';
 import T from '../../utils/theme';
@@ -148,7 +147,6 @@ export default function DropsPollScreen({ navigation, route }) {
         title:   'Poll dropped.',
         message: 'The quiet just got louder.',
       });
-      dispatch(awardMilestone('first_drop'));
 
       // Land back in the main feed — the poll shows up there as a genuine
       // post now (see create_drop's post-mirroring on the backend).

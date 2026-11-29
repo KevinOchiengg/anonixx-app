@@ -59,7 +59,7 @@ export default function ReportSheet({ visible, post, onClose, onBlocked }) {
           const headers = await auth();
           if (!headers) { onClose(); return; }
           try {
-            const res = await fetch(`${API_BASE_URL}/api/v1/users/${post.user_id}/block`, { method: 'POST', headers });
+            const res = await fetch(`${API_BASE_URL}/api/v1/users/${post.user_id}/block?via=drop`, { method: 'POST', headers });
             if (!res.ok) throw new Error();
             showToast({ type: 'success', message: 'Blocked.' });
             onBlocked?.(post);

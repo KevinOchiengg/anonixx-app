@@ -31,7 +31,6 @@ import ArchivedChatsScreen from '../screens/rooms/ArchivedChatsScreen';
 import ChatMediaScreen from '../screens/rooms/ChatMediaScreen';
 import MarketScreen from '../screens/market/MarketScreen';
 import MarketItemScreen from '../screens/market/MarketItemScreen';
-import VibeScoreScreen from '../screens/drops/VibeScoreScreen';
 import PostUnlockScreen from '../screens/drops/PostUnlockScreen';
 import UnlockWaitingScreen from '../screens/drops/UnlockWaitingScreen';
 import UnlockRequestsScreen from '../screens/drops/UnlockRequestsScreen';
@@ -84,7 +83,6 @@ const linking = {
       LiveEarnings:          'lives/earnings',
       Profile:               'profile',
       LiveRoom:              'lives/:liveId',
-      VibeScore:             'vibe',
       Market:                'market',
       MarketItem:            'market/:itemId',
       DropsCompose:          'drops/new',
@@ -176,7 +174,6 @@ export default function AppNavigator({ fontsReady }) {
         <Stack.Screen name="DropsPublish" component={withBackdrop(DropsPublishScreen)} />
         <Stack.Screen name="DropsPoll" component={withBackdrop(DropsPollScreen)} />
         <Stack.Screen name="WhatsAppSend" component={withBackdrop(WhatsAppSendScreen)} />
-        <Stack.Screen name="VibeScore" component={withBackdrop(VibeScoreScreen)} />
         <Stack.Screen name="PostUnlock" component={withBackdrop(PostUnlockScreen)} />
         <Stack.Screen name="UnlockWaitingScreen" component={withBackdrop(UnlockWaitingScreen)} />
         <Stack.Screen name="UnlockRequestsScreen" component={withBackdrop(UnlockRequestsScreen)} />

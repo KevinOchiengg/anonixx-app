@@ -207,7 +207,7 @@ export default function RoomScreen({ route, navigation }) {
       {
         text: 'Block', style: 'destructive',
         onPress: async () => {
-          const { res } = await call(`/users/${userId}/block`, 'POST');
+          const { res } = await call(`/users/${userId}/block?via=their_room`, 'POST');
           if (res.ok) navigation.goBack();
           else showToast({ type: 'error', message: 'Could not block. Try again.' });
         },

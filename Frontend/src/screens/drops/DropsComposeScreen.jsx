@@ -35,7 +35,7 @@ import {
 import { useToast } from '../../components/ui/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { API_BASE_URL } from '../../config/api';
-import { awardMilestone, fetchBalance } from '../../store/slices/coinsSlice';
+import { fetchBalance } from '../../store/slices/coinsSlice';
 import { uploadToR2 } from '../../utils/upload';
 
 import DropCardRenderer, {
@@ -803,7 +803,6 @@ export default function DropsComposeScreen({ navigation, route }) {
         title: batch.length ? `${batch.length + 1} drops posted.` : 'Dropped.',
         message: 'The quiet just got louder.',
       });
-      dispatch(awardMilestone('first_drop'));
 
       // Back to the feed, where the new drop appears.
       backToMain(navigation, { refreshFeed: true });

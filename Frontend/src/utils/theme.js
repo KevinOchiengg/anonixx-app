@@ -60,7 +60,7 @@ const palette = {
   goldBg:     'rgba(251,191,36,0.08)',
   goldBorder: 'rgba(251,191,36,0.30)',
 
-  // ─── Vivid purple: vibe-score tiers, accents ───────────────────────────────
+  // ─── Vivid purple: accents ───────────────────────────────
   violet:       '#B36BFF',
   violetDim:    'rgba(179,107,255,0.08)',
   violetBorder: 'rgba(179,107,255,0.40)',

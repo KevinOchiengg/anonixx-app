@@ -45,40 +45,6 @@ export const fetchTransactions = createAsyncThunk(
   }
 );
 
-export const fetchStreak = createAsyncThunk(
-  'coins/fetchStreak',
-  async (_, { rejectWithValue }) => {
-    try {
-      const headers = await authHeaders();
-      const res     = await fetch(`${API_BASE_URL}/api/v1/rewards/streak`, { headers });
-      const data    = await res.json();
-      if (!res.ok) return rejectWithValue(data);
-      return data;
-    } catch (e) {
-      return rejectWithValue({ detail: 'Network error' });
-    }
-  }
-);
-
-export const claimDailyReward = createAsyncThunk(
-  'coins/claimDailyReward',
-  async (deviceId, { rejectWithValue }) => {
-    try {
-      const headers = await authHeaders();
-      const res     = await fetch(`${API_BASE_URL}/api/v1/rewards/claim`, {
-        method:  'POST',
-        headers,
-        body:    JSON.stringify({ device_id: deviceId || null }),
-      });
-      const data = await res.json();
-      if (!res.ok) return rejectWithValue(data);
-      return data;  // { coins_earned, streak, new_balance, milestone_bonus, message }
-    } catch (e) {
-      return rejectWithValue({ detail: 'Network error' });
-    }
-  }
-);
-
 export const buyCoinsWithMpesa = createAsyncThunk(
   'coins/buyCoinsWithMpesa',
   async ({ packageId, phoneNumber }, { rejectWithValue }) => {
@@ -152,25 +118,6 @@ export const spendCoins = createAsyncThunk(
   }
 );
 
-// Fire-and-forget: awards one-time milestone coins. Server is idempotent — safe to call multiple times.
-export const awardMilestone = createAsyncThunk(
-  'coins/awardMilestone',
-  async (milestoneKey, { rejectWithValue }) => {
-    try {
-      const headers = await authHeaders();
-      const res     = await fetch(`${API_BASE_URL}/api/v1/rewards/milestone`, {
-        method:  'POST',
-        headers,
-        body:    JSON.stringify({ milestone_key: milestoneKey }),
-      });
-      const data = await res.json();
-      if (!res.ok) return rejectWithValue(data);
-      return data;  // { already_claimed, coins, message }
-    } catch (e) {
-      return rejectWithValue({ detail: 'Network error' });
-    }
-  }
-);
 
 export const fetchReferralCode = createAsyncThunk(
   'coins/fetchReferralCode',
@@ -237,14 +184,6 @@ const coinsSlice = createSlice({
   initialState: {
     balance:            0,
     transactions:       [],
-    // Streak
-    streak:             0,
-    canClaimToday:      false,
-    streakInDanger:     false,
-    hoursUntilNext:     0,
-    nextMilestone:      null,
-    nextMilestoneBonus: 0,
-    monthlyClaims:      0,
     // Payment
     paymentStatus:      null,   // null | 'pending' | 'completed' | 'failed'
     pendingCheckoutId:  null,
@@ -258,7 +197,6 @@ const coinsSlice = createSlice({
     referralCoinsEarned: 0,
     // Loading
     loading:            false,
-    claimLoading:       false,
     paymentLoading:     false,
     error:              null,
   },
@@ -294,29 +232,6 @@ const coinsSlice = createSlice({
         state.transactions = action.payload;
       })
 
-      // fetchStreak
-      .addCase(fetchStreak.fulfilled, (state, action) => {
-        const d = action.payload;
-        state.streak             = d.streak;
-        state.canClaimToday      = d.can_claim;
-        state.streakInDanger     = d.streak_in_danger;
-        state.hoursUntilNext     = d.hours_until_next;
-        state.nextMilestone      = d.next_milestone;
-        state.nextMilestoneBonus = d.next_milestone_bonus;
-        state.monthlyClaims      = d.monthly_claims;
-        state.balance            = d.coin_balance;
-      })
-
-      // claimDailyReward
-      .addCase(claimDailyReward.pending,  (state) => { state.claimLoading = true; })
-      .addCase(claimDailyReward.rejected, (state) => { state.claimLoading = false; })
-      .addCase(claimDailyReward.fulfilled, (state, action) => {
-        state.claimLoading  = false;
-        state.balance       = action.payload.new_balance;
-        state.streak        = action.payload.streak;
-        state.canClaimToday = false;
-      })
-
       // buyCoinsWithMpesa
       .addCase(buyCoinsWithMpesa.pending, (state) => { state.paymentLoading = true; })
       .addCase(buyCoinsWithMpesa.rejected, (state) => { state.paymentLoading = false; })
@@ -349,13 +264,6 @@ const coinsSlice = createSlice({
       // spendCoins
       .addCase(spendCoins.fulfilled, (state, action) => {
         state.balance = action.payload.new_balance;
-      })
-
-      // awardMilestone — update balance only if coins were actually awarded
-      .addCase(awardMilestone.fulfilled, (state, action) => {
-        if (!action.payload.already_claimed && action.payload.new_balance != null) {
-          state.balance = action.payload.new_balance;
-        }
       })
 
       // fetchGeoConfig

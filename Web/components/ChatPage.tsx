@@ -264,7 +264,7 @@ function Inner({ id }: { id: string }) {
     setMenu(null);
     if (!conn?.other_user_id) return;
     if (!(await askConfirm({ title: "Block this person?", message: "The chat closes and they can't knock again.", confirmLabel: "Block", tone: "danger", icon: "block" }))) return;
-    try { await api(`/users/${conn.other_user_id}/block`, { method: "POST" }); router.push("/inbox"); }
+    try { await api(`/users/${conn.other_user_id}/block?via=chat`, { method: "POST" }); router.push("/inbox"); }
     catch (e) { setError((e as Error).message); }
   }
   async function removeFromRoom() {

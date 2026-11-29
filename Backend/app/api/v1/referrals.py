@@ -14,8 +14,7 @@ router = APIRouter(prefix="/referrals", tags=["referrals"])
 
 # ─── Constants ────────────────────────────────────────────────────────────────
 
-REFERRER_REWARD  = 30    # Coins credited to the person who referred
-REFERRED_REWARD  = 10    # Bonus coins for the person who was referred (on top of welcome)
+REFERRER_REWARD  = 3     # Coins credited to the person who referred; the invited friend gets none
 MONTHLY_REF_CAP  = 20    # Max referral credits per month
 
 
@@ -69,7 +68,7 @@ async def get_my_referral_code(
     return {
         "code":       code,
         "share_link": share_link,
-        "message":    "Share this link. You earn 30 coins for every friend who joins.",
+        "message":    f"Share this link. You earn {REFERRER_REWARD} coins for every friend who joins.",
     }
 
 
@@ -108,7 +107,7 @@ async def apply_referral_code(
         {"$set": {"referred_by": code, "referred_by_user_id": referrer_id}},
     )
 
-    return {"message": "Code applied! You'll both earn coins once you complete onboarding.", "applied": True}
+    return {"message": "Code applied.", "applied": True}
 
 
 @router.post("/complete")
@@ -160,23 +159,13 @@ async def complete_referral(
                 }, "$inc": {"total_referrals": 1}},
             )
 
-    # ── Bonus coins for the referred user ─────────────────────
-    await credit_coins(
-        db          = db,
-        user_id     = current_user_id,
-        amount      = REFERRED_REWARD,
-        reason      = "referral_bonus",
-        description = "Joined via a friend's referral",
-        meta        = {"referrer_id": referrer_id},
-    )
-
     # ── Mark as processed ────────────────────────────────────
     await db.users.update_one(
         {"_id": ObjectId(current_user_id)},
         {"$set": {"referral_completed": True, "referral_completed_at": now}},
     )
 
-    return {"message": f"+{REFERRED_REWARD} coins added. Your friend earned {REFERRER_REWARD} too.", "processed": True}
+    return {"message": "You're in.", "processed": True}
 
 
 @router.get("/stats")

@@ -1,4 +1,4 @@
-/** Invite friends: 30 coins per referral. */
+/** Invite friends: 3 coins per referral. */
 
 import React, {
   useCallback,
@@ -31,9 +31,8 @@ import { THEME } from '../../utils/theme';
 
 // ─── Static perks list ────────────────────────────────────────
 const PERKS = [
-  { id: '1', icon: Coins, color: '#fbbf24', title: '+30 coins per friend',    sub: 'Credited the moment they complete onboarding.' },
-  { id: '2', icon: Gift,  color: '#a855f7', title: 'Your friend gets +10',    sub: 'They start with an extra coins boost — on you.' },
-  { id: '3', icon: Zap,   color: '#FF634A', title: 'Up to 20 refs/month',      sub: 'That\'s 600 free coins. Every single month.' },
+  { id: '1', icon: Coins, color: '#fbbf24', title: '+3 coins per friend',     sub: 'Credited the moment they complete onboarding.' },
+  { id: '3', icon: Zap,   color: '#FF634A', title: 'Up to 20 refs/month',      sub: 'That\'s 60 coins every month.' },
   { id: '4', icon: Users, color: '#22c55e', title: 'Bring your circle',       sub: 'The people you trust deserve a safe space too.' },
 ];
 
@@ -168,7 +167,7 @@ export default function ReferralScreen({ navigation }) {
           <View style={{ width: rs(64), height: rs(64), borderRadius: rs(20), backgroundColor: THEME.primaryTint, alignItems: 'center', justifyContent: 'center', marginBottom: rp(12) }}><Gift size={rs(30)} color={THEME.primary} strokeWidth={2} /></View>
           <Text style={sStyles.heroTitle}>Give a little,{'\n'}earn a lot.</Text>
           <Text style={sStyles.heroSub}>
-            Every friend you bring in earns you <Text style={sStyles.heroHighlight}>30 coins</Text>.
+            Every friend you bring in earns you <Text style={sStyles.heroHighlight}>3 coins</Text>.
             They get 10 as a welcome boost. That's two people winning.
           </Text>
         </Animated.View>
