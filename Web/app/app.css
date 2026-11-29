@@ -216,7 +216,7 @@
 .slide.has-media .caption * { pointer-events: auto; }
 .slide.has-media .confession { font-size: 15px; font-weight: 500; line-height: 1.4; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
 .slide.has-media .confession.clamp {
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
 }
 .confession .more { font-weight: 800; opacity: 0.8; }
 .slide.has-media .mood { margin-bottom: 8px; padding: 3px 9px; font-size: 11px; background: rgba(0, 0, 0, 0.35); }

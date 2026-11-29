@@ -5,6 +5,7 @@ import BulkVideos, { isVideoFile } from "./BulkVideos";
 import { useAdminRole } from "./AdminShell";
 import { allowRead, canWatchFolder, loadFolder, pickFolder, saveFolder, type DirHandle } from "@/lib/folderWatch";
 import { api, type Sound } from "@/lib/api";
+import { hasMarks, Marks, parseMarks } from "@/lib/captionMarks";
 import { captureCover } from "@/lib/coverFrame";
 import { queueStreamDrop, waitForStreamDrop } from "@/lib/streamVideo";
 import { BgUpload, useBgUpload, type BgResult } from "@/lib/bgUpload";
@@ -73,6 +74,17 @@ export default function PostStudio() {
   }
   const [format, setFormat] = useState<Format>("text");
   const [text, setText] = useState("");
+  const textBox = useRef<HTMLTextAreaElement>(null);
+  // B / I: wrap the selected words in *…* or _…_ (admin caption formatting).
+  const wrapSel = (mark: string) => {
+    const el = textBox.current;
+    if (!el) return;
+    const { selectionStart: a, selectionEnd: b, value } = el;
+    const picked = value.slice(a, b) || "text";
+    const next = `${value.slice(0, a)}${mark}${picked}${mark}${value.slice(b)}`.slice(0, MAX_TEXT);
+    setText(next);
+    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a + 1, a + 1 + picked.length); });
+  };
   const [photos, setPhotos] = useState<Pick[]>([]);
   const [video, setVideo] = useState<Pick | null>(null);
   const [vlen, setVlen] = useState(0);
@@ -644,7 +656,13 @@ export default function PostStudio() {
 
             <label className="ps-text">
               <span>{format === "text" ? "Your text" : format === "poll" ? "Caption (optional, defaults to the question)" : "Caption (optional)"}</span>
+              <span className="ps-marks">
+                <button type="button" onClick={() => wrapSel("*")} aria-label="Bold"><b>B</b></button>
+                <button type="button" onClick={() => wrapSel("_")} aria-label="Italic"><i>I</i></button>
+                <small>Select words, then B or I.</small>
+              </span>
               <textarea
+                ref={textBox}
                 rows={format === "text" ? 6 : 3}
                 maxLength={MAX_TEXT}
                 value={text}
@@ -770,7 +788,7 @@ export default function PostStudio() {
                 {format === "voice" ? (
                   <div className="ps-pv-wave">{voiceBars.map((h, i) => <i key={i} style={{ height: `${h}%` }} />)}</div>
                 ) : null}
-                {text.trim() || format === "text" ? <p>{previewText || "Your words show up here."}</p> : null}
+                {text.trim() || format === "text" ? <p>{previewText ? (hasMarks(previewText) ? <Marks segs={parseMarks(previewText)} /> : previewText) : "Your words show up here."}</p> : null}
               </div>
               {mature ? <div className="ps-mature">Mature · blurred</div> : null}
               {promo === "pin" || sound ? (

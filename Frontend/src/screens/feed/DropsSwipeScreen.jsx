@@ -798,7 +798,7 @@ const VideoSlide = ({
 
             {post.content ? (
               <TouchableOpacity onPress={() => setExpanded((v) => !v)} activeOpacity={0.85}>
-                <InlineMoreText text={post.content} style={ss.contentText} moreStyle={ss.moreText} hookStyle={ss.captionHook} expanded={expanded} />
+                <InlineMoreText text={post.content} style={ss.contentText} moreStyle={ss.moreText} hookStyle={ss.captionHook} expanded={expanded} marked={!!post.is_admin_drop} />
               </TouchableOpacity>
             ) : null}
 
@@ -973,7 +973,7 @@ const AudioSlide = ({
 
             {post.content ? (
               <TouchableOpacity onPress={() => setExpanded((v) => !v)} activeOpacity={0.85}>
-                <InlineMoreText text={post.content} style={ss.contentText} moreStyle={ss.moreText} hookStyle={ss.captionHook} expanded={expanded} />
+                <InlineMoreText text={post.content} style={ss.contentText} moreStyle={ss.moreText} hookStyle={ss.captionHook} expanded={expanded} marked={!!post.is_admin_drop} />
               </TouchableOpacity>
             ) : null}
 
@@ -1150,7 +1150,7 @@ const TextSlide = ({
             {/* Image posts show the confession as a caption below; text-only posts just get "read more". */}
             {hasImage && post.content ? (
               <TouchableOpacity onPress={() => setExpanded((v) => !v)} activeOpacity={0.85}>
-                <InlineMoreText text={post.content} style={ss.contentText} moreStyle={ss.moreText} hookStyle={ss.captionHook} expanded={expanded} />
+                <InlineMoreText text={post.content} style={ss.contentText} moreStyle={ss.moreText} hookStyle={ss.captionHook} expanded={expanded} marked={!!post.is_admin_drop} />
               </TouchableOpacity>
             ) : null}
             {hasImage && <LiveChips post={post} isOwnPost={isOwnPost} />}

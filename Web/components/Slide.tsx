@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { splitHook } from "@/lib/captionHook";
+import { appendSegs, hasMarks, Marks, parseMarks, plainOf, sliceSegs } from "@/lib/captionMarks";
 import { api, API_URL, compact, getDeviceId, getToken, type Post, type Sound } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useRouter } from "next/navigation";
@@ -49,7 +50,7 @@ type Props = {
 
 const SPEEDS = [0.5, 1, 1.5, 2];
 
-const CAPTION_LINES = 2;
+const CAPTION_LINES = 3;
 
 // Cuts text to `len` characters, ending on a whole word when one is close and
 // dropping trailing punctuation (an "…" follows).
@@ -182,11 +183,13 @@ export default function Slide({
   const chosen = post.sound && !audioSrc && !mature ? post.sound : null;
   const ambient = chosen || (textSlide && !mature ? pickSound(sounds, post) : null);
   const muteClip = Boolean(chosen?.mute_original);
-  // Caption: a serif hook (up to two lines), then two lines ending in an inline "… more".
+  // Caption: a serif hook (up to two lines), then three lines ending in an inline "… more".
   // What fits is measured from a hidden copy before paint.
   const textRef = useRef<HTMLElement>(null);
   const measureRef = useRef<HTMLParagraphElement>(null);
-  const parts = useMemo(() => (hasMedia ? splitHook(post.content) : null), [hasMedia, post.content]);
+  // Admin captions with *bold* / _italic_ use exactly that formatting instead of the automatic hook.
+  const segs = useMemo(() => (post.is_admin_drop && hasMarks(post.content) ? parseMarks(post.content) : null), [post.is_admin_drop, post.content]);
+  const parts = useMemo(() => (hasMedia && !segs ? splitHook(post.content) : null), [hasMedia, post.content, segs]);
   type Cut = { hook: string; rest: string };
   const hookClass = parts?.inline ? "cap-hook inline" : "cap-hook";
   const [short, setShort] = useState<Cut | null | undefined>(undefined);  // undefined = not measured yet, null = fits
@@ -198,7 +201,7 @@ export default function Slide({
     if (!width) return;
     m.style.width = `${width}px`;
     const hook = parts?.hook ?? "";
-    const rest = parts ? parts.rest : post.content;
+    const rest = parts ? parts.rest : segs ? plainOf(segs) : post.content;
     // mirrors the visible markup: hook span, then body text, then the "… more" suffix
     const draw = (h: string, r: string, cut: boolean) => {
       m.replaceChildren();
@@ -208,7 +211,12 @@ export default function Slide({
         span.textContent = cut && !r ? `${h}…` : parts?.inline && r ? `${h} ` : h;
         m.append(span);
       }
-      m.append(document.createTextNode(cut ? (r ? `${r}… ` : " ") : r));
+      if (segs) {
+        appendSegs(m, sliceSegs(segs, r.length));
+        m.append(document.createTextNode(cut ? (r ? "… " : " ") : ""));
+      } else {
+        m.append(document.createTextNode(cut ? (r ? `${r}… ` : " ") : r));
+      }
       if (cut) {
         // the visible "more" is bold, so measure a bold one too
         const more = document.createElement("span");
@@ -243,7 +251,7 @@ export default function Slide({
       // the hook alone is too long: cut the hook itself
       setShort({ hook: fitLen(hook, (h) => draw(h, "", true) <= max), rest: "" });
     }
-  }, [hasMedia, post.content, parts, hookClass]);
+  }, [hasMedia, post.content, parts, segs, hookClass]);
   useLayoutEffect(() => {
     fitCaption();
     const el = textRef.current;
@@ -503,11 +511,11 @@ export default function Slide({
             {mediaLong && short && !expanded ? (
               <>
                 {short.hook ? <span className={hookClass}>{short.rest ? (parts?.inline ? `${short.hook} ` : short.hook) : `${short.hook}…`}</span> : null}
-                {short.rest ? `${short.rest}…` : null}{" "}<button type="button" className="more-inline" onClick={toggleCaption}>more</button>
+                {short.rest ? (segs ? <><Marks segs={sliceSegs(segs, short.rest.length)} />…</> : `${short.rest}…`) : null}{" "}<button type="button" className="more-inline" onClick={toggleCaption}>more</button>
               </>
             ) : parts ? (
               <><span className={hookClass}>{parts.inline && parts.rest ? `${parts.hook} ` : parts.hook}</span>{parts.rest}</>
-            ) : post.content}
+            ) : segs ? <Marks segs={segs} /> : post.content}
             {mediaLong && expanded ? <>{" "}<button type="button" className="more-inline" onClick={toggleCaption}>less</button></> : null}
           </Text>
         ) : null}

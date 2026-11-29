@@ -1,4 +1,5 @@
 import type { VideoEdit } from "./videoEdit";
+import { stripMarks } from "./captionMarks";
 import { cachedGet, forgetGets, rememberGet } from "./backNav";
 
 export const API_URL =(process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1").replace(/\/$/, "");
@@ -138,7 +139,7 @@ export async function loadMoreClient(cursor?: string | null): Promise<FeedPage |
 }
 
 export function teaser(text: string, max = 155): string {
-  const t = (text || "").replace(/\s+/g, " ").trim();
+  const t = stripMarks(text || "").replace(/\s+/g, " ").trim();
   return t.length <= max ? t : `${t.slice(0, max - 1).trimEnd()}…`;
 }
 
