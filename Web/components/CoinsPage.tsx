@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CircleDollarSign, CreditCard, Smartphone, Wallet, type LucideIcon } from "lucide-react";
+import { CircleDollarSign, CreditCard, Smartphone, type LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import AppShell from "./AppShell";
@@ -186,8 +186,6 @@ function payWays(mpesa: boolean): PayWay[] {
   return [
     ...(mpesa ? [{ name: "M-Pesa", Icon: Smartphone, on: true }] : []),
     { name: "Card", sub: "Visa, Mastercard, American Express", Icon: CreditCard, on: false },
-    { name: "Apple Pay", Icon: Wallet, on: false },
-    { name: "Google Pay", Icon: Wallet, on: false },
     { name: "PayPal", Icon: CircleDollarSign, on: false },
   ];
 }

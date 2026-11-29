@@ -28,7 +28,6 @@ import {
   Crown,
   CreditCard,
   Smartphone,
-  Wallet,
   Flame,
   Gift,
   ShoppingBag,
@@ -153,8 +152,6 @@ function payWays(showMpesa) {
   return [
     ...(showMpesa ? [{ name: 'M-Pesa', Icon: Smartphone, on: !USE_PLAY_BILLING }] : []),
     { name: 'Card', sub: 'Visa, Mastercard, American Express', Icon: CreditCard, on: !USE_PLAY_BILLING },
-    { name: 'Apple Pay', Icon: Wallet, on: false },
-    { name: 'Google Pay', Icon: Wallet, on: USE_PLAY_BILLING },
     { name: 'PayPal', Icon: CircleDollarSign, on: false },
   ];
 }

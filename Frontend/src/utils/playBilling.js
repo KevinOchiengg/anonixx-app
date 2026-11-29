@@ -1,9 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
 import { API_BASE_URL } from '../config/api';
 
-// Google Play requires Play Billing for coins and subscriptions on Android.
-export const USE_PLAY_BILLING = Platform.OS === 'android';
+// The app ships as an APK outside Google Play, so purchases use M-Pesa and card everywhere.
+export const USE_PLAY_BILLING = false;
 
 export const COIN_PACKS = [
   { id: 'starter', sku: 'com.anonixx.coins.starter', coins: 3 },
