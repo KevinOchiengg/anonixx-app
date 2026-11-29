@@ -20,7 +20,6 @@ import { ChevronLeft, Lock, MoreHorizontal, X } from 'lucide-react-native';
 
 import { T } from '../../utils/colorTokens';
 import { rs, rf, rp, SPACING, FONT, RADIUS, HIT_SLOP } from '../../utils/responsive';
-import AgeGate from '../../components/drops/AgeGate';
 import { useToast } from '../../components/ui/Toast';
 import { API_BASE_URL } from '../../config/api';
 import { CHAT_FONT_MAP, DEFAULT_CHAT_FONT } from '../../config/fonts';
@@ -106,7 +105,6 @@ export default function RoomScreen({ route, navigation }) {
   const own = !!me && me === userId;
 
   const [p, setP] = useState(null);
-  const [gate, setGate] = useState(false);
   const [error, setError] = useState('');
   const [big, setBig] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -128,15 +126,10 @@ export default function RoomScreen({ route, navigation }) {
     try {
       const qs = postId ? `?drop_id=${encodeURIComponent(postId)}` : '';
       const { res, data } = await call(`/chat-profile/${userId}/preview${qs}`);
-      if (res.status === 403 && data?.detail?.code === 'age_verification_required') {
-        setGate(true);
-        return;
-      }
       if (!res.ok) {
         setError(typeof data.detail === 'string' ? data.detail : 'Could not open this Room.');
         return;
       }
-      setGate(false);
       setError('');
       setP(data);
       if (data.connection_id && !own) {
@@ -233,7 +226,7 @@ export default function RoomScreen({ route, navigation }) {
           <Text style={s.plainTitle}>Room</Text>
         </View>
         <View style={s.centered}>
-          {gate ? <AgeGate onDone={load} /> : error ? (
+          {error ? (
             <>
               <Lock size={rs(30)} color={T.gold} strokeWidth={2} />
               <Text style={s.closedTitle}>This Room is closed.</Text>

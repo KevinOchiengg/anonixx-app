@@ -4,7 +4,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from '../config/api';
 import store from '../store';
-import { updateUser } from '../store/slices/authSlice';
 import { confirm } from './confirm';
 
 export const LINKUP_COST = 6;
@@ -22,7 +21,7 @@ export async function linkedChat(userId) {
   }
 }
 
-/** Returns { connectionId } | { pending, already } | { short: true } | { ageGate: true } | { error }. */
+/** Returns { connectionId } | { pending, already } | { short: true } | { error }. */
 export async function payIn(postId, viaProfile = false) {
   try {
     const token = await AsyncStorage.getItem('token');
@@ -36,7 +35,6 @@ export async function payIn(postId, viaProfile = false) {
     if (res.ok && data.status === 'pending') return { pending: true, already: !!data.already };
     const code = data?.detail?.code;
     if (code === 'coins_short') return { short: true, cost: data.detail.cost };
-    if (code === 'age_verification_required') return { ageGate: true };
     return { error: typeof data?.detail === 'string' ? data.detail : data?.detail?.message || 'Could not link up right now.' };
   } catch {
     return { error: "Can't reach Anonixx right now. Check your connection." };
@@ -70,32 +68,7 @@ export function settleKnock(navigation, post, r, showToast) {
   if (r.connectionId) navigation.navigate('DropChat', { connectionId: r.connectionId, linkedUp: !!r.fresh });
   else if (r.pending) showToast?.({ type: 'success', message: r.already ? `Already sent. Waiting for ${who} to answer.` : `Knock sent. ${who} decides. No answer in 7 days, your coins come back.` });
   else if (r.short) navigation.navigate('Coins', { knockFor: { id: post.id, name: post.anonymous_name || null, cost: r.cost || LINKUP_COST, viaProfile: !!post.kind && post.kind !== 'hookup' } });
-  else if (r.ageGate) confirmAge(navigation, post, showToast);
   else showToast?.({ type: 'warning', message: r.error });
-}
-
-/** 18+ once, in one tap, then the knock goes. */
-async function confirmAge(navigation, post, showToast) {
-  const ok = await confirm({
-    title: 'Adults only', icon: 'coins',
-    message: "Confirm you're 18 or older and agree to the Terms to knock.",
-    confirmLabel: "I'm 18+",
-  });
-  if (!ok) return;
-  try {
-    const token = await AsyncStorage.getItem('token');
-    const res = await fetch(`${API_BASE_URL}/api/v1/users/me/verify-age`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ adult_confirmed: true }),
-    });
-    if (!res.ok) throw new Error();
-    store.dispatch(updateUser({ age_verified: true }));
-  } catch {
-    showToast?.({ type: 'warning', message: "Couldn't confirm your age. Try again." });
-    return;
-  }
-  settleKnock(navigation, post, await payIn(post.id, !!post.kind && post.kind !== 'hookup'), showToast);
 }
 
 /** Tap Knock: confirm, then pay and settle. */

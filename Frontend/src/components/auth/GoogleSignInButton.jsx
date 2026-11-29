@@ -32,7 +32,6 @@ const GENDER_OPTIONS = [
   { id: 'male',              label: 'Male',              symbol: '♂' },
   { id: 'female',            label: 'Female',            symbol: '♀' },
   { id: 'nonbinary',         label: 'Non-binary',        symbol: '⚧' },
-  { id: 'prefer_not_to_say', label: 'Prefer not to say', symbol: '—' },
 ];
 
 async function postGoogle(body) {
@@ -128,6 +127,7 @@ export default function GoogleSignInButton({ label = 'Continue with Google', ref
       setError(`That name won't work. ${ANONYMOUS_NAME_HINT}`);
       return;
     }
+    if (!gender) { setError('Pick your gender.'); return; }
     if (!adult) { setError("Confirm you're 18 or older."); return; }
     setError('');
     setBusy(true);
@@ -137,7 +137,7 @@ export default function GoogleSignInButton({ label = 'Continue with Google', ref
         adult_confirmed: true,
         signup_source:   { platform: Platform.OS },
         ...(chosen ? { username: chosen } : {}),
-        ...(gender ? { gender } : {}),
+        gender,
         ...(referralCode.trim() ? { referral_code: referralCode.trim().toUpperCase() } : {}),
       });
       await finish(r);
@@ -200,12 +200,12 @@ export default function GoogleSignInButton({ label = 'Continue with Google', ref
               </View>
               <Text style={styles.hint}>What everyone sees you as. Skip it and we'll make one.</Text>
 
-              <Text style={[styles.label, { marginTop: SPACING.md }]}>Gender <Text style={styles.labelOptional}>(optional)</Text></Text>
+              <Text style={[styles.label, { marginTop: SPACING.md }]}>Gender</Text>
               <View style={styles.genderRow}>
                 {GENDER_OPTIONS.map((opt) => {
                   const on = gender === opt.id;
                   return (
-                    <TouchableOpacity key={opt.id} onPress={() => setGender(on ? null : opt.id)} style={[styles.chip, on && styles.chipOn]} activeOpacity={0.8}>
+                    <TouchableOpacity key={opt.id} onPress={() => { setGender(opt.id); if (error) setError(''); }} style={[styles.chip, on && styles.chipOn]} activeOpacity={0.8}>
                       <Text style={[styles.chipText, on && styles.chipTextOn]}>{opt.symbol}{'  '}{opt.label}</Text>
                     </TouchableOpacity>
                   );

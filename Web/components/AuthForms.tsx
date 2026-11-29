@@ -32,7 +32,6 @@ const GENDERS = [
   { id: "male", label: "Male", symbol: "♂" },
   { id: "female", label: "Female", symbol: "♀" },
   { id: "nonbinary", label: "Non-binary", symbol: "⚧" },
-  { id: "prefer_not_to_say", label: "Prefer not to say", symbol: "—" },
 ];
 
 // Friendlier copy for the errors people actually hit (same as the app's toasts).
@@ -43,18 +42,18 @@ function loginError(msg: string) {
   return msg || "Something went wrong. Please try again.";
 }
 
-function GenderChips({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function GenderChips({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string }) {
   return (
     <div className="au-field">
-      <span className="au-label solo">Gender <em>(optional)</em></span>
+      <span className="au-label solo">Gender</span>
       <div className="au-chips" role="group" aria-label="Gender">
         {GENDERS.map((g) => (
-          <button key={g.id} type="button" className="au-chip" aria-pressed={value === g.id} onClick={() => onChange(value === g.id ? "" : g.id)}>
+          <button key={g.id} type="button" className="au-chip" aria-pressed={value === g.id} onClick={() => onChange(g.id)}>
             {g.symbol}&nbsp; {g.label}
           </button>
         ))}
       </div>
-      <p className="au-hint">Only visible on your anonymous connect profile.</p>
+      {error ? <p className="au-err">{error}</p> : <p className="au-hint">Sets your avatar until you add a photo.</p>}
     </div>
   );
 }
@@ -116,6 +115,7 @@ function GoogleFinish({ hold, refCode, onBack }: { hold: GoogleHold; refCode: st
     const errs: Record<string, string> = {};
     const name = username.trim();
     if (name && !NAME_RE.test(name)) errs.username = "Letters, numbers, spaces, dots, hyphens, underscores or emoji, 3–30 characters.";
+    if (!gender) errs.gender = "Pick one";
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
@@ -123,7 +123,7 @@ function GoogleFinish({ hold, refCode, onBack }: { hold: GoogleHold; refCode: st
       await googleLogin(hold.token, {
         adult_confirmed: true,
         username: name || undefined,
-        gender: gender || undefined,
+        gender,
         referral_code: refCode || undefined,
       });
       router.replace(nextPath());
@@ -141,7 +141,7 @@ function GoogleFinish({ hold, refCode, onBack }: { hold: GoogleHold; refCode: st
           <input type="text" maxLength={30} autoComplete="off" placeholder="what should we call you?" value={username} onChange={(e) => setUsername(e.target.value.replace(/ {2,}/g, " "))} />
           {NAME_RE.test(username.trim()) ? <IcCheck /> : null}
         </Field>
-        <GenderChips value={gender} onChange={setGender} />
+        <GenderChips value={gender} onChange={(v) => { setGender(v); setErrors((p) => ({ ...p, gender: "" })); }} error={errors.gender} />
         <Terms agree={agree} setAgree={setAgree} />
         {error ? <div className="au-alert">{error}</div> : null}
         <SubmitButton busy={busy} disabled={!agree}>Create Account</SubmitButton>
@@ -245,6 +245,7 @@ export function SignupForm({ embedded = false }: { embedded?: boolean } = {}) {
     else if (password.length < 8) errs.password = "Minimum 8 characters";
     if (!confirm) errs.confirm = "Please confirm your password";
     else if (confirm !== password) errs.confirm = "Passwords do not match";
+    if (!gender) errs.gender = "Pick one";
     setErrors(errs);
     if (Object.keys(errs).length) { setError("Please fix the errors above."); return; }
     setBusy(true);
@@ -254,7 +255,7 @@ export function SignupForm({ embedded = false }: { embedded?: boolean } = {}) {
         password,
         username: name || undefined,
         adult_confirmed: true,
-        gender: gender || undefined,
+        gender,
         referral_code: refCode.trim() || undefined,
       });
       if (!embedded) router.replace(nextPath());
@@ -302,7 +303,7 @@ export function SignupForm({ embedded = false }: { embedded?: boolean } = {}) {
         <Field label="Confirm password" icon={<IcLock />} error={errors.confirm}>
           <PasswordInput value={confirm} onChange={(v) => { setConfirm(v); clear("confirm"); }} placeholder="Re-enter your password" autoComplete="new-password" />
         </Field>
-        <GenderChips value={gender} onChange={setGender} />
+        <GenderChips value={gender} onChange={(v) => { setGender(v); setErrors((p) => ({ ...p, gender: "" })); }} error={errors.gender} />
         <Field label="Referral code" optional icon={<IcGift />}>
           <input type="text" autoComplete="off" maxLength={20} placeholder="e.g. ABC12XYZ" value={refCode}
             onChange={(e) => setRefCode(e.target.value.toUpperCase())} />

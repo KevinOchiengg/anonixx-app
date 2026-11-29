@@ -51,7 +51,7 @@ class RegisterRequest(BaseModel):
     # older clients still send a date of birth, which is checked if present.
     date_of_birth:   Optional[date] = None
     adult_confirmed: bool = False
-    gender:        Optional[str] = None   # Optional: male | female | nonbinary | prefer_not_to_say
+    gender:        Optional[str] = None   # required for a new account: male | female | nonbinary
     signup_source: Optional[dict] = None  # first touch: ref host, utm_*, landing page, visitor id, platform
 
 class LoginRequest(BaseModel):
@@ -164,6 +164,15 @@ async def _check_chosen_name(db, chosen_name: str) -> None:
     if name_clash:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="That username is already taken")
 
+SIGNUP_GENDERS = {"male", "female", "nonbinary"}
+
+
+def _check_gender(gender: Optional[str]) -> None:
+    """New accounts pick a gender: it draws their avatar until they add a photo."""
+    if gender not in SIGNUP_GENDERS:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Pick your gender to join Anonixx.")
+
+
 def _check_adult(dob: Optional[date], confirmed: bool) -> None:
     """Signup needs the 18+ tick; a date of birth, if an older client sends one, must be 18+ too."""
     if dob is not None and not _is_adult(dob):
@@ -232,6 +241,7 @@ async def register(data: RegisterRequest, request: Request, db=Depends(get_datab
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Email already registered")
 
     _check_adult(data.date_of_birth, data.adult_confirmed)
+    _check_gender(data.gender)
 
     # The signup username is the public anonymous name, so apply the same rules as a later rename.
     chosen_name = (data.username or "").strip()
@@ -403,6 +413,7 @@ async def google_auth(data: GoogleAuthRequest, request: Request, db=Depends(get_
     if not data.date_of_birth and not data.adult_confirmed:
         return {"needs_profile": True, "email": email}
     _check_adult(data.date_of_birth, data.adult_confirmed)
+    _check_gender(data.gender)
 
     chosen_name = (data.username or "").strip()
     if chosen_name:

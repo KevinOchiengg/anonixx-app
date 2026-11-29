@@ -17,7 +17,6 @@ function Inner() {
   const router = useRouter();
   const [note, setNote] = useState("");
   const [err, setErr] = useState("");
-  const [adult, setAdult] = useState(false);
   const [delPw, setDelPw] = useState("");
   const [delOpen, setDelOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -44,18 +43,6 @@ function Inner() {
   }
 
   const say = (n: string, e = "") => { setNote(n); setErr(e); };
-
-  async function verifyAge(e: React.FormEvent) {
-    e.preventDefault();
-    say("");
-    try {
-      await api("/users/me/verify-age", { body: { adult_confirmed: true } });
-      await refresh();
-      say("Age confirmed. Mature posts are now available.");
-    } catch (x) {
-      say("", (x as Error).message);
-    }
-  }
 
   function openDelete() {
     setDelOpen(true);
@@ -120,16 +107,6 @@ function Inner() {
         { href: "/blocked", Icon: Ban, title: "Blocked people" },
         { href: "/moderation", Icon: Flag, title: "Flagged posts", sub: "See what was reported or hidden" },
       ]} />
-
-      {!user.age_verified ? (
-        <form className="form" onSubmit={verifyAge}>
-          <label className="check">
-            <input type="checkbox" required checked={adult} onChange={(e) => setAdult(e.target.checked)} />
-            <span>I&apos;m 18 or older. Show me mature posts.</span>
-          </label>
-          <button className="btn ghost" disabled={!adult}>Confirm</button>
-        </form>
-      ) : null}
 
       {canPush ? (
         <ul className="rows links">

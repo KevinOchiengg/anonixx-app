@@ -169,11 +169,12 @@ export default function SignUpScreen({ navigation, route }) {
     else if (formData.password !== formData.confirmPassword)
                                                 e.confirmPassword = 'Passwords do not match';
 
+    if (!gender) e.gender = 'Pick one';
     if (!adult) e.adult = "Confirm you're 18 or older";
 
     setErrors(e);
     return Object.keys(e).length === 0;
-  }, [formData, adult]);
+  }, [formData, adult, gender]);
 
   const handleSignUp = useCallback(async () => {
     if (!validate()) {
@@ -187,7 +188,7 @@ export default function SignUpScreen({ navigation, route }) {
         password:      formData.password,
         adult_confirmed: true,
         signup_source: { platform: Platform.OS },   // where they joined from (admin growth dashboard)
-        ...(gender ? { gender } : {}),
+        gender,
       })).unwrap();
 
       await authContextLogin(result.token, result.user);
@@ -499,16 +500,16 @@ export default function SignUpScreen({ navigation, route }) {
               {errors.confirmPassword ? <Text style={styles.fieldError}>{errors.confirmPassword}</Text> : null}
             </View>
 
-            {/* Gender (optional) */}
+            {/* Gender: draws the avatar until there's a photo */}
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Gender <Text style={styles.labelOptional}>(optional)</Text></Text>
+              <Text style={styles.label}>Gender</Text>
               <View style={styles.genderRow}>
                 {GENDER_OPTIONS.map((opt) => {
                   const isSelected = gender === opt.id;
                   return (
                     <TouchableOpacity
                       key={opt.id}
-                      onPress={() => setGender(isSelected ? null : opt.id)}
+                      onPress={() => { setGender(opt.id); if (errors.gender) setErrors((p) => ({ ...p, gender: '' })); }}
                       style={[styles.genderChip, isSelected && styles.genderChipSelected]}
                       activeOpacity={0.8}
                     >
@@ -519,7 +520,7 @@ export default function SignUpScreen({ navigation, route }) {
                   );
                 })}
               </View>
-              <Text style={styles.fieldHint}>only visible on your anonymous connect profile.</Text>
+              {errors.gender ? <Text style={styles.fieldError}>{errors.gender}</Text> : <Text style={styles.fieldHint}>Sets your avatar until you add a photo.</Text>}
             </View>
 
             {/* Referral Code (optional) */}
@@ -612,7 +613,6 @@ const GENDER_OPTIONS = [
   { id: 'male',              label: 'Male',              symbol: '♂' },
   { id: 'female',            label: 'Female',            symbol: '♀' },
   { id: 'nonbinary',         label: 'Non-binary',        symbol: '⚧' },
-  { id: 'prefer_not_to_say', label: 'Prefer not to say', symbol: '—' },
 ];
 
 const styles = StyleSheet.create({

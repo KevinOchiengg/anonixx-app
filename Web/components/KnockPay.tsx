@@ -8,7 +8,6 @@ import { api, ApiError, COST } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useConfirm } from "@/lib/confirm";
 import Sheet from "./Sheet";
-import AgeGate from "./AgeGate";
 import { markLinked } from "./LinkedUp";
 
 type Pack = { id: string; coins: number; display_price: string };
@@ -20,7 +19,6 @@ export function useKnock(onToast?: (m: string) => void, onSent?: (m: string) => 
   const { user, refresh } = useAuth();
   const [busy, setBusy] = useState("");
   const [pay, setPay] = useState<Target | null>(null);
-  const [age, setAge] = useState<Target | null>(null);
   const confirm = useConfirm();
 
   const payIn = useCallback(async (post: Target) => {
@@ -42,7 +40,6 @@ export function useKnock(onToast?: (m: string) => void, onSent?: (m: string) => 
       }
     } catch (e) {
       if (e instanceof ApiError && e.code === "coins_short") setPay(post);
-      else if (e instanceof ApiError && e.code === "age_verification_required") setAge(post);
       else onToast?.((e as Error).message);
     } finally {
       setBusy("");
@@ -74,11 +71,6 @@ export function useKnock(onToast?: (m: string) => void, onSent?: (m: string) => 
   const ui = (
     <>
       {pay ? <PaySheet need={Math.max(1, COST.linkUp - (user?.coin_balance ?? 0))} name={pay.anonymous_name ?? null} onClose={() => setPay(null)} onPaid={() => { const p = pay; setPay(null); payIn(p); }} /> : null}
-      {age ? (
-        <Sheet onClose={() => setAge(null)}>
-          <AgeGate onDone={() => { const p = age; setAge(null); payIn(p); }} />
-        </Sheet>
-      ) : null}
     </>
   );
   return { knock, busy, ui };

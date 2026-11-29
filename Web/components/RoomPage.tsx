@@ -12,7 +12,6 @@ import { timeLeft } from "@/lib/linkup";
 import { roomThemeById, roomThemeVars } from "@/lib/roomThemes";
 import { ChatBackground } from "@/lib/chatTheme";
 import AppShell from "./AppShell";
-import AgeGate from "./AgeGate";
 import { useKnock } from "./KnockPay";
 import Sheet from "./Sheet";
 import { Ellipsis, Lock as LockIcon } from "lucide-react";
@@ -65,7 +64,6 @@ function Inner({ userId, postId }: { userId: string; postId: string | null }) {
   const { user } = useAuth();
   const [p, setP] = useState<Preview | null>(null);
   const [error, setError] = useState("");
-  const [gate, setGate] = useState(false);
   const [safety, setSafety] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState("");
@@ -79,15 +77,13 @@ function Inner({ userId, postId }: { userId: string; postId: string | null }) {
     try {
       const r = await api<Preview>(`/chat-profile/${userId}/preview${postId ? `?drop_id=${postId}` : ""}`);
       setP(r);
-      setGate(false);
       setError("");
       if (r.connection_id && !own && !seen(r.connection_id)) {
         markSeen(r.connection_id);
         setEntrance(true);
       }
     } catch (e) {
-      if (e instanceof ApiError && e.code === "age_verification_required") setGate(true);
-      else setError((e as Error).message);
+      setError((e as Error).message);
     }
   }, [userId, postId, own]);
 
@@ -167,13 +163,6 @@ function Inner({ userId, postId }: { userId: string; postId: string | null }) {
     }
   }
 
-  if (gate) {
-    return (
-      <div className="room-gate">
-        <AgeGate onDone={load} />
-      </div>
-    );
-  }
   if (error) {
     return (
       <div className="rm-empty-state">

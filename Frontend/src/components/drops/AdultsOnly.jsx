@@ -1,30 +1,24 @@
-/** A linked 18+ drop: sign in or confirm age, then it opens. Same card as Web/components/RestrictedDrop.tsx. */
+/** A linked 18+ drop for a guest: sign in (every account confirms 18+ at sign-up), then it opens.
+ * Same card as Web/components/RestrictedDrop.tsx. */
 import React from 'react';
 import { Modal, Pressable, Text, TouchableOpacity, View, StyleSheet, Platform } from 'react-native';
 import { Lock } from 'lucide-react-native';
 
-import AgeGate from './AgeGate';
 import { THEME } from '../../utils/theme';
 import { rf, rp, rs } from '../../utils/responsive';
 
-export default function AdultsOnly({ mode, onSignIn, onVerified, onClose }) {
+export default function AdultsOnly({ mode, onSignIn, onClose }) {
   return (
     <Modal visible={!!mode} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={s.backdrop} onPress={onClose}>
         <Pressable style={s.card} onPress={() => {}}>
           <View style={s.icon}><Lock size={rs(26)} color={THEME.primary} strokeWidth={2} /></View>
           <Text style={s.title}>Behind closed doors.</Text>
-          {mode === 'guest' ? (
-            <>
-              <Text style={s.body}>This confession is 18+. Sign in to read it.</Text>
-              <TouchableOpacity style={s.cta} onPress={onSignIn} activeOpacity={0.85}>
-                <Text style={s.ctaText}>Sign in</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={onClose} hitSlop={12}><Text style={s.later}>Not now</Text></TouchableOpacity>
-            </>
-          ) : (
-            <View style={{ alignSelf: 'stretch' }}><AgeGate onDone={onVerified} /></View>
-          )}
+          <Text style={s.body}>This confession is 18+. Sign in to read it.</Text>
+          <TouchableOpacity style={s.cta} onPress={onSignIn} activeOpacity={0.85}>
+            <Text style={s.ctaText}>Sign in</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={onClose} hitSlop={12}><Text style={s.later}>Not now</Text></TouchableOpacity>
         </Pressable>
       </Pressable>
     </Modal>

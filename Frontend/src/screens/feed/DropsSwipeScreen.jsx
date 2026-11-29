@@ -1270,8 +1270,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
 
   const [posts, setPosts] = useState([]);
   const [linkedPost, setLinkedPost] = useState(null);
-  const [linkLock, setLinkLock] = useState(null);         // 'guest' | 'age': an 18+ link waiting on sign-in or age
-  const [linkTry, setLinkTry] = useState(0);
+  const [linkLock, setLinkLock] = useState(null);         // 'guest': an 18+ link waiting on sign-in
   const [linkedQueue, setLinkedQueue] = useState(null);   // search results, played before the feed
   const [feedAds, setFeedAds] = useState([]);
   const [promotedLives, setPromotedLives] = useState([]);
@@ -1755,9 +1754,8 @@ export default function DropsSwipeScreen({ navigation, route }) {
           headers: token ? { Authorization: `Bearer ${token}`, 'X-Content-Mode': 'full' } : {},
         });
         if (!res.ok) {
-          // Hidden drops look gone to the server; guests and unconfirmed ages may just be locked out.
+          // Hidden drops look gone to the server; a guest may just need to sign in.
           if (!token) setLinkLock('guest');
-          else if (!user?.age_verified) setLinkLock('age');
           else showToast({ type: 'info', message: "That confession is gone." });
           return;
         }
@@ -1767,7 +1765,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
         flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
       } catch { /* offline — the normal feed still shows */ }
     })();
-  }, [linkedDropId, searchQueue, showToast, linkTry, isAuthenticated]);
+  }, [linkedDropId, searchQueue, showToast, isAuthenticated]);
 
   // Prefetch the next page a few slides before the end, and warm the image cache ahead.
   const PREFETCH_AHEAD = 4;
@@ -1933,7 +1931,6 @@ export default function DropsSwipeScreen({ navigation, route }) {
         mode={linkLock}
         onClose={() => setLinkLock(null)}
         onSignIn={() => { setLinkLock(null); navigation.navigate('AuthNav', { screen: 'Login' }); }}
-        onVerified={() => { setLinkLock(null); setLinkTry((n) => n + 1); }}
       />
 
       <CommentBottomSheet
