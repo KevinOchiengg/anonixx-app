@@ -6,10 +6,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Coins, Eye, Plus, Radio, Users, Wallet } from 'lucide-react-native';
+import { Coins, Eye, Plus, Radio, Users } from 'lucide-react-native';
 import AuthorAvatar from '../../components/common/AuthorAvatar';
 import { livesApi, startsLabel } from '../../utils/lives';
-import { HIT_SLOP, RADIUS, rf, rp, rs } from '../../utils/responsive';
+import { RADIUS, rf, rp, rs } from '../../utils/responsive';
 import T from '../../utils/theme';
 
 const TABS = [['live', 'Live now'], ['upcoming', 'Upcoming'], ['mine', 'My lives']];
@@ -83,11 +83,6 @@ export default function LivesScreen({ navigation }) {
     <SafeAreaView style={s.safe} edges={['top']}>
       <View style={s.header}>
         <Text style={s.heading}>Lives</Text>
-        {user && (
-          <TouchableOpacity style={s.iconBtn} onPress={() => navigation.navigate('LiveEarnings')} hitSlop={HIT_SLOP} accessibilityLabel="Your earnings">
-            <Wallet size={rs(18)} color={T.text} />
-          </TouchableOpacity>
-        )}
       </View>
       <View style={s.tabs}>
         {TABS.map(([k, label]) => (
@@ -124,7 +119,6 @@ const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: 'transparent' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: rp(16), paddingVertical: rp(10) },
   heading: { fontFamily: 'PlayfairDisplay-Bold', fontSize: rf(24), color: T.text },
-  iconBtn: { width: rs(38), height: rs(38), borderRadius: rs(19), alignItems: 'center', justifyContent: 'center', backgroundColor: T.surfaceAlt },
   tabs: { flexDirection: 'row', gap: rp(8), paddingHorizontal: rp(16), marginBottom: rp(12) },
   tab: { height: rs(36), paddingHorizontal: rp(16), borderRadius: 999, borderWidth: 1, borderColor: T.border, justifyContent: 'center' },
   tabOn: { backgroundColor: T.primary, borderColor: T.primary },

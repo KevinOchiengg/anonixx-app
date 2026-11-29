@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import AppShell from "./AppShell";
 import { disablePush, enablePush, pushEnabled, pushSupported } from "@/lib/push";
-import { Ban, Bell, Bookmark, ChevronRight, Coins, FileText, Flag, Gift, Headphones, LayoutList, Lock, LogOut, MapPin, Megaphone, MessageCircle, ShieldCheck, ShieldEllipsis, ShoppingBag, Trash2, Wallet } from "lucide-react";
+import { Ban, Bell, Radio, Bookmark, ChevronRight, Coins, FileText, Flag, Gift, Headphones, LayoutList, Lock, LogOut, MapPin, Megaphone, MessageCircle, ShieldCheck, ShieldEllipsis, ShoppingBag, Trash2, Wallet } from "lucide-react";
 import MenuList from "./MenuList";
 import AuthorAvatar from "@/components/AuthorAvatar";
 
@@ -99,6 +99,7 @@ function Inner() {
       <MenuList title="Wallet" items={[
         { href: "/coins", Icon: Coins, tone: "gold", title: "Coins & Premium", sub: `${user.coin_balance} coins${user.is_premium ? " · Premium" : ""}` },
         { href: "/dashboard", Icon: Wallet, tone: "gold", title: "Earnings", sub: "Views and earnings" },
+        { href: "/lives/earnings", Icon: Radio, tone: "gold", title: "Live earnings", sub: "What your lives made, and payouts" },
         { href: "/referrals", Icon: Gift, tone: "rose", title: "Invite friends", sub: "Earn coins for every friend who joins" },
       ]} />
 

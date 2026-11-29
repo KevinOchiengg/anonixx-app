@@ -3,7 +3,7 @@ import { useKept } from "@/lib/pageMemory";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Coins, Eye, Plus, Radio, Users, Wallet } from "lucide-react";
+import { Coins, Eye, Plus, Radio, Users } from "lucide-react";
 import AppShell from "@/components/AppShell";
 import AuthorAvatar from "@/components/AuthorAvatar";
 import { useAuth } from "@/lib/auth";
@@ -61,10 +61,7 @@ export default function LivesPage() {
   const empty = tab === "live" ? "Nobody is live right now. Be the first." : tab === "upcoming" ? "No lives scheduled yet." : "You haven't hosted a live yet.";
 
   return (
-    <AppShell
-      title="Lives"
-      right={user ? <Link href="/lives/earnings" className="lv-icon-btn" aria-label="Your earnings"><Wallet aria-hidden /></Link> : null}
-    >
+    <AppShell title="Lives">
       <div className="lv-page">
         <div className="lv-tabs" role="tablist">
           {TABS.map(([k, label]) => (

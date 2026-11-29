@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import {
   ArrowLeft, Bookmark, BookOpen, ChevronRight, Coins, FileText, Flag, Gift, HelpCircle,
-  LayoutList, Lock, MapPin, Palette, Shield, ShieldAlert, Trash2, Wallet,
+  LayoutList, Lock, MapPin, Palette, Radio, Shield, ShieldAlert, Trash2, Wallet,
 } from 'lucide-react-native';
 import { rs, rp, rh, SPACING, FONT, RADIUS, HIT_SLOP } from '../../utils/responsive';
 import { useLogout } from '../../hooks/useLogout';
@@ -62,6 +62,7 @@ export default function SettingsScreen({ navigation }) {
     { title: 'Wallet', rows: [
       { icon: Coins, label: 'Coins & Premium', desc: `${balance || 0} coins${user?.is_premium ? ' · Premium' : ''}`, onPress: go('Coins') },
       { icon: Wallet, label: 'Earnings', desc: 'Views and earnings', onPress: go('Dashboard') },
+      { icon: Radio, label: 'Live earnings', desc: 'What your lives made, and payouts', onPress: go('LiveEarnings') },
       { icon: Gift, label: 'Invite friends', desc: 'Earn coins for every friend who joins', onPress: go('Referral') },
     ] },
     { title: 'Your posts', rows: [

@@ -30,7 +30,7 @@ export default function EarningsPage() {
   }, [ready, user, router]);
 
   return (
-    <AppShell title="Earnings" back="/lives">
+    <AppShell title="Live earnings" back="/settings">
       <div className="lv-page lv-narrow">
         {error ? <p className="err">{error}</p> : null}
         {!data && !error ? <p className="muted">Loading…</p> : null}
