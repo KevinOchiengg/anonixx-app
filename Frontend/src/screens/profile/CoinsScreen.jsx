@@ -22,8 +22,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import {
   ArrowLeft,
   ArrowUpRight,
+  ChevronRight,
+  CircleDollarSign,
   Coins,
+  Crown,
   CreditCard,
+  Smartphone,
+  Wallet,
   Flame,
   Gift,
   ShoppingBag,
@@ -124,6 +129,65 @@ const txStyles = StyleSheet.create({
 });
 
 // ─── Wallet header ────────────────────────────────────────────────────────────
+const PremiumCard = React.memo(({ user, onPress }) => {
+  const until = user?.premium_until
+    ? new Date(user.premium_until).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+    : null;
+  return (
+    <View style={payStyles.wrap}>
+      <Text style={payStyles.title}>Premium</Text>
+      <TouchableOpacity style={[payStyles.card, payStyles.row, { borderBottomWidth: 0 }]} onPress={onPress} activeOpacity={0.85}>
+        <View style={payStyles.tile}><Crown size={rs(18)} color={THEME.gold} strokeWidth={2} /></View>
+        <View style={{ flex: 1 }}>
+          <Text style={payStyles.name}>{user?.is_premium ? "You're premium" : 'Post and link up without coins'}</Text>
+          <Text style={payStyles.sub}>{user?.is_premium ? `Active${until ? ` until ${until}` : ''}. Buying a plan extends it.` : 'See plans'}</Text>
+        </View>
+        <ChevronRight size={rs(18)} color={THEME.textSub} />
+      </TouchableOpacity>
+    </View>
+  );
+});
+
+// M-Pesa shows only where it's offered; the rest are listed ahead of launch.
+function payWays(showMpesa) {
+  return [
+    ...(showMpesa ? [{ name: 'M-Pesa', Icon: Smartphone, on: !USE_PLAY_BILLING }] : []),
+    { name: 'Card', sub: 'Visa, Mastercard, American Express', Icon: CreditCard, on: !USE_PLAY_BILLING },
+    { name: 'Apple Pay', Icon: Wallet, on: false },
+    { name: 'Google Pay', Icon: Wallet, on: USE_PLAY_BILLING },
+    { name: 'PayPal', Icon: CircleDollarSign, on: false },
+  ];
+}
+
+const PayWays = React.memo(({ showMpesa }) => (
+  <View style={payStyles.wrap}>
+    <Text style={payStyles.title}>Ways to pay</Text>
+    <View style={payStyles.card}>
+      {payWays(showMpesa).map((w, i, all) => (
+        <View key={w.name} style={[payStyles.row, i === all.length - 1 && { borderBottomWidth: 0 }]}>
+          <View style={payStyles.tile}><w.Icon size={rs(18)} color={THEME.primary} strokeWidth={2} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={payStyles.name}>{w.name}</Text>
+            {w.sub ? <Text style={payStyles.sub}>{w.sub}</Text> : null}
+          </View>
+          {w.on ? null : <Text style={payStyles.soon}>Soon</Text>}
+        </View>
+      ))}
+    </View>
+  </View>
+));
+
+const payStyles = StyleSheet.create({
+  wrap: { marginHorizontal: rp(16), marginTop: rp(20) },
+  title: { color: THEME.text, fontSize: rf(15), fontWeight: '700', marginBottom: rp(10) },
+  card: { backgroundColor: THEME.surface, borderRadius: rs(16), borderWidth: 1, borderColor: THEME.border, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: rp(12), paddingHorizontal: rp(14), paddingVertical: rp(12), borderBottomWidth: 1, borderBottomColor: THEME.border },
+  tile: { width: rs(34), height: rs(34), borderRadius: rs(10), backgroundColor: 'rgba(255,99,74,0.12)', alignItems: 'center', justifyContent: 'center' },
+  name: { color: THEME.text, fontSize: rf(14), fontWeight: '600' },
+  sub: { color: THEME.textSub, fontSize: rf(12), marginTop: rp(1) },
+  soon: { color: THEME.textSub, fontSize: rf(11), fontWeight: '700', borderWidth: 1, borderColor: THEME.border, borderRadius: rs(20), paddingHorizontal: rp(9), paddingVertical: rp(3), overflow: 'hidden' },
+});
+
 const WalletHeader = React.memo(({ balance, geoConfig, onMpesa, onStripe }) => {
   const scaleAnim   = useRef(new Animated.Value(0.85)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -317,6 +381,7 @@ export default function CoinsScreen({ navigation, route }) {
   const dispatch = useDispatch();
   const { balance, transactions, loading, geoConfig } =
     useSelector((state) => state.coins);
+  const user = useSelector((state) => state.auth.user);
 
   const [mpesaVisible,  setMpesaVisible]  = useState(false);
   const [stripeVisible, setStripeVisible] = useState(false);
@@ -369,12 +434,14 @@ export default function CoinsScreen({ navigation, route }) {
         onStripe={handleStripe}
       />
       {USE_PLAY_BILLING && <PlayCoinPacks onBought={refreshWallet} />}
+      <PremiumCard user={user} onPress={() => navigation.navigate('Premium')} />
+      <PayWays showMpesa={geoConfig?.show_mpesa ?? false} />
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Transaction History</Text>
         <Text style={styles.sectionSub}>{transactions.length} records</Text>
       </View>
     </>
-  ), [balance, geoConfig, transactions.length, handleMpesa, handleStripe, refreshWallet, knockFor]);
+  ), [balance, user, geoConfig, transactions.length, handleMpesa, handleStripe, refreshWallet, knockFor]);
 
   const ListEmpty = useMemo(() => (
     <View style={styles.emptyWrap}>
@@ -400,7 +467,7 @@ export default function CoinsScreen({ navigation, route }) {
             <ArrowLeft size={rs(20)} color={THEME.text} />
           </TouchableOpacity>
         ) : <View style={styles.backBtn} />}
-        <Text style={styles.navTitle}>Wallet</Text>
+        <Text style={styles.navTitle}>Coins & Premium</Text>
         <View style={styles.backBtn} />
       </View>
 

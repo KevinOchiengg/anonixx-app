@@ -46,3 +46,4 @@
 .ad-meter { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
 .ad-meter i { display: block; height: 100%; background: var(--rose); }
 .ad-item p { margin: 0; font-variant-numeric: tabular-nums; }
+.see-all { display: block; width: fit-content; margin: 10px auto 0; }

@@ -83,3 +83,5 @@
 .del-form .row { display: flex; gap: 10px; margin-top: 12px; }
 .blocked-list .grow { min-width: 0; }
 .blocked-list .grow small { display: block; margin-top: 2px; font-size: 12px; }
+.pay-ways .row-item { cursor: default; }
+.pay-ways .soon { font-size: 11px; font-weight: 700; letter-spacing: 0.4px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; }

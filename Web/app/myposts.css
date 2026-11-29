@@ -37,3 +37,5 @@
 @media (max-width: 380px) { .mp-sum { grid-template-columns: repeat(2, 1fr); } }
 
 .mp-note { margin: 0; font-size: 12px; color: var(--muted); }
+.mp-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0 8px; }
+.mp-pager button:disabled { opacity: 0.4; cursor: default; }

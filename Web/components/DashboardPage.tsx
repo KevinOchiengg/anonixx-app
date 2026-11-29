@@ -10,6 +10,8 @@ import "@/app/money.css";
 import { askConfirm } from "@/lib/confirm";
 
 type Balance = { balance: number; estimated_kes: number; payout_rate_kes_per_coin: number; cash_out_available?: boolean };
+const RECENT_POSTS = 5;
+
 type Mine = { id: string; content: string; views_count: number; likes_count: number; time_ago: string; kind?: string | null };
 type Tx = { id: string; description?: string; reason?: string; amount: number };
 type Wd = { id: string; amount_coins: number; mpesa_number: string; estimated_kes: number; status: string };
@@ -20,7 +22,7 @@ const MIN_WITHDRAW = 100;
 function Inner() {
   const { refresh } = useAuth();
   const [bal, setBal] = useState<Balance | null>(null);
-  const [mine, setMine] = useState<{ posts: Mine[]; total_views: number } | null>(null);
+  const [mine, setMine] = useState<{ posts: Mine[]; total_views: number; total_posts: number } | null>(null);
   const [txs, setTxs] = useState<Tx[]>([]);
   const [wds, setWds] = useState<Wd[]>([]);
   const [impact, setImpact] = useState<Impact | null>(null);
@@ -33,7 +35,7 @@ function Inner() {
 
   const load = useCallback(() => {
     api<Balance>("/coins/balance").then(setBal).catch(() => {});
-    api<{ posts: Mine[]; total_views: number }>("/drops/mine").then(setMine).catch(() => setMine({ posts: [], total_views: 0 }));
+    api<{ posts: Mine[]; total_views: number; total_posts: number }>(`/drops/mine?limit=${RECENT_POSTS}`).then(setMine).catch(() => setMine({ posts: [], total_views: 0, total_posts: 0 }));
     api<Tx[]>("/coins/transactions").then((r) => setTxs(Array.isArray(r) ? r : [])).catch(() => {});
     api<Wd[]>("/coins/withdraw/history").then((r) => setWds(Array.isArray(r) ? r : [])).catch(() => {});
     api<Impact>("/impact/dashboard").then(setImpact).catch(() => {});
@@ -86,7 +88,7 @@ function Inner() {
 
       <div className="stat-grid">
         <div className="stat"><strong>{compact(mine?.total_views ?? 0)}</strong><span>Total views</span></div>
-        <div className="stat"><strong>{mine?.posts.length ?? 0}</strong><span>Live posts</span></div>
+        <div className="stat"><strong>{compact(mine?.total_posts ?? 0)}</strong><span>Posts</span></div>
         {at ? (
           <>
             <div className="stat"><strong>{at.people_supported}</strong><span>People supported</span></div>
@@ -103,6 +105,9 @@ function Inner() {
           <button className="pill ghost" onClick={() => del(p.id)}>Delete</button>
         </div>
       ))}
+      {mine && mine.total_posts > mine.posts.length ? (
+        <Link href="/my-posts" className="pill ghost see-all">See all {compact(mine.total_posts)} posts</Link>
+      ) : null}
 
       {cashOut || wds.length > 0 ? (
         <>

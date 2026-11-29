@@ -1,7 +1,7 @@
 /** My posts: everything the user has dropped, with its engagement, and edit / boost (hookups,
  * paid in coins) / add time / delete. Web twin: Web/components/MyPostsPage.tsx.
  * Backend: GET /drops/mine, PATCH /drops/{id}, POST /drops/{id}/boost|extend, DELETE /drops/{id}. */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet, FlatList, ActivityIndicator, RefreshControl,
 } from 'react-native';
@@ -152,16 +152,18 @@ export default function MyPostsScreen({ navigation }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [page, setPage] = useState(1);
+  const listRef = useRef(null);
 
   const load = useCallback(async () => {
-    try { setData(await call('/drops/mine')); setError(''); } catch (e) { setError(e.message); }
-  }, []);
+    try { setData(await call(`/drops/mine?page=${page}`)); setError(''); } catch (e) { setError(e.message); }
+  }, [page]);
+  const goTo = (p) => { setPage(p); listRef.current?.scrollToOffset({ offset: 0, animated: true }); };
   useEffect(() => { load(); }, [load]);
 
   const change = (id, patch) => setData((d) => d && { ...d, posts: d.posts.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
   const remove = (id) => setData((d) => d && { ...d, posts: d.posts.filter((p) => p.id !== id) });
   const posts = data?.posts || [];
-  const knocks = posts.reduce((n, p) => n + (p.knocks_count || 0), 0);
 
   return (
     <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
@@ -179,18 +181,30 @@ export default function MyPostsScreen({ navigation }) {
         </View>
       ) : (
         <FlatList
+          ref={listRef}
           data={posts}
           keyExtractor={(p) => p.id}
           contentContainerStyle={s.list}
           refreshControl={<RefreshControl refreshing={refreshing} tintColor={T.primary} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
           ListHeaderComponent={(
             <View style={s.sum}>
-              {[[posts.length, 'Posts'], [data.total_views, 'Views'], [data.total_likes, 'Likes'], [knocks, 'Knocks']].map(([n, l]) => (
+              {[[data.total_posts, 'Posts'], [data.total_views, 'Views'], [data.total_likes, 'Likes'], [data.total_knocks, 'Knocks']].map(([n, l]) => (
                 <View key={l} style={s.sumBox}><Text style={s.sumN}>{compact(n)}</Text><Text style={s.sumL}>{l}</Text></View>
               ))}
             </View>
           )}
           ListEmptyComponent={<View style={s.empty}><Text style={s.emptyText}>Nothing posted yet.</Text></View>}
+          ListFooterComponent={data.pages > 1 ? (
+            <View style={s.pager}>
+              <TouchableOpacity style={[s.pageBtn, data.page <= 1 && s.pageOff]} disabled={data.page <= 1} onPress={() => goTo(data.page - 1)}>
+                <Text style={s.pageBtnText}>Previous</Text>
+              </TouchableOpacity>
+              <Text style={s.pageInfo}>Page {data.page.toLocaleString()} of {data.pages.toLocaleString()}</Text>
+              <TouchableOpacity style={[s.pageBtn, data.page >= data.pages && s.pageOff]} disabled={data.page >= data.pages} onPress={() => goTo(data.page + 1)}>
+                <Text style={s.pageBtnText}>Next</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
           renderItem={({ item }) => (
             <PostCard p={item} cost={data.boost_cost} hours={data.boost_hours} onChange={change} onRemove={remove} />
           )}
@@ -207,6 +221,11 @@ const s = StyleSheet.create({
   title: { color: T.text, fontFamily: 'DMSans-Bold', fontSize: FONT.lg },
   list: { padding: SPACING.md, gap: SPACING.sm, paddingBottom: rp(60) },
   sum: { flexDirection: 'row', gap: rp(8), marginBottom: SPACING.xs },
+  pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: SPACING.sm },
+  pageBtn: { paddingHorizontal: rp(16), paddingVertical: rp(8), borderRadius: rs(20), borderWidth: 1, borderColor: T.border },
+  pageOff: { opacity: 0.4 },
+  pageBtnText: { color: T.text, fontFamily: 'DMSans-Bold', fontSize: FONT.sm },
+  pageInfo: { color: T.textSecondary, fontFamily: 'DMSans-Regular', fontSize: FONT.xs },
   sumBox: { flex: 1, alignItems: 'center', paddingVertical: rp(12), borderRadius: RADIUS.md, backgroundColor: T.surface, borderWidth: 1, borderColor: T.border },
   sumN: { color: T.text, fontFamily: 'DMSans-Bold', fontSize: FONT.lg },
   sumL: { color: T.textSecondary, fontFamily: 'DMSans-Regular', fontSize: FONT.xs },

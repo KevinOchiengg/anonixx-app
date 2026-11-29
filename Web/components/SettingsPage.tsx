@@ -6,7 +6,8 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import AppShell from "./AppShell";
 import { disablePush, enablePush, pushEnabled, pushSupported } from "@/lib/push";
-import { Ban, Bell, Bookmark, ChevronRight, Coins, Crown, FileText, Flag, Gift, Headphones, Lock, LogOut, MapPin, Megaphone, MessageCircle, ShieldCheck, ShieldEllipsis, ShoppingBag, Trash2, Wallet } from "lucide-react";
+import { Ban, Bell, Bookmark, ChevronRight, Coins, FileText, Flag, Gift, Headphones, LayoutList, Lock, LogOut, MapPin, Megaphone, MessageCircle, ShieldCheck, ShieldEllipsis, ShoppingBag, Trash2, Wallet } from "lucide-react";
+import MenuList from "./MenuList";
 import AuthorAvatar from "@/components/AuthorAvatar";
 
 
@@ -95,26 +96,30 @@ function Inner() {
       {note ? <div className="ok">{note}</div> : null}
       {err ? <div className="err">{err}</div> : null}
 
-      <ul className="rows links">
-        <li><Link href="/coins" className="row-item"><span className="ibox gold"><Coins size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Coins and subscription</b><small>{user.coin_balance} coins</small></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
-        <li><Link href="/saved" className="row-item"><span className="ibox"><Bookmark size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Saved posts</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
-        <li><Link href="/support" className="row-item"><span className="ibox"><Headphones size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Support</b><small>Message us. We reply here.</small></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
-        <li><Link href="/premium" className="row-item"><span className="ibox gold"><Crown size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Premium</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
-        <li><Link href="/dashboard" className="row-item"><span className="ibox gold"><Wallet size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Earnings</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
-        <li><Link href="/market" className="row-item"><span className="ibox"><ShoppingBag size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Market</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
-        <li><Link href="/whatsapp" className="row-item"><span className="ibox"><MessageCircle size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Send anonymous WhatsApp</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
-        <li><Link href="/ads" className="row-item"><span className="ibox"><Megaphone size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Advertise</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
-        <li><Link href="/referrals" className="row-item"><span className="ibox rose"><Gift size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Invite friends</b><small>Earn coins for every friend who joins</small></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
-        {user.is_admin ? <li><Link href="/admin" className="row-item"><span className="ibox"><ShieldCheck size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Admin</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li> : null}
-      </ul>
+      <MenuList title="Wallet" items={[
+        { href: "/coins", Icon: Coins, tone: "gold", title: "Coins & Premium", sub: `${user.coin_balance} coins${user.is_premium ? " · Premium" : ""}` },
+        { href: "/dashboard", Icon: Wallet, tone: "gold", title: "Earnings", sub: "Views and earnings" },
+        { href: "/referrals", Icon: Gift, tone: "rose", title: "Invite friends", sub: "Earn coins for every friend who joins" },
+      ]} />
 
-      <h2 className="sec">Profile and privacy</h2>
-      <ul className="rows links">
-        <li><Link href="/change-password" className="row-item"><span className="ibox"><Lock size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Change password</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
-        <li><Link href="/location" className="row-item"><span className="ibox"><MapPin size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Feed location</b><small>Lean your feed toward people nearby</small></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
-        <li><Link href="/blocked" className="row-item"><span className="ibox"><Ban size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Blocked people</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
-        <li><Link href="/moderation" className="row-item"><span className="ibox"><Flag size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Flagged posts</b><small>See what was reported or hidden</small></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
-      </ul>
+      <MenuList title="Your posts" items={[
+        { href: "/my-posts", Icon: LayoutList, tone: "rose", title: "My posts", sub: "Views, edits and boosts" },
+        { href: "/saved", Icon: Bookmark, title: "Saved posts" },
+      ]} />
+
+      <MenuList title="More" items={[
+        { href: "/market", Icon: ShoppingBag, title: "Market" },
+        { href: "/whatsapp", Icon: MessageCircle, title: "Send anonymous WhatsApp" },
+        { href: "/ads", Icon: Megaphone, title: "Advertise" },
+        user.is_admin && { href: "/admin", Icon: ShieldCheck, title: "Admin" },
+      ]} />
+
+      <MenuList title="Privacy and safety" items={[
+        { href: "/change-password", Icon: Lock, title: "Email & password" },
+        { href: "/location", Icon: MapPin, title: "Feed location", sub: "Lean your feed toward people nearby" },
+        { href: "/blocked", Icon: Ban, title: "Blocked people" },
+        { href: "/moderation", Icon: Flag, title: "Flagged posts", sub: "See what was reported or hidden" },
+      ]} />
 
       {!user.age_verified ? (
         <form className="form" onSubmit={verifyAge}>
@@ -138,11 +143,12 @@ function Inner() {
         </ul>
       ) : null}
 
-      <h2 className="sec">Legal</h2>
-      <ul className="rows links">
-        <li><Link href="/terms" className="row-item"><span className="ibox"><FileText size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Terms of Service</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
-        <li><Link href="/privacy" className="row-item"><span className="ibox"><ShieldEllipsis size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Privacy Policy</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
-      </ul>
+      <MenuList title="Help" items={[{ href: "/support", Icon: Headphones, title: "Support", sub: "Message us. We reply here." }]} />
+
+      <MenuList title="Legal" items={[
+        { href: "/terms", Icon: FileText, title: "Terms of Service" },
+        { href: "/privacy", Icon: ShieldEllipsis, title: "Privacy Policy" },
+      ]} />
 
       <h2 className="sec">Account</h2>
       <ul className="rows links">

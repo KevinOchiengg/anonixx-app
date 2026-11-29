@@ -1,67 +1,49 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
-  Animated, StyleSheet, Switch,
-  Text, TouchableOpacity, View,
+  Animated, StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import {
-  ArrowLeft, Bell, BookOpen, ChevronRight, Database,
-  Eye, FileText, Globe, HelpCircle, Lock, MapPin,
-  Monitor, ShieldAlert, Smartphone, User, Volume2, Zap, Trash2, Palette, Shield,
+  ArrowLeft, Bookmark, BookOpen, ChevronRight, Coins, FileText, Flag, Gift, HelpCircle,
+  LayoutList, Lock, MapPin, Palette, Shield, ShieldAlert, Trash2, Wallet,
 } from 'lucide-react-native';
 import { rs, rp, rh, SPACING, FONT, RADIUS, HIT_SLOP } from '../../utils/responsive';
 import { useLogout } from '../../hooks/useLogout';
-import { useToast } from '../../components/ui/Toast';
 import T from '../../utils/theme';
 
-const NavRow = React.memo(({ icon: Icon, iconColor, label, desc, value, onPress, danger }) => (
+const NavRow = React.memo(({ icon: Icon, label, desc, onPress, danger }) => (
   <TouchableOpacity style={row.wrap} onPress={onPress} activeOpacity={0.75} hitSlop={HIT_SLOP}>
     <View style={[row.iconBox, danger && row.iconBoxDanger]}>
-      <Icon size={rs(18)} color={danger ? T.danger : (iconColor || T.primary)} strokeWidth={2} />
+      <Icon size={rs(18)} color={danger ? T.danger : T.primary} strokeWidth={2} />
     </View>
     <View style={row.body}>
       <Text style={[row.label, danger && row.labelDanger]}>{label}</Text>
       {desc ? <Text style={row.desc}>{desc}</Text> : null}
     </View>
-    {value ? <Text style={row.value}>{value}</Text> : null}
     <ChevronRight size={rs(15)} color={danger ? T.danger : T.textMuted} />
   </TouchableOpacity>
 ));
 
-const ToggleRow = React.memo(({ icon: Icon, iconColor, label, desc, value, onToggle, indent }) => (
-  <View style={[row.wrap, indent && row.indent]}>
-    {!indent && (
-      <View style={row.iconBox}>
-        <Icon size={rs(18)} color={iconColor || T.primary} strokeWidth={2} />
-      </View>
-    )}
-    {indent && <View style={row.indentLine} />}
-    <View style={row.body}>
-      <Text style={row.label}>{label}</Text>
-      {desc ? <Text style={row.desc}>{desc}</Text> : null}
-    </View>
-    <Switch
-      value={value}
-      onValueChange={onToggle}
-      trackColor={{ false: T.surfaceAlt, true: T.primary }}
-      thumbColor={value ? '#fff' : T.textMuted}
-      ios_backgroundColor={T.surfaceAlt}
-    />
-  </View>
-));
-
-const Section = React.memo(({ title, children }) => (
+const Section = React.memo(({ title, rows }) => (
   <View style={sec.wrap}>
-    {title ? <Text style={sec.title}>{title}</Text> : null}
-    <View style={sec.card}>{children}</View>
+    <Text style={sec.title}>{title}</Text>
+    <View style={sec.card}>
+      {rows.map((r, i) => (
+        <View key={r.label}>
+          {i > 0 && <View style={sec.divider} />}
+          <NavRow {...r} />
+        </View>
+      ))}
+    </View>
   </View>
 ));
 
 export default function SettingsScreen({ navigation }) {
   const insets            = useSafeAreaInsets();
   const { confirmLogout } = useLogout(navigation);
-  const { showToast }     = useToast();
+  const user              = useSelector((state) => state.auth.user);
+  const balance           = useSelector((state) => state.coins.balance);
 
   const fadeAnim  = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(rh(18))).current;
@@ -73,20 +55,44 @@ export default function SettingsScreen({ navigation }) {
     ]).start();
   }, []);
 
-  const authUser = useSelector((state) => state.auth.user);
+  const go = (screen, params) => () => navigation.navigate(screen, params);
 
-  const [pushEnabled,      setPushEnabled]      = useState(true);
-  const [notifyRequests,   setNotifyRequests]   = useState(true);
-  const [notifyGroup,      setNotifyGroup]      = useState(false);
-  const [screenshotDetect, setScreenshotDetect] = useState(false);
-  const [haptics,          setHaptics]          = useState(true);
-  const [inAppSounds,      setInAppSounds]      = useState(true);
-
-  const handleDeleteAccount = useCallback(() => navigation.navigate('DeleteAccount'), [navigation]);
+  // Same groups as the website's menu (Web/components/SettingsPage.tsx).
+  const sections = [
+    { title: 'Wallet', rows: [
+      { icon: Coins, label: 'Coins & Premium', desc: `${balance || 0} coins${user?.is_premium ? ' · Premium' : ''}`, onPress: go('Coins') },
+      { icon: Wallet, label: 'Earnings', desc: 'Views and earnings', onPress: go('Dashboard') },
+      { icon: Gift, label: 'Invite friends', desc: 'Earn coins for every friend who joins', onPress: go('Referral') },
+    ] },
+    { title: 'Your posts', rows: [
+      { icon: LayoutList, label: 'My posts', desc: 'Views, edits and boosts', onPress: go('MyPosts') },
+      { icon: Bookmark, label: 'Saved posts', onPress: go('SavedDrops') },
+      { icon: Palette, label: 'Your Room', desc: "Theme, privacy, and who's inside", onPress: go('Main', { screen: 'Messages', params: { screen: 'ChatProfileSetup' } }) },
+    ] },
+    user?.is_admin && { title: 'Admin', rows: [
+      { icon: Shield, label: 'Admin panel', desc: 'Users, moderation, revenue', onPress: go('AdminDashboard') },
+    ] },
+    { title: 'Privacy and safety', rows: [
+      { icon: Lock, label: 'Email & password', onPress: go('ChangePassword') },
+      { icon: MapPin, label: 'Feed location', desc: 'Lean your feed toward people nearby', onPress: go('FeedLocation') },
+      { icon: ShieldAlert, label: 'Blocked people', onPress: go('BlockList') },
+      { icon: Flag, label: 'Flagged posts', desc: 'See what was reported or hidden', onPress: go('ModerationHistory') },
+    ] },
+    { title: 'Help', rows: [
+      { icon: HelpCircle, label: 'Support', desc: 'Message us. We reply here.', onPress: go('SupportChat') },
+    ] },
+    { title: 'Legal', rows: [
+      { icon: FileText, label: 'Terms of Service', onPress: go('Legal', { type: 'terms' }) },
+      { icon: Lock, label: 'Privacy Policy', onPress: go('Legal', { type: 'privacy' }) },
+      { icon: BookOpen, label: 'Community Guidelines', onPress: go('Legal', { type: 'guidelines' }) },
+    ] },
+    { title: 'Account', rows: [
+      { icon: Trash2, label: 'Delete account', desc: 'Erase your account and everything in it', onPress: go('DeleteAccount'), danger: true },
+    ] },
+  ].filter(Boolean);
 
   return (
     <View style={[styles.safe, { paddingTop: insets.top }]}>
-      {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} hitSlop={HIT_SLOP}>
           <ArrowLeft size={rs(20)} color={T.text} />
@@ -97,220 +103,11 @@ export default function SettingsScreen({ navigation }) {
 
       <Animated.ScrollView
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + rh(40) }]}
         style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}
       >
-        {/* ── Account ── */}
-        <Section title="Account">
-          <NavRow
-            icon={User}
-            label="Change Anonymous Name"
-            desc="Update how others see you"
-            onPress={() => navigation.navigate('EditProfile')}
-          />
-          <View style={sec.divider} />
-          <NavRow
-            icon={Lock}
-            label="Email & Password"
-            desc="Manage login credentials"
-            onPress={() => navigation.navigate('ChangePassword')}
-          />
-          <View style={sec.divider} />
-          <NavRow
-            icon={HelpCircle}
-            label="Customer Support"
-            desc="Chat with us or request a refund"
-            onPress={() => navigation.navigate('SupportChat')}
-          />
-          <View style={sec.divider} />
-          <NavRow
-            icon={Palette}
-            label="Your Room"
-            desc="Theme, privacy, and who's inside"
-            onPress={() => navigation.navigate('Main', {
-              screen: 'Messages',
-              params: { screen: 'ChatProfileSetup' },
-            })}
-          />
-          <View style={sec.divider} />
-          <NavRow
-            icon={Trash2}
-            label="Delete Account"
-            desc="Permanently remove your data"
-            onPress={handleDeleteAccount}
-            danger
-          />
-        </Section>
+        {sections.map((s) => <Section key={s.title} {...s} />)}
 
-        {/* ── Admin ── */}
-        {authUser?.is_admin && (
-          <Section title="Admin">
-            <NavRow
-              icon={Shield}
-              label="Admin Panel"
-              desc="Users, moderation, revenue"
-              onPress={() => navigation.navigate('AdminDashboard')}
-            />
-          </Section>
-        )}
-
-        {/* ── Privacy & Safety ── */}
-        <Section title="Privacy & Safety">
-          <NavRow
-            icon={ShieldAlert}
-            label="Block List"
-            desc="Manage blocked users"
-            onPress={() => navigation.navigate('BlockList')}
-          />
-          <View style={sec.divider} />
-          <ToggleRow
-            icon={Eye}
-            label="Screenshot Detection"
-            desc="Alert when your drops are screenshotted"
-            value={screenshotDetect}
-            onToggle={setScreenshotDetect}
-          />
-          <View style={sec.divider} />
-          <NavRow
-            icon={User}
-            label="Who Can Connect With Me"
-            value="Everyone"
-            onPress={() => {}}
-          />
-          <View style={sec.divider} />
-          <NavRow
-            icon={FileText}
-            label="Report & Moderation History"
-            desc="View your flagged content"
-            onPress={() => navigation.navigate('ModerationHistory')}
-          />
-        </Section>
-
-        {/* ── Notifications ── */}
-        <Section title="Notifications">
-          <ToggleRow
-            icon={Bell}
-            label="Push Notifications"
-            desc="Master toggle for all alerts"
-            value={pushEnabled}
-            onToggle={setPushEnabled}
-          />
-          <View style={sec.divider} />
-          <ToggleRow
-            icon={Bell}
-            label="Connection Requests"
-            value={notifyRequests && pushEnabled}
-            onToggle={v => pushEnabled && setNotifyRequests(v)}
-            indent
-          />
-          <View style={sec.divider} />
-          <ToggleRow
-            icon={Bell}
-            label="Group Activity"
-            value={notifyGroup && pushEnabled}
-            onToggle={v => pushEnabled && setNotifyGroup(v)}
-            indent
-          />
-        </Section>
-
-        {/* ── Feed Preferences ── */}
-        <Section title="Feed Preferences">
-          <NavRow
-            icon={MapPin}
-            label="Feed Location"
-            desc="Show drops from your country, region, or neighborhood"
-            onPress={() => navigation.navigate('FeedLocation')}
-          />
-          <View style={sec.divider} />
-          <NavRow
-            icon={Zap}
-            label="Video Autoplay"
-            value="Wi-Fi Only"
-            onPress={() => {}}
-          />
-        </Section>
-
-        {/* ── Language ── */}
-        <Section title="Language">
-          <NavRow
-            icon={Globe}
-            label="App Language"
-            value="English"
-            onPress={() => {}}
-          />
-        </Section>
-
-        {/* ── Sound & Haptics ── */}
-        <Section title="Sound & Haptics">
-          <ToggleRow
-            icon={Smartphone}
-            label="Haptic Feedback"
-            desc="Vibration on interactions"
-            value={haptics}
-            onToggle={setHaptics}
-          />
-          <View style={sec.divider} />
-          <ToggleRow
-            icon={Volume2}
-            label="In-App Sounds"
-            desc="UI sound effects"
-            value={inAppSounds}
-            onToggle={setInAppSounds}
-          />
-        </Section>
-
-        {/* ── Data & Storage ── */}
-        <Section title="Data & Storage">
-          <NavRow
-            icon={Database}
-            label="Download Management"
-            onPress={() => {}}
-          />
-        </Section>
-
-        {/* ── Display ── */}
-        <Section title="Display">
-          <NavRow
-            icon={Monitor}
-            label="Font Size"
-            value="Medium"
-            onPress={() => {}}
-          />
-        </Section>
-
-        {/* ── About ── */}
-        <Section title="About">
-          <View style={row.wrap}>
-            <View style={row.iconBox}>
-              <HelpCircle size={rs(17)} color={T.text} strokeWidth={2} />
-            </View>
-            <View style={row.body}>
-              <Text style={row.label}>Version</Text>
-            </View>
-            <Text style={row.value}>1.0.0</Text>
-          </View>
-          <View style={sec.divider} />
-          <NavRow
-            icon={FileText}
-            label="Terms of Service"
-            onPress={() => navigation.navigate('Legal', { type: 'terms' })}
-          />
-          <View style={sec.divider} />
-          <NavRow
-            icon={Lock}
-            label="Privacy Policy"
-            onPress={() => navigation.navigate('Legal', { type: 'privacy' })}
-          />
-          <View style={sec.divider} />
-          <NavRow
-            icon={BookOpen}
-            label="Community Guidelines"
-            onPress={() => navigation.navigate('Legal', { type: 'guidelines' })}
-          />
-        </Section>
-
-        {/* ── Logout ── */}
         <View style={styles.logoutWrap}>
           <TouchableOpacity style={styles.logoutBtn} onPress={confirmLogout} activeOpacity={0.85}>
             <Text style={styles.logoutText}>Log Out</Text>
@@ -330,14 +127,6 @@ const row = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     gap:               SPACING.sm,
   },
-  indent: { paddingLeft: rp(20) },
-  indentLine: {
-    width:           rs(2),
-    height:          rs(24),
-    borderRadius:    rs(1),
-    backgroundColor: T.border,
-    marginRight:     SPACING.xs,
-  },
   iconBox: {
     width:           rs(34),
     height:          rs(34),
@@ -352,7 +141,6 @@ const row = StyleSheet.create({
   label:          { fontSize: FONT.sm, fontWeight: '600', color: T.text },
   labelDanger:    { color: T.danger },
   desc:           { fontSize: rs(12), color: T.textSecondary },
-  value:          { fontSize: FONT.xs, color: T.textSecondary, fontWeight: '500', marginRight: rp(4) },
 });
 
 const sec = StyleSheet.create({

@@ -38,6 +38,8 @@ const WITHDRAW_STATUS_META = {
   rejected: { icon: XCircle, color: THEME.error, label: 'Rejected' },
 };
 
+const RECENT_POSTS = 5;
+
 export default function DashboardScreen({ navigation }) {
   const { showToast } = useToast();
 
@@ -51,6 +53,7 @@ export default function DashboardScreen({ navigation }) {
   const [cashOut, setCashOut] = useState(false);
   const [posts, setPosts] = useState([]);
   const [totalViews, setTotalViews] = useState(0);
+  const [totalPosts, setTotalPosts] = useState(0);
   const [transactions, setTransactions] = useState([]);
   const [activity, setActivity] = useState(null);
   const [withdrawals, setWithdrawals] = useState([]);
@@ -79,7 +82,7 @@ export default function DashboardScreen({ navigation }) {
       const headers = await authHeaders();
       const [balRes, postsRes, txRes, actRes, wdRes] = await Promise.all([
         fetch(`${API_BASE_URL}/api/v1/coins/balance`, { headers }),
-        fetch(`${API_BASE_URL}/api/v1/drops/mine`, { headers }),
+        fetch(`${API_BASE_URL}/api/v1/drops/mine?limit=${RECENT_POSTS}`, { headers }),
         fetch(`${API_BASE_URL}/api/v1/coins/transactions`, { headers }),
         fetch(`${API_BASE_URL}/api/v1/impact/dashboard`, { headers }),
         fetch(`${API_BASE_URL}/api/v1/coins/withdraw/history`, { headers }),
@@ -95,6 +98,7 @@ export default function DashboardScreen({ navigation }) {
         const data = await postsRes.json();
         setPosts(data.posts || []);
         setTotalViews(data.total_views || 0);
+        setTotalPosts(data.total_posts || 0);
       }
       if (txRes.ok) setTransactions((await txRes.json()) || []);
       if (actRes.ok) setActivity(await actRes.json());
@@ -240,7 +244,7 @@ export default function DashboardScreen({ navigation }) {
         <View style={s.statsRow}>
           <StatCard icon={Coins} value={balance} label="Coins" color={THEME.warning} />
           <StatCard icon={Eye} value={totalViews} label="Total views" />
-          <StatCard icon={FileText} value={posts.length} label="Drops" />
+          <StatCard icon={FileText} value={totalPosts} label="Drops" />
         </View>
 
         {/* My Posts */}
@@ -281,6 +285,11 @@ export default function DashboardScreen({ navigation }) {
               </View>
             ))}
           </View>
+        )}
+        {totalPosts > posts.length && (
+          <TouchableOpacity style={s.seeAll} onPress={() => navigation.navigate('MyPosts')} activeOpacity={0.8}>
+            <Text style={s.seeAllText}>See all {totalPosts.toLocaleString()} drops</Text>
+          </TouchableOpacity>
         )}
 
         {/* Activity Center */}
@@ -466,6 +475,8 @@ const s = StyleSheet.create({
     marginTop: rp(14), marginBottom: rp(10),
   },
   emptyText: { fontSize: rf(13), color: THEME.textMuted, fontStyle: 'italic' },
+  seeAll: { alignSelf: 'center', marginTop: rp(10), paddingHorizontal: rp(16), paddingVertical: rp(8), borderRadius: rs(20), borderWidth: 1, borderColor: THEME.border },
+  seeAllText: { color: THEME.primary, fontSize: rf(13), fontWeight: '600' },
 
   card: {
     backgroundColor: THEME.surface, borderRadius: rs(14),

@@ -1,8 +1,5 @@
-import type { Metadata } from "next";
-import PremiumPage from "@/components/PremiumPage";
-
-export const metadata: Metadata = { title: "Premium", robots: { index: false } };
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <PremiumPage />;
+  redirect("/coins#premium");
 }

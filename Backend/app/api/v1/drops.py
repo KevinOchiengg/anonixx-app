@@ -2368,15 +2368,31 @@ async def search_drops(
 
 # ==================== MY DROPS (dashboard) ====================
 
+MINE_PAGE = 20
+
+
 @router.get("/mine")
 async def get_my_drops(
+    page: int = Query(1, ge=1),
+    limit: int = Query(MINE_PAGE, ge=1, le=50),
     current_user_id: str = Depends(get_current_user_id),
     db = Depends(get_database),
 ):
-    """Every drop the current user has authored — used by the user dashboard's
-    'My Drops' section (edit/delete live there, not in the public feed)."""
-    cursor = db["drops"].find({"sender_id": current_user_id}).sort("created_at", -1)
-    drops = await cursor.to_list(200)
+    """The current user's drops, newest first, one page at a time, with totals across all of them."""
+    mine = {"sender_id": current_user_id}
+    totals_rows, total_knocks = await asyncio.gather(
+        db["drops"].aggregate([
+            {"$match": mine},
+            {"$group": {"_id": None, "n": {"$sum": 1}, "views": {"$sum": "$views_count"}, "likes": {"$sum": "$likes_count"}}},
+        ]).to_list(1),
+        db["drop_unlock_requests"].count_documents({"owner_id": current_user_id}),
+    )
+    totals = totals_rows[0] if totals_rows else {"n": 0, "views": 0, "likes": 0}
+    pages = max(1, -(-totals["n"] // limit))
+    page = min(page, pages)
+
+    cursor = db["drops"].find(mine).sort("created_at", -1).skip((page - 1) * limit).limit(limit)
+    drops = await cursor.to_list(limit)
     ids = [str(d["_id"]) for d in drops]
 
     async def counts(coll, match, key):
@@ -2389,15 +2405,11 @@ async def get_my_drops(
     )
     now = now_utc()
 
-    total_views = 0
-    total_likes = 0
     formatted = []
     for drop in drops:
         created_at = drop.get("created_at")
         views = drop.get("views_count", 0)
         likes = drop.get("likes_count", 0)
-        total_views += views
-        total_likes += likes
         did = str(drop["_id"])
         live_until = _aware(drop["live_until"]) if drop.get("live_until") else None
         promo_until = _aware(drop["promo_until"]) if drop.get("promo_until") else None
@@ -2427,10 +2439,13 @@ async def get_my_drops(
     return {
         "boost_cost":  BOOST_COST,
         "boost_hours": BOOST_HOURS,
-        "posts":       formatted,
-        "total_posts": len(formatted),
-        "total_views": total_views,
-        "total_likes": total_likes,
+        "posts":        formatted,
+        "page":         page,
+        "pages":        pages,
+        "total_posts":  totals["n"],
+        "total_views":  totals["views"],
+        "total_likes":  totals["likes"],
+        "total_knocks": total_knocks,
     }
 
 

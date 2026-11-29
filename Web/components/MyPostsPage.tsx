@@ -18,7 +18,7 @@ type Mine = {
   views_count: number; likes_count: number; saves_count: number; comments_count: number; knocks_count: number;
   live_until: string | null; is_live: boolean; boosted_until: string | null; under_review: boolean; edited_at: string | null;
 };
-type Data = { posts: Mine[]; total_views: number; total_likes: number; boost_cost: number; boost_hours: number };
+type Data = { posts: Mine[]; page: number; pages: number; total_posts: number; total_views: number; total_likes: number; total_knocks: number; boost_cost: number; boost_hours: number };
 
 const MAX = 900;
 
@@ -138,10 +138,11 @@ function Inner() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
+  const [page, setPage] = useState(1);
 
   const load = useCallback(() => {
-    api<Data>("/drops/mine").then(setData).catch((e) => setError((e as Error).message));
-  }, []);
+    api<Data>(`/drops/mine?page=${page}`).then(setData).catch((e) => setError((e as Error).message));
+  }, [page]);
   useEffect(() => { if (user) load(); }, [user, load]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 2400); return () => clearTimeout(t); }, [toast]);
 
@@ -150,17 +151,17 @@ function Inner() {
   if (!data) return <div className="mp"><div className="mp-skel" /><div className="mp-skel" /></div>;
 
   const posts = data.posts;
-  const knocks = posts.reduce((n, p) => n + (p.knocks_count || 0), 0);
+  const goTo = (p: number) => { setPage(p); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const change = (id: string, patch: Partial<Mine>) => setData((d) => d && { ...d, posts: d.posts.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
   const remove = (id: string) => setData((d) => d && { ...d, posts: d.posts.filter((p) => p.id !== id) });
 
   return (
     <div className="mp">
       <div className="mp-sum">
-        <div><b>{posts.length}</b><span>Posts</span></div>
+        <div><b>{compact(data.total_posts)}</b><span>Posts</span></div>
         <div><b>{compact(data.total_views)}</b><span>Views</span></div>
         <div><b>{compact(data.total_likes)}</b><span>Likes</span></div>
-        <div><b>{compact(knocks)}</b><span>Knocks</span></div>
+        <div><b>{compact(data.total_knocks)}</b><span>Knocks</span></div>
       </div>
 
       {posts.length === 0 ? (
@@ -168,6 +169,14 @@ function Inner() {
       ) : posts.map((p) => (
         <Card key={p.id} p={p} cost={data.boost_cost} hours={data.boost_hours} onChange={change} onRemove={remove} onToast={setToast} />
       ))}
+
+      {data.pages > 1 ? (
+        <nav className="mp-pager" aria-label="Pages">
+          <button type="button" className="pill ghost" disabled={data.page <= 1} onClick={() => goTo(data.page - 1)}>Previous</button>
+          <span className="muted small">Page {data.page.toLocaleString()} of {data.pages.toLocaleString()}</span>
+          <button type="button" className="pill ghost" disabled={data.page >= data.pages} onClick={() => goTo(data.page + 1)}>Next</button>
+        </nav>
+      ) : null}
 
       {toast ? <div className="mp-toast" role="status">{toast}</div> : null}
     </div>

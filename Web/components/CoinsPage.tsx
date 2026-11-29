@@ -1,13 +1,15 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CircleDollarSign, CreditCard, Smartphone, Wallet, type LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import AppShell from "./AppShell";
+import "@/app/money.css";
 
 /** Coins and plans, priced for the visitor's country (GET /geo/config). M-Pesa checkout only
  * where M-Pesa exists; everywhere else prices show in USD and buying happens in the app. */
 type Pack = { id: string; coins: number; label: string; tag: string | null; display_price: string; kes?: number };
-type Plan = { id: string; label: string; days: number; kes: number; usd_display?: string };
+type Plan = { id: string; label: string; days: number; kes: number; usd_display?: string; save?: string | null };
 
 type Buying = { kind: "coins" | "premium"; id: string; title: string; price: string };
 
@@ -108,20 +110,40 @@ function Inner() {
 
       {plans.length ? (
         <>
-          <h2 className="sec">Go unlimited</h2>
+          <h2 className="sec" id="premium">Premium</h2>
+          {user?.is_premium ? (
+            <div className="prem-status on">
+              <b>You&apos;re premium</b>
+              <small>{user.premium_until ? `Active until ${new Date(user.premium_until).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}` : "Active"}. Buying a plan extends it.</small>
+            </div>
+          ) : (
+            <div className="prem-status"><b>Post and link up without coins</b><small>Pick a plan below.</small></div>
+          )}
           <div className="cards">
             {plans.map((p) => (
               <button key={p.id} className="card wide" onClick={() => setBuying({ kind: "premium", id: p.id, title: `Subscription, ${p.label}`, price: planPrice(p) })}>
                 <strong>{p.label}</strong>
                 <span>{planPrice(p)}</span>
                 <small>Posting and link-ups free for {p.days} days</small>
+                {p.save ? <span className="plan-save">{p.save}</span> : null}
               </button>
             ))}
           </div>
         </>
       ) : null}
 
-      <p className="muted small">{mpesa ? "Pay with M-Pesa." : "Buy in the Anonixx app, by card or through your app store."} Coins have no cash value. Need a refund? Message support in Settings.</p>
+      <h2 className="sec">Ways to pay</h2>
+      <ul className="rows links pay-ways">
+        {payWays(mpesa).map((w) => (
+          <li key={w.name}>
+            <div className="row-item">
+              <span className="ibox"><w.Icon size={18} strokeWidth={2} aria-hidden /></span>
+              <span className="grow"><b>{w.name}</b>{w.sub ? <small>{w.sub}</small> : null}</span>
+              {w.on ? null : <span className="soon">Soon</span>}
+            </div>
+          </li>
+        ))}
+      </ul>
 
       {buying ? (
         <div className="sheet-back" onClick={close}>
@@ -157,9 +179,22 @@ function Inner() {
   );
 }
 
+type PayWay = { name: string; sub?: string; Icon: LucideIcon; on: boolean };
+
+// M-Pesa shows only where it's offered; the rest are listed ahead of launch.
+function payWays(mpesa: boolean): PayWay[] {
+  return [
+    ...(mpesa ? [{ name: "M-Pesa", Icon: Smartphone, on: true }] : []),
+    { name: "Card", sub: "Visa, Mastercard, American Express", Icon: CreditCard, on: false },
+    { name: "Apple Pay", Icon: Wallet, on: false },
+    { name: "Google Pay", Icon: Wallet, on: false },
+    { name: "PayPal", Icon: CircleDollarSign, on: false },
+  ];
+}
+
 export default function CoinsPage() {
   return (
-    <AppShell title="Coins" back="/settings">
+    <AppShell title="Coins & Premium" back="/settings">
       <Inner />
     </AppShell>
   );
