@@ -18,6 +18,8 @@ type Props = {
   // Paid drop preview: pause here (instead of looping) and report it.
   stopAt?: number;
   onStop?: () => void;
+  // Start here once (back from signing up mid-video).
+  resumeAt?: number;
 };
 
 // Only the active slide plays; neighbours preload metadata; the rest show a poster.
@@ -28,7 +30,8 @@ const PlayIcon = () => <Play fill="currentColor" strokeWidth={0} aria-hidden />;
 const KEY_JUMP = 5;
 export const TAP_GAP = 250;
 
-export default function VideoPlayer({ src, poster, active, near, muted, edit, rate = 1, holding = false, stopAt, onStop }: Props) {
+export default function VideoPlayer({ src, poster, active, near, muted, edit, rate = 1, holding = false, stopAt, onStop, resumeAt }: Props) {
+  const resumed = useRef(false);
   const ref = useRef<HTMLVideoElement>(null);
   const bar = useRef<HTMLSpanElement>(null);
   const track = useRef<HTMLDivElement>(null);
@@ -232,7 +235,8 @@ export default function VideoPlayer({ src, poster, active, near, muted, edit, ra
         onLoadedMetadata={(e) => {
           const v = e.currentTarget;
           setLandscape(!fillsFrame(v.videoWidth, v.videoHeight, v.parentElement));
-          if (start && v.currentTime < start) v.currentTime = start;
+          if (resumeAt && !resumed.current) { resumed.current = true; v.currentTime = resumeAt; }
+          else if (start && v.currentTime < start) v.currentTime = start;
           // A paused neighbour: seeking makes the browser decode and paint its first
           // frame now (some phones otherwise leave it black until play).
           else if (!activeRef.current && v.paused) v.currentTime = Math.max(0.001, start);

@@ -320,6 +320,8 @@ export default function DropsComposeScreen({ navigation, route }) {
   const [promo, setPromo] = useState('');            // '' | 'pin' | 'boost'
   // Paid drop (super admin, videos): coins to unlock after a clear preview. 0 = free.
   const [paidPrice, setPaidPrice] = useState(0);
+  // Admin video drops: guests watch 9 seconds, then sign up to keep watching.
+  const [guestPreview, setGuestPreview] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   useEffect(() => {
     if (!isAdmin) return;
@@ -695,6 +697,7 @@ export default function DropsComposeScreen({ navigation, route }) {
         ...(locationCountry.trim() ? { location_country: locationCountry.trim() } : {}),
         font_style: fontStyle,
         ...(isSuperAdmin && paidPrice && isVideo ? { paywall_price: paidPrice, preview_seconds: PAID_PREVIEW_SECONDS } : {}),
+        ...(isAdmin && guestPreview && isVideo && !paidPrice ? { guest_preview: true } : {}),
       };
       // Everyone but admins posts just their words (an old draft may still hold extras).
       if (!isAdmin && kind !== 'hookup') {
@@ -815,7 +818,7 @@ export default function DropsComposeScreen({ navigation, route }) {
   }, [
     format, text, fullText, mediaUri, mediaKind, extraImageUris, theme, cardIntent, moodTag,
     kind, intensity, hint, taggedUser, publisherOptIn,
-    locationCountry, locationCounty, locationSubCounty, locationEstate, fontStyle, paidPrice, isSuperAdmin,
+    locationCountry, locationCounty, locationSubCounty, locationEstate, fontStyle, paidPrice, isSuperAdmin, guestPreview,
     isAdmin, videoEdit, videoMeta, coverAt, soundId, extraVideos, muteOriginal, promo, promoHours, publishAt,
     dispatch, navigation, showToast,
   ]);
@@ -1393,6 +1396,19 @@ export default function DropsComposeScreen({ navigation, route }) {
                 {paidPrice
                   ? `The first ${PAID_PREVIEW_SECONDS}s play clear, then it blurs until they pay ${paidPrice} coins. Tease it in the caption.`
                   : 'Everyone can watch the whole video.'}
+              </Text>
+            </>
+          )}
+
+          {mediaKind === 'video' && !!mediaUri && !paidPrice && (
+            <>
+              <Text style={s.spotLabel}>Guests</Text>
+              <View style={s.spotChips}>
+                <SpotChip label="Watch it all" on={!guestPreview} onPress={() => setGuestPreview(false)} />
+                <SpotChip label="9 seconds" on={guestPreview} onPress={() => setGuestPreview(true)} />
+              </View>
+              <Text style={s.spotHint}>
+                {guestPreview ? 'Guests watch 9 seconds, then sign up to keep watching.' : 'Guests can watch the whole video.'}
               </Text>
             </>
           )}

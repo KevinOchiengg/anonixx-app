@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { splitHook } from "@/lib/captionHook";
 import { api, API_URL, compact, getDeviceId, getToken, type Post, type Sound } from "@/lib/api";
@@ -74,6 +75,8 @@ function pickSound(sounds: Sound[] | undefined, post: Post): Sound | null {
 const LONG_PRESS_MS = 450;
 const LONG_PRESS_SLOP = 10;
 
+const GUEST_PREVIEW_SECONDS = 9;
+
 export default function Slide({
   post, index, active, near, muted, sounds, headline,
   onToggleMute, onGate, onShare, onPatch, onComments, onLinkUp, onProfile, onReport, onToast,
@@ -120,6 +123,19 @@ export default function Slide({
   const [previewDone, setPreviewDone] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
   useEffect(() => { if (!active) setPreviewDone(false); }, [active]);
+
+  // Guest preview (admin video drops): a guest watches GUEST_PREVIEW_SECONDS, then signs up to go on.
+  const guestGate = !user && !!post.guest_preview && !!videoSrc && !pw;
+  const [gateDone, setGateDone] = useState(false);
+  const gateAt = (post.video_edit?.start || 0) + GUEST_PREVIEW_SECONDS;   // 9s into the trimmed clip
+  useEffect(() => { if (!active) setGateDone(false); }, [active]);
+  // Back from signing up mid-video: carry on from where the preview stopped.
+  const [resumeAt, setResumeAt] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const t = Number(q.get("t"));
+    if (t > 0 && window.location.pathname === `/drop/${post.id}`) setResumeAt(t);
+  }, [post.id]);
   // Already unlocked: fetch the full video's link (free) once it's close to the screen.
   useEffect(() => {
     if (!pw?.unlocked || fullUrl || !near) return;
@@ -418,9 +434,10 @@ export default function Slide({
               src={fullUrl || videoSrc}
               poster={post.cover_url || post.card_image_url}
               edit={post.video_edit}
-              active={active && !mature && !(locked && previewDone)}
-              stopAt={locked ? pw?.preview_seconds || 3 : undefined}
-              onStop={() => setPreviewDone(true)}
+              active={active && !mature && !(locked && previewDone) && !(guestGate && gateDone)}
+              stopAt={locked ? pw?.preview_seconds || 3 : guestGate ? gateAt : undefined}
+              onStop={() => (locked ? setPreviewDone(true) : setGateDone(true))}
+              resumeAt={user ? resumeAt : undefined}
               near={near}
               muted={muted || muteClip}
               rate={held ? 2 : speed}
@@ -441,6 +458,17 @@ export default function Slide({
                 <button type="button" className="btn" onClick={unlock} disabled={unlocking}>
                   {unlocking ? "Unlocking…" : `Unlock for ${pw?.price} coins`}
                 </button>
+              </div>
+            </div>
+          ) : null}
+          {guestGate && gateDone ? (
+            <div className="paywall" onClick={(e) => e.stopPropagation()}>
+              {post.cover_url ? <div className="paywall-bg" style={{ backgroundImage: `url(${post.cover_url})` }} /> : null}
+              <div className="paywall-in">
+                <b>Sign up to keep watching</b>
+                <p>Free. No name, no trace.</p>
+                <Link href={`/signup?next=${encodeURIComponent(`/drop/${post.id}?t=${gateAt}`)}`} className="btn">Join Anonixx</Link>
+                <Link href={`/login?next=${encodeURIComponent(`/drop/${post.id}?t=${gateAt}`)}`} className="pill ghost">Sign in</Link>
               </div>
             </div>
           ) : null}

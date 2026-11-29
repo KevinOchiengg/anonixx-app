@@ -20,6 +20,7 @@ import AuthorSheet from "./AuthorSheet";
 import ReportSheet from "./ReportSheet";
 import { Eye, SatelliteDish } from "lucide-react";
 import AdDrop from "./AdDrop";
+import { SignupForm } from "./AuthForms";
 
 type Item =
   | { kind: "post"; post: Post; first: boolean; key?: string }
@@ -27,7 +28,11 @@ type Item =
   | { kind: "promo"; key: string; ad: FeedAd }
   | { kind: "market"; key: string; item: MarketTease }
   | { kind: "live"; key: string; live: LiveCard }
+  | { kind: "join"; key: string }
   | { kind: "status" };
+
+// Guests get the sign-up screen as a slide after every 9th drop. Swiping past dismisses it.
+const JOIN_EVERY = 9;
 
 type AuthedFeed = {
   posts: (Post & { type?: string })[];
@@ -255,6 +260,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     posts.forEach((post, i) => {
       out.push({ kind: "post", post, first: i === 0 });
       const n = i + 1;
+      if (ready && !user && n % JOIN_EVERY === 0) out.push({ kind: "join", key: `join-${n}` });
       const next = posts[i + 1];
       const calm = post.sensitivity !== "mature" && next?.sensitivity !== "mature";
       if (!calm) return;
@@ -284,7 +290,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
       });
     }
     return out;
-  }, [posts, replay, ads, market, lives, first]);
+  }, [posts, replay, ads, market, lives, first, user, ready]);
 
   // Out of new posts (no next page, or the server's session cap): add another replay round
   // as the viewer nears the end, so the scroll never hits a wall.
@@ -603,6 +609,13 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
             if (it.kind === "promo") return <AdDrop key={it.key} ad={it.ad} index={i} isActive={i === active} onHide={(id) => setAds((cur) => cur.filter((a) => a.id !== id))} />;
             if (it.kind === "market") return <MarketSlide key={it.key} item={it.item} index={i} />;
             if (it.kind === "live") return <LiveSlide key={it.key} live={it.live} index={i} />;
+            if (it.kind === "join") {
+              return (
+                <section key={it.key} className="slide join-slide" data-idx={i}>
+                  {Math.abs(active - i) <= 1 ? <SignupForm embedded /> : null}
+                </section>
+              );
+            }
             if (it.kind === "status") {
               const bad = first === "failed";
               return (

@@ -267,6 +267,26 @@ const PaywallLock = ({ poster, price, busy, onUnlock }) => (
   </View>
 );
 
+// Admin video drops marked for guests: GUEST_PREVIEW_SECONDS, then sign up to keep watching.
+const GUEST_PREVIEW_SECONDS = 9;
+// Guests get the sign-up screen after every GUEST_SIGNUP_EVERY drops.
+const GUEST_SIGNUP_EVERY = 9;
+const openSignUp = (navigation) => navigation.navigate('AuthNav', { screen: 'SignUp', params: { fromFeed: true } });
+
+const GuestLock = ({ poster, onJoin }) => (
+  <View style={StyleSheet.absoluteFill}>
+    {poster ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={28} /> : null}
+    <View style={[StyleSheet.absoluteFill, ss.lockTint]} />
+    <View style={ss.lockCenter}>
+      <Text style={ss.lockTitle}>Sign up to keep watching</Text>
+      <Text style={ss.lockSub}>Free. No name, no trace.</Text>
+      <TouchableOpacity style={ss.lockBtn} onPress={onJoin} activeOpacity={0.85}>
+        <Text style={ss.lockBtnText}>Join Anonixx</Text>
+      </TouchableOpacity>
+    </View>
+  </View>
+);
+
 const PlayBadge = () => {
   const { height: winH } = useWindowDimensions();
   const size = Math.max(84, Math.min(108, winH * 0.12));
@@ -429,7 +449,7 @@ const posterCache = new Map();
 const VideoSlide = ({
   post, isActive, isNear = false, onLike, liked, likesCount, savesCount, onSave, saved, onComment,
   commentCount, isOwnPost, onLinkUp, onMore, onShare, navigation, chromeHidden = false, onUnlock, headerHeight = 0,
-  speed = 1, onSpeed, onDuration,
+  speed = 1, onSpeed, onDuration, guestGate = false,
 }) => {
   const likedRef = useRef(liked);
   likedRef.current = liked;
@@ -545,8 +565,26 @@ const VideoSlide = ({
       setVideoCurrentTime(0);
       setVideoDuration(0);
       setPreviewDone(false);   // coming back replays the preview
+      setGateDone(false);
     }
   }, [isActive, isNear, waitForFull]);
+
+  // Guest preview: pause 9s into the clip; signing up (back on this drop) carries on from there.
+  const [gateDone, setGateDone] = useState(false);
+  const gateAt = clipStart + GUEST_PREVIEW_SECONDS;
+  useEffect(() => {
+    if (guestGate && !gateDone && isActive && videoCurrentTime >= gateAt - 0.3) {
+      player.pause();
+      setGateDone(true);
+    }
+  }, [guestGate, gateDone, isActive, videoCurrentTime, gateAt, player]);
+  useEffect(() => {
+    if (!guestGate && gateDone) {
+      setGateDone(false);
+      if (activeRef.current) player.play();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guestGate]);
 
   // The preview stops at its end and the lock shows (it would otherwise loop).
   useEffect(() => {
@@ -684,6 +722,7 @@ const VideoSlide = ({
       {locked && previewDone && (
         <PaywallLock poster={poster} price={pw.price} busy={unlocking} onUnlock={handleUnlock} />
       )}
+      {guestGate && gateDone && <GuestLock poster={poster} onJoin={() => openSignUp(navigation)} />}
 
       {(held || speed !== 1) && (
         <View style={ss.fastPill} pointerEvents="none">
@@ -719,7 +758,7 @@ const VideoSlide = ({
           <LinearGradient colors={['rgba(0,0,0,0.55)', 'transparent']} style={ss.gradientTop} pointerEvents="none" />
           <LinearGradient colors={['transparent', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0.82)']} style={ss.gradientBottom} pointerEvents="none" />
 
-          {isActive && videoDuration > 0 && !isPlaying && !(locked && previewDone) && (
+          {isActive && videoDuration > 0 && !isPlaying && !(locked && previewDone) && !(guestGate && gateDone) && (
             <PlayBadge />
           )}
 
@@ -1635,6 +1674,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
   const getItemLayout = useCallback((_, index) => ({ length: listHeight, offset: listHeight * index, index }), [listHeight]);
   const keyExtractor = useCallback((item) => item.__replayKey || item.id, []);
 
+
   // Mix in a market slide every MARKET_FREQUENCY drops and an ad every FEED_AD_FREQUENCY.
   const data = useMemo(() => {
     const lead = linkedQueue || (linkedPost ? [linkedPost] : null);
@@ -1667,6 +1707,20 @@ export default function DropsSwipeScreen({ navigation, route }) {
     }
     return replay.length ? [...out, ...replay] : out;
   }, [posts, linkedPost, linkedQueue, marketFeed, feedAds, promotedLives, replay]);
+
+  // Guests: the sign-up screen opens after every 9th drop they've seen; Back dismisses it.
+  const guestSeen = useRef(new Set());
+  useEffect(() => {
+    if (isAuthenticated || !screenFocused) return;
+    const item = data[activeIndex];
+    if (!item || item.__market || item.__ad || item.__live) return;
+    const key = item.__replayKey || item.id;
+    if (guestSeen.current.has(key)) return;
+    guestSeen.current.add(key);
+    const n = guestSeen.current.size;
+    if (n > 1 && (n - 1) % GUEST_SIGNUP_EVERY === 0) openSignUp(navigation);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeIndex, isAuthenticated, screenFocused]);
 
   // ── Our own pan drives slide changes so a swipe snaps instantly (native paging always glides).
   // A flick or a drag past SNAP_DRAG moves one slide.
@@ -1800,6 +1854,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
       slide = (
         <VideoSlide
           {...commonProps} isActive={isActive} isNear={isNear} onUnlock={(o) => handleUnlock(item, o)}
+          guestGate={!isAuthenticated && !!item.guest_preview && !item.paywall}
           speed={playSpeed} onSpeed={setPlaySpeed} onDuration={noteDuration}
         />
       );

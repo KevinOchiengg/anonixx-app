@@ -82,6 +82,7 @@ export default function PostStudio() {
   const [options, setOptions] = useState(["", ""]);
   const [mature, setMature] = useState(false);
   const [share, setShare] = useState(false);
+  const [guestPreview, setGuestPreview] = useState(false);
   const [busy, setBusy] = useState("");
   const [noPreview, setNoPreview] = useState(false);
   const [formatNote, setFormatNote] = useState("");
@@ -340,6 +341,7 @@ export default function PostStudio() {
           font_style: "classic",
           ...(topicNote ? { tags: [topicNote] } : {}),
           sensitivity: mature ? "mature" : "general",
+          ...(format === "video" && guestPreview ? { guest_preview: true } : {}),
           publisher_opt_in: share,
           ...(sound && format !== "voice" ? { sound_id: sound.id, sound_mute_original: format === "video" && muteOriginal } : {}),
           ...(isSuper && promo ? { promo_kind: promo, promo_hours: promoHours } : {}),
@@ -411,7 +413,7 @@ export default function PostStudio() {
     extrasRef.current.forEach((x) => x.up.cancel()); setExtras([]);
     setText(""); setPhotos([]); setVideo(null); setVlen(0); setVedit(null); setVoice(null);
     setQuestion(""); setOptions(["", ""]);
-    setTopicNote(""); setMature(false); setError(""); setPublished(null);
+    setTopicNote(""); setMature(false); setGuestPreview(false); setError(""); setPublished(null);
     setCoverAt(null); setSoundId(""); setMuteOriginal(false); setPromo(""); setLater(false); setLaterAt(""); setCopied(false);
   }
 
@@ -663,6 +665,12 @@ export default function PostStudio() {
               <span><b>Mature content</b><small>Blurred until the viewer taps to reveal.</small></span>
               <input type="checkbox" checked={mature} onChange={(e) => setMature(e.target.checked)} />
             </label>
+            {format === "video" ? (
+              <label className="ps-switch">
+                <span><b>Guests watch 9 seconds</b><small>Then they sign up to keep watching.</small></span>
+                <input type="checkbox" checked={guestPreview} onChange={(e) => setGuestPreview(e.target.checked)} />
+              </label>
+            ) : null}
           </section>
 
           <section className="ps-sec ps-spot">

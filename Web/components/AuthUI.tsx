@@ -25,11 +25,11 @@ const STARS = (() => {
   return Array.from({ length: 40 }, () => ({ top: r() * 100, left: r() * 100, size: r() * 2.5 + 0.5, opacity: r() * 0.45 + 0.1 }));
 })();
 
-export function AuthShell({ children, scroll = false }: { children: React.ReactNode; scroll?: boolean }) {
+export function AuthShell({ children, scroll = false, embedded = false }: { children: React.ReactNode; scroll?: boolean; embedded?: boolean }) {
   const router = useRouter();
   const back = () => (window.history.length > 1 ? router.back() : router.push("/"));
   return (
-    <main className={`au${scroll ? " scroll top-orb" : ""}`}>
+    <main className={`au${scroll ? " scroll top-orb" : ""}${embedded ? " embedded" : ""}`}>
       <div className="au-stars" aria-hidden>
         {STARS.map((st, i) => (
           <i key={i} style={{ top: `${st.top}%`, left: `${st.left}%`, width: st.size, height: st.size, opacity: st.opacity }} />
@@ -37,9 +37,11 @@ export function AuthShell({ children, scroll = false }: { children: React.ReactN
       </div>
       <div className="au-orb" aria-hidden />
       <div className="au-col">
-        <div className="au-top">
-          <button type="button" className="au-back" onClick={back} aria-label="Back"><IcBack /></button>
-        </div>
+        {embedded ? null : (
+          <div className="au-top">
+            <button type="button" className="au-back" onClick={back} aria-label="Back"><IcBack /></button>
+          </div>
+        )}
         <Link href="/" className="au-brand" aria-label="Anonixx home"><i /><b>ANONIXX</b></Link>
         <div className="au-body">{children}</div>
       </div>

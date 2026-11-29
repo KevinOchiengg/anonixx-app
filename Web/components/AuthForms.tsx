@@ -206,7 +206,8 @@ export function LoginForm() {
   );
 }
 
-export function SignupForm() {
+/** `embedded`: shown as a slide in the feed, so it stays put after signing up instead of navigating. */
+export function SignupForm({ embedded = false }: { embedded?: boolean } = {}) {
   const { signup, user, ready } = useAuth();
   const router = useRouter();
   const [username, setUsername] = useState("");
@@ -226,8 +227,8 @@ export function SignupForm() {
     setRefCode((new URLSearchParams(window.location.search).get("ref") || "").toUpperCase().slice(0, 20));
   }, []);
   useEffect(() => {
-    if (ready && user) router.replace(nextPath());
-  }, [ready, user, router]);
+    if (ready && user && !embedded) router.replace(nextPath());
+  }, [ready, user, router, embedded]);
 
   const clear = (k: string) => { if (errors[k]) setErrors((p) => ({ ...p, [k]: "" })); };
 
@@ -256,7 +257,7 @@ export function SignupForm() {
         gender: gender || undefined,
         referral_code: refCode.trim() || undefined,
       });
-      router.replace(nextPath());
+      if (!embedded) router.replace(nextPath());
     } catch (err) {
       const msg = (err as Error).message || "";
       const m = msg.toLowerCase();
@@ -282,7 +283,7 @@ export function SignupForm() {
 
   const loginHref = `/login${carry}`;
   return (
-    <AuthShell scroll>
+    <AuthShell scroll embedded={embedded}>
       <AuthHead title="Create account" sub="No names. No judgment. Just what's real." />
       <form className="au-form" onSubmit={submit} noValidate>
         <Field label="Anonymous name" optional icon={<IcUser />} error={errors.username}

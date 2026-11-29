@@ -29,7 +29,9 @@ export type Post = {
   mood_tag: string | null;
   font_style?: string | null;
   // Paid drop: video_url is a short clear preview; POST /drops/{id}/unlock returns the full video.
-  paywall?: { price: number; preview_seconds: number; unlocked: boolean } | null;   // text drops: the poster's font (lib/dropFonts.ts)
+  paywall?: { price: number; preview_seconds: number; unlocked: boolean } | null;
+  guest_preview?: boolean;   // admin video drops: guests watch 9 seconds, then sign up
+  // text drops: the poster's font (lib/dropFonts.ts)
   kind?: "hookup" | "confession" | null;
   // Feed card category (Backend drop_category): hookups are "linkup".
   category?: "curiosity" | "vulnerable" | "linkup" | null;

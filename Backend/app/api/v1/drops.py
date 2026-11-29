@@ -363,6 +363,8 @@ class CreateDropRequest(BaseModel):
     # Paid drop (super admin, Stream video only): coins to unlock, and the clear preview length.
     paywall_price: Optional[int] = None
     preview_seconds: Optional[int] = None
+    # Admin video drops: guests watch the first GUEST_PREVIEW_SECONDS, then sign up to keep watching.
+    guest_preview: bool = False
     # Admin-only extras for official drops: a track from the Sounds library
     # played over the post, and a pin/boost that lifts it in the feed.
     sound_id: Optional[str] = None
@@ -877,6 +879,7 @@ async def create_drop(
         "stream_uid": stream_uid,
         "media_download_url": data.media_download_url if stream_uid and not paywall_doc else None,
         "paywall": paywall_doc,
+        "guest_preview": bool(data.guest_preview and is_admin_drop and data.media_type == "video"),
         "sound": sound,
         "promo_kind": data.promo_kind if promo_until else None,
         "promo_until": promo_until,
@@ -2114,6 +2117,7 @@ async def batch_format_drops(drops: list, current_user_id: Optional[str], db) ->
             "video_url":        drop.get("media_url") if drop.get("media_type") == "video" else None,
             # Paid drop: video_url is the clear preview. The full video comes from POST /drops/{id}/unlock.
             "paywall":          paywall_out(drop, did in unlocked_set or drop.get("sender_id") == current_user_id),
+            "guest_preview":    bool(drop.get("guest_preview")) and drop.get("media_type") == "video",
             "video_edit":       drop.get("video_edit") if drop.get("media_type") == "video" else None,
             "cover_url":        drop.get("cover_url"),
             "sound":            drop.get("sound"),

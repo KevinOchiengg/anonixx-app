@@ -79,7 +79,10 @@ function getPasswordStrength(password) {
   return             { score, label: 'Strong', color: '#22c55e' };
 }
 
-export default function SignUpScreen({ navigation }) {
+export default function SignUpScreen({ navigation, route }) {
+  // Opened from the feed: back to the same drop after signing up, instead of a fresh feed.
+  const fromFeed = !!route?.params?.fromFeed;
+  const finish = () => (fromFeed ? navigation.goBack() : navigation.reset({ index: 0, routes: [{ name: 'Main' }] }));
   const dispatch                    = useDispatch();
   const { login: authContextLogin, updateUserProfile } = useAuth();
   const { showToast }               = useToast();
@@ -230,10 +233,8 @@ export default function SignUpScreen({ navigation }) {
 
       showToast({ type: 'success', title: 'Account created!', message: "Welcome to Anonixx 🌑" });
 
-      // Reset to the feed so auth screens aren't left underneath.
-      setTimeout(() => {
-        navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
-      }, 600);
+      // Back to the feed so auth screens aren't left underneath.
+      setTimeout(finish, 600);
     } catch (err) {
       const msg   = err?.detail || err?.message || '';
       const lower = msg.toLowerCase();
@@ -588,7 +589,7 @@ export default function SignUpScreen({ navigation }) {
                 <GoogleSignInButton
                   label="Sign up with Google"
                   referralCode={formData.referralCode}
-                  onDone={() => setTimeout(() => navigation.reset({ index: 0, routes: [{ name: 'Main' }] }), 600)}
+                  onDone={() => setTimeout(finish, 600)}
                 />
               </View>
             )}
