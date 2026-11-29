@@ -47,7 +47,7 @@ export function linkUpFacts(h: Post["hookup"] | null | undefined, liveUntil: str
     h.area ? { text: `Location: ${h.area}` } : null,
     h.age ? { text: `Age: ${h.age}` } : null,
     h.gender && h.gender !== "other" ? { text: `Gender: ${h.gender}` } : null,
-    who ? { text: `${who}${range ? ` ${range}` : ""}` } : null,
+    who ? { text: `${who}${range ? ` age: ${range}` : ""}` } : null,
     ...(h.vibes || []).slice(0, 2).map((v) => ({ text: v })),
     h.guided?.hosting && HOSTING[h.guided.hosting] ? { text: HOSTING[h.guided.hosting] } : null,
   ];
