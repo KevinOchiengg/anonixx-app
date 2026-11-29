@@ -105,8 +105,9 @@ export default function ChangePasswordScreen({ navigation }) {
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Could not change password.');
+      if (data.access_token) await AsyncStorage.setItem('token', data.access_token);
 
-      showToast({ type: 'success', title: 'Done.', message: 'Your password has been updated.' });
+      showToast({ type: 'success', title: 'Done.', message: 'Password changed. Other devices are signed out.' });
       navigation.goBack();
     } catch (err) {
       showToast({ type: 'error', message: err.message || 'Something went wrong. Please try again.' });

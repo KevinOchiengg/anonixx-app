@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import AppShell from "./AppShell";
 import { disablePush, enablePush, pushEnabled, pushSupported } from "@/lib/push";
-import { Ban, Bell, Bookmark, ChevronRight, Coins, Crown, FileText, Flag, Gift, Headphones, Lock, MapPin, Megaphone, MessageCircle, ShieldCheck, ShieldEllipsis, ShoppingBag, Sparkles, Trash2, Wallet } from "lucide-react";
+import { Ban, Bell, Bookmark, ChevronRight, Coins, Crown, FileText, Flag, Gift, Headphones, Lock, LogOut, MapPin, Megaphone, MessageCircle, ShieldCheck, ShieldEllipsis, ShoppingBag, Sparkles, Trash2, Wallet } from "lucide-react";
 import AuthorAvatar from "@/components/AuthorAvatar";
 
 
@@ -27,6 +27,10 @@ function Inner() {
     setCanPush(pushSupported());
     pushEnabled().then(setPushOn).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (user && location.hash === "#delete") openDelete();
+  }, [user]);
 
   async function togglePush() {
     say("");
@@ -50,6 +54,11 @@ function Inner() {
     } catch (x) {
       say("", (x as Error).message);
     }
+  }
+
+  function openDelete() {
+    setDelOpen(true);
+    requestAnimationFrame(() => document.getElementById("delete")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
 
   async function deleteAccount(e: React.FormEvent) {
@@ -134,15 +143,27 @@ function Inner() {
       <ul className="rows links">
         <li><Link href="/terms" className="row-item"><span className="ibox"><FileText size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Terms of Service</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
         <li><Link href="/privacy" className="row-item"><span className="ibox"><ShieldEllipsis size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Privacy Policy</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
-        <li><Link href="/delete-account" className="row-item"><span className="ibox"><Trash2 size={18} strokeWidth={2} aria-hidden /></span><span className="grow"><b>Account deletion</b></span><ChevronRight className="row-chev" size={18} strokeWidth={2} aria-hidden /></Link></li>
       </ul>
 
       <h2 className="sec">Account</h2>
-      <button className="btn ghost" onClick={() => { logout(); router.replace("/"); }}>Sign out</button>
-      {!delOpen ? (
-        <button className="btn danger" onClick={() => setDelOpen(true)}>Delete my account</button>
-      ) : (
-        <form className="form danger-box" onSubmit={deleteAccount}>
+      <ul className="rows links">
+        <li>
+          <button type="button" className="row-item" onClick={() => { logout(); router.replace("/"); }}>
+            <span className="ibox"><LogOut size={18} strokeWidth={2} aria-hidden /></span>
+            <span className="grow"><b>Sign out</b></span>
+          </button>
+        </li>
+        <li>
+          <button type="button" className="row-item danger" onClick={() => (delOpen ? setDelOpen(false) : openDelete())} aria-expanded={delOpen}>
+            <span className="ibox red"><Trash2 size={18} strokeWidth={2} aria-hidden /></span>
+            <span className="grow"><b>Delete account</b><small>Erase your account and everything in it</small></span>
+            <ChevronRight className={`row-chev${delOpen ? " open" : ""}`} size={18} strokeWidth={2} aria-hidden />
+          </button>
+        </li>
+      </ul>
+      <div id="delete" />
+      {!delOpen ? null : (
+        <form className="form danger-box del-form" onSubmit={deleteAccount}>
           <p>This permanently erases your account, your posts and your chats. It can&apos;t be undone.</p>
           <label className="field">{user?.has_password === false ? "Type DELETE to confirm" : "Enter your password to confirm"}
             <input type={user?.has_password === false ? "text" : "password"} required autoComplete={user?.has_password === false ? "off" : "current-password"} value={delPw} onChange={(e) => setDelPw(e.target.value)} />

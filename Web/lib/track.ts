@@ -1,7 +1,8 @@
 import { API_URL, deviceTz, getToken, viewerCountry, viewerPlace } from "./api";
+import { statsConsented } from "./consent";
 
 /** Visit tracking for the Visitors page. Random visitor id, linked to the account when signed in
- * (super admin only); sessions end after 30 idle minutes. Nothing is sent for Do Not Track, bots or admin pages. Batched as text/plain,
+ * (super admin only); sessions end after 30 idle minutes. Nothing is sent without consent, for Do Not Track, bots or admin pages. Batched as text/plain,
  * with sendBeacon when the tab hides. */
 
 type Ev = Record<string, unknown> & { t: string; p: string };
@@ -27,7 +28,7 @@ export function trackingAllowed(): boolean {
   if (typeof window === "undefined") return false;
   const n = navigator as Navigator & { globalPrivacyControl?: boolean };
   if (n.webdriver || n.globalPrivacyControl || n.doNotTrack === "1") return false;
-  return !location.pathname.startsWith("/admin");
+  return !location.pathname.startsWith("/admin") && statsConsented();
 }
 
 function ids(): { vid: string; sid: string; fresh: boolean } | null {
@@ -52,6 +53,7 @@ export function visitorId(): string | null {
 
 /** Remember the very first referrer / campaign / landing page, once per browser. */
 export function rememberFirstTouch(ref: string | undefined, utm: Record<string, string | null>) {
+  if (!statsConsented()) return;
   try {
     if (localStorage.getItem(FIRST_KEY)) return;
     let host = "";
@@ -68,6 +70,7 @@ export function rememberFirstTouch(ref: string | undefined, utm: Record<string, 
 /** Where this person came from, for the signup request (POST /auth/register). */
 export function signupSource(): Record<string, string> {
   const out: Record<string, string> = { platform: "web" };
+  if (!statsConsented()) return out;
   try {
     const first = JSON.parse(localStorage.getItem(FIRST_KEY) || "{}");
     for (const k of ["ref", "utm_source", "utm_medium", "utm_campaign", "landing"]) {

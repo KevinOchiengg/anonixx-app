@@ -7,7 +7,7 @@ from bson import ObjectId
 
 from app.sio import sio
 from app.database import db as _db_holder
-from app.core.jwt import decode_token
+from app.core.jwt import decode_token, session_current
 from app.websockets.activity import emit_high_activity
 from app.utils.user_tz import save_tz
 
@@ -46,6 +46,12 @@ async def connect(sid: str, environ: dict, auth: dict):
     user_id = payload.get("sub")
     if not user_id:
         return False
+    try:
+        user = await _db()["users"].find_one({"_id": ObjectId(user_id)}, {"token_version": 1})
+        if not user or not session_current(payload, user):
+            return False
+    except Exception:
+        pass  # a database hiccup shouldn't drop every live connection
 
     _sid_to_user[sid] = user_id
     _online_users.add(user_id)

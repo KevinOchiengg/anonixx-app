@@ -1,6 +1,6 @@
 export type LegalDoc = { title: string; updated: string; sections: { h: string; p: string }[] };
 
-export function Legal({ doc }: { doc: LegalDoc }) {
+export function Legal({ doc, children }: { doc: LegalDoc; children?: React.ReactNode }) {
   return (
     <main className="page legal">
       <a href="/" className="back">← Back</a>
@@ -12,6 +12,7 @@ export function Legal({ doc }: { doc: LegalDoc }) {
           <p>{s.p}</p>
         </section>
       ))}
+      {children}
     </main>
   );
 }

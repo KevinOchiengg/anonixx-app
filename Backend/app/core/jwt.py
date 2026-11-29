@@ -17,3 +17,7 @@ def decode_token(token: str) -> Optional[Dict[str, Any]]:
         return payload
     except JWTError:
         return None
+
+def session_current(payload: Dict[str, Any], user: Dict[str, Any]) -> bool:
+    """False once the password changed after this token was issued."""
+    return payload.get("tv", 0) == user.get("token_version", 0)

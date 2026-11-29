@@ -689,3 +689,19 @@
 /* guest sign-up slide in the feed: the sign-up screen, scrolling inside the slide */
 .join-slide { padding: 0 !important; }
 .join-slide .au.embedded { width: 100%; height: 100%; min-height: 0; overflow-y: auto; }
+
+/* ---------- cookie consent ---------- */
+.cookie-bar {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 450;
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 10px);
+  width: min(520px, calc(100% - 32px)); padding: 14px 16px; border-radius: 16px;
+  background: var(--surface); border: 1px solid var(--line); color: var(--fg);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); animation: cookiein 0.3s ease-out;
+}
+.cookie-bar p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.cookie-bar a { color: var(--rose); text-decoration: none; font-weight: 600; }
+.cookie-actions { display: flex; gap: 8px; margin-top: 12px; }
+.cookie-actions button { flex: 1; height: 38px; border-radius: 999px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.cookie-ok { background: var(--rose); color: #fff; border: 0; }
+.cookie-ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+@keyframes cookiein { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translateX(-50%); } }

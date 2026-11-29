@@ -73,3 +73,11 @@
 
 .apphead .back { line-height: 1; justify-self: center; }
 .apphead .back svg { display: block; }
+.ibox.red { background: rgba(239,68,68,0.14); color: #ef4444; }
+.rows.links .row-item.danger b { color: #ef4444; }
+.rows.links button.row-item { width: 100%; background: none; border: 0; border-bottom: 1px solid rgba(255,255,255,0.06); text-align: left; font: inherit; cursor: pointer; }
+.rows.links li:last-child button.row-item { border-bottom: 0; }
+.row-chev.open { transform: rotate(90deg); }
+.row-chev { transition: transform 0.2s; }
+.del-form { margin: 4px 0 24px; }
+.del-form .row { display: flex; gap: 10px; margin-top: 12px; }

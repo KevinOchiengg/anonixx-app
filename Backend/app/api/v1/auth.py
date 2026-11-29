@@ -278,7 +278,7 @@ async def register(data: RegisterRequest, request: Request, db=Depends(get_datab
         description = "Welcome to Anonixx 🎉",
     )
 
-    access_token = create_access_token({"sub": str(user["_id"])})
+    access_token = create_access_token({"sub": str(user["_id"]), "tv": user.get("token_version", 0)})
     return {
         "access_token": access_token,
         "token_type":   "bearer",
@@ -303,7 +303,7 @@ async def login(data: LoginRequest, db=Depends(get_database)):
     if not user or not verify_password(data.password, user["password"]):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Incorrect email or password")
 
-    access_token = create_access_token({"sub": str(user["_id"])})
+    access_token = create_access_token({"sub": str(user["_id"]), "tv": user.get("token_version", 0)})
     return {
         "access_token": access_token,
         "token_type":   "bearer",
@@ -358,7 +358,7 @@ async def _verify_google_token(id_token: str) -> dict:
 
 def _session(user: dict, **extra) -> dict:
     return {
-        "access_token": create_access_token({"sub": str(user["_id"])}),
+        "access_token": create_access_token({"sub": str(user["_id"]), "tv": user.get("token_version", 0)}),
         "token_type":   "bearer",
         "user": {
             "id":             str(user["_id"]),
@@ -458,7 +458,7 @@ async def login_for_access_token(
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    access_token = create_access_token({"sub": str(user["_id"])})
+    access_token = create_access_token({"sub": str(user["_id"]), "tv": user.get("token_version", 0)})
     return {
         "access_token": access_token,
         "token_type":   "bearer",
@@ -738,11 +738,16 @@ async def change_password(
     if user.get("has_password", True) and not verify_password(data.current_password, user["password"]):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Current password is incorrect")
 
+    # Bumping the version signs out every other device; this one gets a fresh token.
+    tv = user.get("token_version", 0) + 1
     await db["users"].update_one(
         {"_id": ObjectId(current_user_id)},
-        {"$set": {"password": get_password_hash(data.new_password), "has_password": True, "updated_at": _now()}},
+        {"$set": {"password": get_password_hash(data.new_password), "has_password": True, "token_version": tv, "updated_at": _now()}},
     )
-    return {"message": "Password changed successfully"}
+    return {
+        "message": "Password changed successfully",
+        "access_token": create_access_token({"sub": current_user_id, "tv": tv}),
+    }
 
 
 # ─── Helpers ──────────────────────────────────────────────────
@@ -815,6 +820,7 @@ async def reset_password(data: ResetPasswordRequest, db=Depends(get_database)):
         {
             "$set":   {"password": get_password_hash(data.new_password), "has_password": True, "updated_at": _now()},
             "$unset": {"reset_otp_hash": "", "reset_otp_expires": "", "reset_otp_attempts": ""},
+            "$inc":   {"token_version": 1},
         },
     )
     return {"message": "Password reset successfully"}

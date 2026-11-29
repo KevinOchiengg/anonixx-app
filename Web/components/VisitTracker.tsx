@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { CONSENT_EVENT } from "@/lib/consent";
 import { flush, rememberFirstTouch, startsSession, track, trackingAllowed } from "@/lib/track";
 
 // Links worth knowing about when clicked: the doors into Anonixx.
@@ -30,10 +31,18 @@ function clickTarget(el: Element): string | null {
 export default function VisitTracker() {
   const path = usePathname();
   const shown = useRef<{ path: string; at: number; active: number } | null>(null);
+  const [allowed, setAllowed] = useState(false);
+
+  useEffect(() => {
+    const check = () => setAllowed(trackingAllowed());
+    check();
+    window.addEventListener(CONSENT_EVENT, check);
+    return () => window.removeEventListener(CONSENT_EVENT, check);
+  }, []);
 
   // A page view on every route change; the previous page gets its time on page.
   useEffect(() => {
-    if (!path || !trackingAllowed()) return;
+    if (!path || !allowed) return;
     const prev = shown.current;
     if (prev) track("leave", { p: prev.path, ms: prev.active + (Date.now() - prev.at) });
     const fresh = startsSession();
@@ -42,10 +51,10 @@ export default function VisitTracker() {
     rememberFirstTouch(document.referrer || undefined, utm);
     track("view", fresh ? { l: 1, r: document.referrer || undefined, u: utm } : {});
     shown.current = { path, at: Date.now(), active: 0 };
-  }, [path]);
+  }, [path, allowed]);
 
   useEffect(() => {
-    if (!trackingAllowed()) return;
+    if (!allowed) return;
     const onClick = (e: MouseEvent) => {
       const k = e.target instanceof Element ? clickTarget(e.target) : null;
       if (k) track("click", { k });
@@ -69,7 +78,7 @@ export default function VisitTracker() {
       document.removeEventListener("click", onClick, true);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, []);
+  }, [allowed]);
 
   return null;
 }

@@ -3,7 +3,7 @@ import { useKept } from "@/lib/pageMemory";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { api, teaser } from "@/lib/api";
+import { api, setToken, teaser } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { uploadFile } from "@/lib/upload";
 import AppShell from "./AppShell";
@@ -34,8 +34,9 @@ function ChangePasswordInner() {
     if (pw !== again) { setErr("The new passwords don't match."); return; }
     setBusy(true);
     try {
-      await api("/auth/change-password", { method: "PUT", body: { current_password: cur, new_password: pw } });
-      setOk("Password changed.");
+      const r = await api<{ access_token?: string }>("/auth/change-password", { method: "PUT", body: { current_password: cur, new_password: pw } });
+      if (r.access_token) setToken(r.access_token);
+      setOk("Password changed. Other devices are signed out.");
       setCur(""); setPw(""); setAgain("");
     } catch (x) {
       setErr((x as Error).message);

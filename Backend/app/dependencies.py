@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from typing import Optional
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from app.core.jwt import decode_token
+from app.core.jwt import decode_token, session_current
 from app.database import get_database
 from bson import ObjectId
 from app.config import settings
@@ -47,6 +47,12 @@ async def get_current_user_id(
                 detail="User not found"
             )
 
+        if not session_current(payload, user):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Your password was changed. Sign in again."
+            )
+
         if not user.get("is_active", True):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -78,9 +84,9 @@ async def require_admin(
 
         user = await db["users"].find_one(
             {"_id": ObjectId(user_id)},
-            {"is_admin": 1, "is_active": 1},
+            {"is_admin": 1, "is_active": 1, "token_version": 1},
         )
-        if not user:
+        if not user or not session_current(payload, user):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User not found")
         if not user.get("is_admin"):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Admin access required")
@@ -197,7 +203,7 @@ async def get_optional_user_id(
 
         # Verify user exists
         user = await db["users"].find_one({"_id": ObjectId(user_id)})
-        if not user:
+        if not user or not session_current(payload, user):
             return None
 
         return user_id
