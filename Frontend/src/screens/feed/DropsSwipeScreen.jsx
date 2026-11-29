@@ -1621,9 +1621,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
       showToast({ type: 'warning', message: 'Sign in to knock.' });
       return;
     }
-    // Hookups: knock (coins held until they answer), or to Coins first.
-    if (post.kind === 'hookup') { knockIn(navigation, post, showToast); return; }
-    navigation.navigate('PostUnlock', { post });
+    knockIn(navigation, post, showToast);
   }, [isAuthenticated, navigation, showToast]);
 
   // A failed "load more" retries quietly every few seconds.

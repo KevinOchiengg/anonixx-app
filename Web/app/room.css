@@ -22,14 +22,6 @@
 .age-gate input { height: 44px; padding: 0 12px; border-radius: 12px; background: var(--surface-alt); border: 1px solid var(--line); color: var(--fg); color-scheme: dark; }
 
 /* Link up sheet: opening line + intent chips */
-.lu-pitch { width: 100%; display: flex; flex-direction: column; gap: 6px; text-align: left; margin: 4px 0 6px; }
-.lu-pitch label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
-.lu-pitch textarea { width: 100%; resize: none; padding: 12px 14px; border-radius: 14px; background: var(--surface-alt); border: 1px solid var(--line); color: var(--fg); font: inherit; font-size: 15px; line-height: 1.4; }
-.lu-pitch textarea:focus { outline: none; border-color: var(--rose); }
-.lu-pitch small { font-size: 11px; color: var(--faint); }
-.lu-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.lu-chips button { padding: 7px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--line); color: var(--muted); background: transparent; cursor: pointer; }
-.lu-chips button.on { border-color: var(--rose); color: var(--fg); background: var(--rose-dim); }
 
 /* Feed: tonight window on hookup posts */
 .live-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 12px 0 10px; }

@@ -39,7 +39,7 @@ const StatItem = React.memo(({ value, label }) => (
 
 // ─── Main Component ───────────────────────────────────────────
 export default function AnonProfileSheet({
-  visible, anonymousName, userId, post, linkupTarget, onClose, navigation, byUser,
+  visible, anonymousName, userId, post, onClose, navigation, byUser,
 }) {
   const { showToast } = useToast();
   const [profile,      setProfile]      = useState(null);
@@ -135,16 +135,11 @@ export default function AnonProfileSheet({
     }
   }, [visible, anonymousName]);
 
-  // ── Link up: opens PostUnlockScreen with the post (or a linkupTarget). ──
+  // ── Link up: the one-tap knock on their post. ──
   // byUser (opened from a comment): sends a request on their latest post that they accept or
   // decline (coins leave only on accept), or opens the chat if you're already linked.
   const handleLinkUp = useCallback(async () => {
-    if (!post && !linkupTarget && !(byUser && userId)) return;
-    if (!byUser && !post) {
-      closeSheet();
-      setTimeout(() => navigation?.navigate('PostUnlock', { linkupTarget, viaProfile: true }), 300);
-      return;
-    }
+    if (!post && !(byUser && userId)) return;
     const token = await AsyncStorage.getItem('token');
     if (!token) { navigation?.navigate('AuthNav', { screen: 'Login' }); return; }
     if (!byUser) { setPay({ target: post, copy: knockCopy(post) }); return; }
@@ -160,7 +155,7 @@ export default function AnonProfileSheet({
     } catch {
       showToast({ type: 'warning', message: "Can't reach Anonixx right now." });
     }
-  }, [post, linkupTarget, byUser, userId, anonymousName, closeSheet, navigation, showToast]);
+  }, [post, byUser, userId, anonymousName, closeSheet, navigation, showToast]);
 
   const confirmPay = useCallback(async () => {
     if (!pay || paying) return;

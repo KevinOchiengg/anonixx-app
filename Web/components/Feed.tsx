@@ -12,7 +12,6 @@ import { MapPin, MenuIcon, SearchIcon, ShieldIcon } from "./feedicons";
 import BottomNav from "./BottomNav";
 import AdultWelcome from "./AdultWelcome";
 import CommentsSheet from "./CommentsSheet";
-import LinkUpSheet from "./LinkUpSheet";
 import { linkedChat } from "@/lib/linkup";
 import { useRouter } from "next/navigation";
 import { useKnock } from "./KnockPay";
@@ -87,7 +86,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     if (chat) router.push(`/chat/${chat}`);
     else setProfileFor(p);
   };
-  const linkUp = (p: Post) => (p.kind === "hookup" ? knockIn(p) : setLinkFor(p));
+  const linkUp = (p: Post) => knockIn(p);
   const [posts, setPosts] = useState<Post[]>(initialPosts);
   const [cursor, setCursor] = useState<string | null>(initialCursor);
   const [authed, setAuthed] = useState(false);
@@ -100,7 +99,6 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
   const [toast, setToast] = useState<string | null>(null);
   const { knock: knockIn, ui: knockUi } = useKnock((m) => { setToast(m); window.setTimeout(() => setToast(null), 2400); });
   const [commentsFor, setCommentsFor] = useState<Post | null>(null);
-  const [linkFor, setLinkFor] = useState<Post | null>(null);
   const [profileFor, setProfileFor] = useState<Post | null>(null);
   const [reportFor, setReportFor] = useState<Post | null>(null);
   const [ads, setAds] = useState<FeedAd[]>([]);
@@ -683,9 +681,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
           />
         ) : null}
         {profileFor ? <AuthorSheet post={profileFor} onClose={() => setProfileFor(null)} onLinkUp={knockIn} /> : null}
-        {/* a confession has no card Link up, so one landing here came through AuthorSheet */}
         {knockUi}
-        {linkFor ? <LinkUpSheet post={linkFor} onClose={() => setLinkFor(null)} viaProfile={linkFor.kind === "confession"} /> : null}
         {reportFor ? (
           <ReportSheet
             post={reportFor}

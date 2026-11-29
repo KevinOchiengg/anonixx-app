@@ -29,7 +29,6 @@ import DropChatScreen from '../screens/drops/DropChatScreen';
 import ChatInfoScreen from '../screens/rooms/ChatInfoScreen';
 import ArchivedChatsScreen from '../screens/rooms/ArchivedChatsScreen';
 import ChatMediaScreen from '../screens/rooms/ChatMediaScreen';
-import PostUnlockScreen from '../screens/drops/PostUnlockScreen';
 import UnlockWaitingScreen from '../screens/drops/UnlockWaitingScreen';
 import UnlockRequestsScreen from '../screens/drops/UnlockRequestsScreen';
 import RoomScreen from '../screens/drops/RoomScreen';
@@ -170,7 +169,6 @@ export default function AppNavigator({ fontsReady }) {
         <Stack.Screen name="DropsPublish" component={withBackdrop(DropsPublishScreen)} />
         <Stack.Screen name="DropsPoll" component={withBackdrop(DropsPollScreen)} />
         <Stack.Screen name="WhatsAppSend" component={withBackdrop(WhatsAppSendScreen)} />
-        <Stack.Screen name="PostUnlock" component={withBackdrop(PostUnlockScreen)} />
         <Stack.Screen name="UnlockWaitingScreen" component={withBackdrop(UnlockWaitingScreen)} />
         <Stack.Screen name="UnlockRequestsScreen" component={withBackdrop(UnlockRequestsScreen)} />
         <Stack.Screen name="Room" component={withBackdrop(RoomScreen, { brand: false })} />

@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { knockIn } from '../../utils/knock';
 import Slider from '@react-native-community/slider';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import * as VideoThumbnails from 'expo-video-thumbnails';
@@ -25,7 +26,7 @@ import { CommentBottomSheet } from './CommentBottomSheet';
 import ReportSheet from './ReportSheet';
 import AuthorAvatar from '../../components/common/AuthorAvatar';
 
-// Matches UNLOCK_COST in screens/drops/PostUnlockScreen.jsx — shown here so
+// Matches LINKUP_COST in utils/knock.js — shown here so
 // tapping Link up is never a price surprise.
 const UNLOCK_COST = 6;
 
@@ -527,7 +528,7 @@ function DropCard({
   const handleLinkUpPress = useCallback((e) => {
     e.stopPropagation();
     if (!isAuthenticated) { showToast({ type: 'warning', message: 'Sign in to knock.' }); return; }
-    navigation.navigate('PostUnlock', { post });
+    knockIn(navigation, post, showToast);
   }, [isAuthenticated, navigation, post, showToast]);
   const handleReadMore      = useCallback((e) => { e.stopPropagation(); setShowFullContent(true); }, []);
   const handleShowLess      = useCallback((e) => { e.stopPropagation(); setShowFullContent(false); }, []);

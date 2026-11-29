@@ -13,7 +13,6 @@ import { roomThemeById, roomThemeVars } from "@/lib/roomThemes";
 import { ChatBackground } from "@/lib/chatTheme";
 import AppShell from "./AppShell";
 import AgeGate from "./AgeGate";
-import LinkUpSheet from "./LinkUpSheet";
 import { useKnock } from "./KnockPay";
 import Sheet from "./Sheet";
 import { Ellipsis, Lock as LockIcon } from "lucide-react";
@@ -67,7 +66,6 @@ function Inner({ userId, postId }: { userId: string; postId: string | null }) {
   const [p, setP] = useState<Preview | null>(null);
   const [error, setError] = useState("");
   const [gate, setGate] = useState(false);
-  const [sheet, setSheet] = useState(false);
   const [safety, setSafety] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState("");
@@ -351,14 +349,6 @@ function Inner({ userId, postId }: { userId: string; postId: string | null }) {
       ) : null}
 
       {knockUi}
-      {sheet && post ? (
-        <LinkUpSheet
-          post={{ id: post.id, anonymous_name: name, avatar_url: pic, content: post.content }}
-          onClose={() => setSheet(false)}
-          onDone={load}
-          viaProfile
-        />
-      ) : null}
     </>
   );
 }
