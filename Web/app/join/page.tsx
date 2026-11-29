@@ -36,7 +36,9 @@ const FAQ = [
   { q: "Where can I use it?", a: PLAY ? "In your browser at anonixx.com, or in the Android app on Google Play." : "Right here in your browser at anonixx.com." },
 ];
 
-export default function Join() {
+export default async function Join({ searchParams }: { searchParams: Promise<{ ref?: string }> }) {
+  const ref = ((await searchParams).ref || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 20);
+  const signup = ref ? `/signup?ref=${ref}` : "/signup";
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
@@ -62,7 +64,7 @@ export default function Join() {
         up only if you both want to.
       </p>
       <div className="cta">
-        <Link href="/signup" className="pill">Join free</Link>
+        <Link href={signup} className="pill">Join free</Link>
         {PLAY ? <a href={PLAY} className="pill ghost">Get it on Google Play</a> : null}
         <Link href="/" className="pill ghost">Read confessions first</Link>
       </div>
@@ -93,7 +95,7 @@ export default function Join() {
       </section>
 
       <div className="cta">
-        <Link href="/signup" className="pill">Say it. Stay hidden.</Link>
+        <Link href={signup} className="pill">Say it. Stay hidden.</Link>
       </div>
       <p className="muted small">
         18+ only. <Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy</Link>

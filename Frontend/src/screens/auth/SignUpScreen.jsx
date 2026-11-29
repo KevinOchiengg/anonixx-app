@@ -189,6 +189,7 @@ export default function SignUpScreen({ navigation, route }) {
         adult_confirmed: true,
         signup_source: { platform: Platform.OS },   // where they joined from (admin growth dashboard)
         gender,
+        ...(formData.referralCode.trim() ? { referral_code: formData.referralCode.trim().toUpperCase() } : {}),
       })).unwrap();
 
       await authContextLogin(result.token, result.user);
@@ -213,24 +214,6 @@ export default function SignUpScreen({ navigation, route }) {
         }
       }
 
-      const code = formData.referralCode.trim().toUpperCase();
-      if (code) {
-        try {
-          const applyRes = await fetch(`${API_BASE_URL}/api/v1/referrals/apply`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${result.token}` },
-            body: JSON.stringify({ code }),
-          });
-          if (applyRes.ok) {
-            // No separate onboarding step exists anymore to trigger this
-            // later — complete it right away.
-            fetch(`${API_BASE_URL}/api/v1/referrals/complete`, {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${result.token}` },
-            }).catch(() => {});
-          }
-        } catch { /* fire-and-forget */ }
-      }
 
       showToast({ type: 'success', title: 'Account created!', message: "Welcome to Anonixx 🌑" });
 

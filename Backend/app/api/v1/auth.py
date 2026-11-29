@@ -283,6 +283,9 @@ async def register(data: RegisterRequest, request: Request, db=Depends(get_datab
     except DuplicateKeyError:   # two signups racing for one email (users.email is unique)
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Email already registered")
     await _record_fingerprint(db, request, str(user_id))
+    if user.get("referred_by_user_id"):
+        from app.api.v1.referrals import credit_referral
+        await credit_referral(db, str(user_id))
 
     await credit_coins(
         db          = db,
@@ -450,6 +453,9 @@ async def google_auth(data: GoogleAuthRequest, request: Request, db=Depends(get_
 
     await db["users"].insert_one(user)
     await _record_fingerprint(db, request, str(user_id))
+    if user.get("referred_by_user_id"):
+        from app.api.v1.referrals import credit_referral
+        await credit_referral(db, str(user_id))
     await credit_coins(
         db          = db,
         user_id     = str(user_id),
