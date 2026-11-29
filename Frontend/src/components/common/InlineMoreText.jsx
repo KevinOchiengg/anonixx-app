@@ -10,7 +10,7 @@ const SUFFIX_ROOM = 8;   // characters given up for "… more" (bold, so a littl
 const STEP = 6;          // further trim per re-check
 const HOOK_MAX_LINES = 2;
 // No clear first sentence: the opening words in the serif (same size), sharing the line.
-const INLINE_HOOK = { lineHeight: 22 };
+const INLINE_HOOK = { lineHeight: 24 };
 
 const tidy = (s) => s.replace(/[\s.,;:!?-]+$/, '');
 
@@ -21,7 +21,7 @@ function trimTo(text, len) {
   return tidy(text.slice(0, cut));
 }
 
-export default function InlineMoreText({ text, style, moreStyle, hookStyle, lines = 3, expanded = false, marked = false }) {
+export default function InlineMoreText({ text, style, moreStyle, hookStyle, lines = 5, expanded = false, marked = false }) {
   // Admin captions with *bold* / _italic_ use exactly that formatting instead of the automatic hook.
   const segs = useMemo(() => (marked && hasMarks(text) ? parseMarks(text) : null), [marked, text]);
   const parts = useMemo(() => (hookStyle && !segs ? splitHook(text) : null), [hookStyle, text, segs]);
@@ -48,7 +48,8 @@ export default function InlineMoreText({ text, style, moreStyle, hookStyle, line
         hookLines += 1;
       }
     }
-    const budget = Math.min(hookLines, HOOK_MAX_LINES) + lines;
+    // `lines` in all, the headline included; the last one ends in "… more".
+    const budget = lines;
     if (laid.length <= budget) { setShort(null); return; }
     if (parts && hookLines > HOOK_MAX_LINES) {
       // the hook alone is too long: cut the hook itself
@@ -92,7 +93,7 @@ export default function InlineMoreText({ text, style, moreStyle, hookStyle, line
         </Text>
       ) : (
         // measuring (first frame) or it fits: clamp so it never overflows meanwhile
-        <Text style={style} numberOfLines={short === null ? undefined : (parts && !parts.inline ? HOOK_MAX_LINES : 0) + lines}>{full}</Text>
+        <Text style={style} numberOfLines={short === null ? undefined : lines}>{full}</Text>
       )}
     </View>
   );

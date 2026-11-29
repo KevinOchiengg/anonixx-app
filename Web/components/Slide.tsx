@@ -50,7 +50,8 @@ type Props = {
 
 const SPEEDS = [0.5, 1, 1.5, 2];
 
-const CAPTION_LINES = 3;
+// Lines a cut caption shows in all, the headline included; the last ends in "… more".
+const CAPTION_LINES = 5;
 
 // Cuts text to `len` characters, ending on a whole word when one is close and
 // dropping trailing punctuation (an "…" follows).
@@ -183,7 +184,7 @@ export default function Slide({
   const chosen = post.sound && !audioSrc && !mature ? post.sound : null;
   const ambient = chosen || (textSlide && !mature ? pickSound(sounds, post) : null);
   const muteClip = Boolean(chosen?.mute_original);
-  // Caption: a serif hook (up to two lines), then three lines ending in an inline "… more".
+  // Caption: a serif hook (up to two lines) and body, five lines in all, the last ending in "… more".
   // What fits is measured from a hidden copy before paint.
   const textRef = useRef<HTMLElement>(null);
   const measureRef = useRef<HTMLParagraphElement>(null);
@@ -228,12 +229,14 @@ export default function Slide({
     };
     const bodyLH = parseFloat(getComputedStyle(m).lineHeight);
     let hookH = 0;
+    let hookLines = 0;
     if (hook) {
       draw(hook, "", false);
       const hl = parseFloat(getComputedStyle(m.firstChild as Element).lineHeight);
       hookH = Math.min(m.offsetHeight, hl * 2 + 4);   // a hook gets at most two of its lines
+      hookLines = Math.min(2, Math.max(1, Math.round(m.offsetHeight / hl)));
     }
-    const max = hookH + bodyLH * CAPTION_LINES + 1;
+    const max = hookH + bodyLH * (CAPTION_LINES - hookLines) + 1;
     if (draw(hook, rest, false) <= max) return setShort(null);
     const fitLen = (text: string, test: (t: string) => boolean) => {
       let lo = 0;
