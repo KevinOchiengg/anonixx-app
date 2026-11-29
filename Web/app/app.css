@@ -361,3 +361,6 @@
 .cmt-menu button { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .cmt-menu button.danger { color: var(--rose); border-color: rgba(255, 99, 74, 0.4); }
 .cmt-menu button:focus-visible { outline: 2px solid var(--rose); outline-offset: 2px; }
+.aw-enter { display: block; text-align: center; text-decoration: none; box-sizing: border-box; }
+.aw-enter.on { background: var(--rose); border-color: var(--rose); }
+.aw-later { border: 0; background: none; color: rgba(255, 255, 255, 0.7); font: inherit; font-size: 15px; font-weight: 600; padding: 6px 14px; cursor: pointer; }

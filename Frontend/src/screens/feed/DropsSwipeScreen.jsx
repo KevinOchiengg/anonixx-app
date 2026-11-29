@@ -28,6 +28,7 @@ import { PollCard } from '../../components/feed/DropCard';
 import ConfessionCard from '../../components/feed/ConfessionCard';
 import HamburgerMenu from '../../components/ui/HamburgerMenu';
 import AdultsOnly from '../../components/drops/AdultsOnly';
+import HeadsUp from '../../components/feed/HeadsUp';
 import { useToast } from '../../components/ui/Toast';
 import ReportSheet from '../../components/feed/ReportSheet';
 import PostMenuSheet from '../../components/feed/PostMenuSheet';
@@ -265,7 +266,7 @@ const PaywallLock = ({ poster, price, busy, onUnlock }) => (
 
 // Admin video drops marked for guests: GUEST_PREVIEW_SECONDS, then sign up to keep watching.
 const GUEST_PREVIEW_SECONDS = 9;
-// Guests get the sign-up screen after every GUEST_SIGNUP_EVERY drops.
+// Guests get the Heads up card (to sign-up) after every GUEST_SIGNUP_EVERY drops.
 const GUEST_SIGNUP_EVERY = 9;
 const openSignUp = (navigation) => navigation.navigate('AuthNav', { screen: 'SignUp', params: { fromFeed: true } });
 
@@ -1682,8 +1683,10 @@ export default function DropsSwipeScreen({ navigation, route }) {
     return replay.length ? [...out, ...replay] : out;
   }, [posts, linkedPost, linkedQueue, feedAds, promotedLives, replay]);
 
-  // Guests: the sign-up screen opens after every 9th drop they've seen; Back dismisses it.
+  // Guests: the "Heads up" card opens after every 9th drop they've seen; it leads to sign-up
+  // or sign-in, or Not now (same as the website).
   const guestSeen = useRef(new Set());
+  const [headsUp, setHeadsUp] = useState(false);
   useEffect(() => {
     if (isAuthenticated || !screenFocused) return;
     const item = data[activeIndex];
@@ -1692,7 +1695,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
     if (guestSeen.current.has(key)) return;
     guestSeen.current.add(key);
     const n = guestSeen.current.size;
-    if (n > 1 && (n - 1) % GUEST_SIGNUP_EVERY === 0) openSignUp(navigation);
+    if (n > 1 && (n - 1) % GUEST_SIGNUP_EVERY === 0) setHeadsUp(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIndex, isAuthenticated, screenFocused]);
 
@@ -1927,6 +1930,12 @@ export default function DropsSwipeScreen({ navigation, route }) {
       </View>
 
       <CoachHint top={headerHeight + rp(10)} />
+      <HeadsUp
+        visible={headsUp && !isAuthenticated}
+        onJoin={() => { setHeadsUp(false); openSignUp(navigation); }}
+        onSignIn={() => { setHeadsUp(false); navigation.navigate('AuthNav', { screen: 'Login' }); }}
+        onClose={() => setHeadsUp(false)}
+      />
       <AdultsOnly
         mode={linkLock}
         onClose={() => setLinkLock(null)}

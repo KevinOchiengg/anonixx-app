@@ -26,7 +26,6 @@ type Item =
   | { kind: "ad"; key: string }
   | { kind: "promo"; key: string; ad: FeedAd }
   | { kind: "live"; key: string; live: LiveCard }
-  | { kind: "join"; key: string }
   | { kind: "status" };
 
 // Guests get the sign-up screen as a slide after every 9th drop. Swiping past dismisses it.
@@ -97,6 +96,11 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
   const [ended, setEnded] = useState(false);
   const [replay, setReplay] = useState<string[]>([]);
   const [active, setActive] = useState(0);
+  // Guests: after every JOIN_EVERY drops the "Heads up" card opens over the feed, which stops
+  // scrolling until they choose: join (the sign-up screen on top), sign in, or Not now.
+  const [joinPrompt, setJoinPrompt] = useState(false);
+  const [joinOpen, setJoinOpen] = useState(false);
+  const joinShownAt = useRef(0);
   const [muted, setMuted] = useState(true);
   const [gate, setGate] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -256,7 +260,6 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     posts.forEach((post, i) => {
       out.push({ kind: "post", post, first: i === 0 });
       const n = i + 1;
-      if (ready && !user && n % JOIN_EVERY === 0) out.push({ kind: "join", key: `join-${n}` });
       const next = posts[i + 1];
       const calm = post.sensitivity !== "mature" && next?.sensitivity !== "mature";
       if (!calm) return;
@@ -283,6 +286,16 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     }
     return out;
   }, [posts, replay, ads, lives, first, user, ready]);
+
+  useEffect(() => {
+    if (!ready || user) { setJoinPrompt(false); setJoinOpen(false); return; }
+    let seen = 0;
+    for (let i = 0; i <= active && i < items.length; i++) if (items[i].kind === "post") seen++;
+    if (seen > 1 && (seen - 1) % JOIN_EVERY === 0 && seen > joinShownAt.current) {
+      joinShownAt.current = seen;
+      setJoinPrompt(true);
+    }
+  }, [active, items, ready, user]);
 
   // Out of new posts (no next page, or the server's session cap): add another replay round
   // as the viewer nears the end, so the scroll never hits a wall.
@@ -595,18 +608,11 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
           </span>
         </header>
 
-        <div className="scroller" ref={scroller}>
+        <div className={`scroller${joinOpen || joinPrompt ? " locked" : ""}`} ref={scroller}>
           {items.map((it, i) => {
             if (it.kind === "ad") return <AdSlot key={it.key} index={i} />;
             if (it.kind === "promo") return <AdDrop key={it.key} ad={it.ad} index={i} isActive={i === active} onHide={(id) => setAds((cur) => cur.filter((a) => a.id !== id))} />;
             if (it.kind === "live") return <LiveSlide key={it.key} live={it.live} index={i} />;
-            if (it.kind === "join") {
-              return (
-                <section key={it.key} className="slide join-slide" data-idx={i}>
-                  {Math.abs(active - i) <= 1 ? <SignupForm embedded /> : null}
-                </section>
-              );
-            }
             if (it.kind === "status") {
               const bad = first === "failed";
               return (
@@ -657,7 +663,19 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
         {waiting ? <span className="vp-buffer feed-wait" role="status" aria-label="Loading" /> : null}
         {coach ? <div className="coach" role="status"><span>Swipe up for the next one</span><i /><span>Double-tap to like</span></div> : null}
         <BottomNav />
-        <AdultWelcome seen={active} />
+        <AdultWelcome
+          open={joinPrompt}
+          next={gateNext()}
+          onJoin={() => { setJoinPrompt(false); setJoinOpen(true); }}
+          onClose={() => setJoinPrompt(false)}
+        />
+
+        {joinOpen ? (
+          <div className="join-overlay" role="dialog" aria-modal aria-label="Join Anonixx">
+            <button type="button" className="join-later" onClick={() => setJoinOpen(false)}>Not now</button>
+            <SignupForm embedded />
+          </div>
+        ) : null}
 
         {gate ? (
           <div className="sheet-back" onClick={() => setGate(null)}>
