@@ -1,48 +1,52 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Lock } from "lucide-react";
 import { api, type Post } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import AgeGate from "./AgeGate";
 import Feed from "./Feed";
 
+/** A linked 18+ drop: sign in, confirm age, then it opens. Says so plainly when it's gone. */
 export default function RestrictedDrop({ id }: { id: string }) {
   const { user, ready } = useAuth();
+  const verified = !!user?.age_verified;
   const [post, setPost] = useState<Post | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [gone, setGone] = useState(false);
 
   useEffect(() => {
-    if (!ready || !user) return;
-    api<{ post: Post }>(`/drops/single/${id}`)
+    if (!ready || !user || !verified) return;
+    api<{ post: Post }>(`/drops/single/${id}`, { adult: true })
       .then((r) => setPost(r.post))
-      .catch(() => setFailed(true));
-  }, [ready, user, id]);
+      .catch(() => setGone(true));
+  }, [ready, user, verified, id]);
 
   if (post) return <Feed initialPosts={[post]} initialCursor={null} startId={id} />;
 
   return (
-    <main className="page">
-      <h1>This one&apos;s for adults.</h1>
-      {!ready ? (
-        <p>Checking…</p>
-      ) : user && !failed ? (
-        <p>Loading…</p>
-      ) : user ? (
-        <>
-          <p>Can&apos;t show this one. It&apos;s gone, or it&apos;s 18+ only.</p>
-          <div className="cta">
-            <Link href="/settings" className="pill">Confirm my age</Link>
-            <Link href="/" className="pill ghost">Back to the feed</Link>
-          </div>
-        </>
-      ) : (
-        <>
-          <p>Some confessions are 18+ only. Sign in to see them.</p>
-          <div className="cta">
-            <Link href={`/login?next=/drop/${id}`} className="pill">Sign in</Link>
-            <Link href={`/signup?next=/drop/${id}`} className="pill ghost">Join free</Link>
-          </div>
-        </>
-      )}
+    <main className="page adult-lock">
+      <div className="adult-card">
+        <span className="adult-icon"><Lock size={26} strokeWidth={2} aria-hidden /></span>
+        <h1>{gone ? "It's gone." : "Behind closed doors."}</h1>
+        {!ready || (user && verified && !gone) ? (
+          <p className="muted">Opening…</p>
+        ) : !user ? (
+          <>
+            <p>This confession is 18+. Sign in to read it.</p>
+            <div className="cta">
+              <Link href={`/login?next=/drop/${id}`} className="pill">Sign in</Link>
+              <Link href={`/signup?next=/drop/${id}`} className="pill ghost">Join free</Link>
+            </div>
+          </>
+        ) : !verified ? (
+          <AgeGate compact onDone={() => {}} />
+        ) : (
+          <>
+            <p>Deleted, or its time ran out.</p>
+            <div className="cta"><Link href="/" className="pill">Back to the feed</Link></div>
+          </>
+        )}
+      </div>
     </main>
   );
 }

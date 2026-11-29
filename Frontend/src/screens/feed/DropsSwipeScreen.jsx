@@ -27,6 +27,7 @@ import AnonProfileSheet from '../../components/connect/AnonProfileSheet';
 import { PollCard } from '../../components/feed/DropCard';
 import ConfessionCard from '../../components/feed/ConfessionCard';
 import HamburgerMenu from '../../components/ui/HamburgerMenu';
+import AdultsOnly from '../../components/drops/AdultsOnly';
 import { useToast } from '../../components/ui/Toast';
 import ReportSheet from '../../components/feed/ReportSheet';
 import PostMenuSheet from '../../components/feed/PostMenuSheet';
@@ -1269,6 +1270,8 @@ export default function DropsSwipeScreen({ navigation, route }) {
 
   const [posts, setPosts] = useState([]);
   const [linkedPost, setLinkedPost] = useState(null);
+  const [linkLock, setLinkLock] = useState(null);         // 'guest' | 'age': an 18+ link waiting on sign-in or age
+  const [linkTry, setLinkTry] = useState(0);
   const [linkedQueue, setLinkedQueue] = useState(null);   // search results, played before the feed
   const [feedAds, setFeedAds] = useState([]);
   const [promotedLives, setPromotedLives] = useState([]);
@@ -1751,18 +1754,22 @@ export default function DropsSwipeScreen({ navigation, route }) {
       try {
         const token = await AsyncStorage.getItem('token');
         const res = await fetch(`${API_BASE_URL}/api/v1/drops/single/${encodeURIComponent(linkedDropId)}`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          headers: token ? { Authorization: `Bearer ${token}`, 'X-Content-Mode': 'full' } : {},
         });
         if (!res.ok) {
-          showToast({ type: 'info', message: 'That post is no longer available.' });
+          // Hidden drops look gone to the server; guests and unconfirmed ages may just be locked out.
+          if (!token) setLinkLock('guest');
+          else if (!user?.age_verified) setLinkLock('age');
+          else showToast({ type: 'info', message: "That confession is gone." });
           return;
         }
+        setLinkLock(null);
         const d = await res.json();
         setLinkedPost(d.post);
         flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
       } catch { /* offline — the normal feed still shows */ }
     })();
-  }, [linkedDropId, searchQueue, showToast]);
+  }, [linkedDropId, searchQueue, showToast, linkTry, isAuthenticated]);
 
   // Prefetch the next page a few slides before the end, and warm the image cache ahead.
   const PREFETCH_AHEAD = 4;
@@ -1924,6 +1931,12 @@ export default function DropsSwipeScreen({ navigation, route }) {
       </View>
 
       <CoachHint top={headerHeight + rp(10)} />
+      <AdultsOnly
+        mode={linkLock}
+        onClose={() => setLinkLock(null)}
+        onSignIn={() => { setLinkLock(null); navigation.navigate('AuthNav', { screen: 'Login' }); }}
+        onVerified={() => { setLinkLock(null); setLinkTry((n) => n + 1); }}
+      />
 
       <CommentBottomSheet
         visible={commentSheet.visible}

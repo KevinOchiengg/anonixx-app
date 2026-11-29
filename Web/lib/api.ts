@@ -180,14 +180,14 @@ function errorText(body: unknown, fallback: string): string {
 
 export async function api<T = unknown>(
   path: string,
-  opts: { method?: string; body?: unknown } = {},
+  opts: { method?: string; body?: unknown; adult?: boolean } = {},
 ): Promise<T> {
   const headers: Record<string, string> = countryHeader();
   if (path.startsWith("/auth/") || path.startsWith("/search") || path.startsWith("/ads")) headers["X-Device-Id"] = getDeviceId();
   const token = getToken();
   if (token) {
     headers.Authorization = `Bearer ${token}`;
-    if (adultMode()) headers["X-Content-Mode"] = "full";
+    if (opts.adult || adultMode()) headers["X-Content-Mode"] = "full";
   }
   const isForm = typeof FormData !== "undefined" && opts.body instanceof FormData;
   const method = opts.method || (opts.body !== undefined ? "POST" : "GET");

@@ -698,3 +698,13 @@
 .cookie-ok { background: var(--rose); color: #fff; border: 0; }
 .cookie-ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
 @keyframes cookiein { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translateX(-50%); } }
+
+/* ---------- 18+ linked drop ---------- */
+.adult-lock { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }
+.adult-card { width: min(420px, 100%); display: grid; justify-items: center; gap: 10px; text-align: center; padding: 32px 20px; border-radius: 22px;
+  background: radial-gradient(circle at 50% 0%, rgba(255,99,74,0.22), transparent 65%), var(--surface); border: 1px solid rgba(255,99,74,0.3); }
+.adult-icon { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; color: var(--rose); background: var(--rose-dim); }
+.adult-card h1 { margin: 4px 0 0; font-family: var(--font-serif); font-style: italic; font-size: 28px; }
+.adult-card p { margin: 0; color: var(--muted); }
+.adult-card .cta { display: flex; gap: 10px; justify-content: center; margin-top: 8px; }
+.adult-card .age-gate { width: 100%; text-align: left; }
