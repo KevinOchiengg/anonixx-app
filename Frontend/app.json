@@ -31,8 +31,7 @@
         "RECEIVE_BOOT_COMPLETED",
         "VIBRATE",
         "RECORD_AUDIO",
-        "CAMERA",
-        "com.android.vending.BILLING"
+        "CAMERA"
       ],
       "package": "com.anonixx.app",
       "intentFilters": [

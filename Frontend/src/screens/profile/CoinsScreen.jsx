@@ -42,6 +42,7 @@ import MpesaPaymentSheet       from '../../components/payments/MpesaPaymentSheet
 import StripePaymentSheet      from '../../components/payments/StripePaymentSheet';
 import { payIn, LINKUP_COST } from '../../utils/knock';
 import { HIT_SLOP, rf, rp, rs } from '../../utils/responsive';
+import { API_BASE_URL } from '../../config/api';
 import { SvgXml } from 'react-native-svg';
 import { THEME } from '../../utils/theme';
 import { PAY_LOGOS } from '../../components/payments/payLogos';
@@ -161,21 +162,19 @@ const PackGrid = React.memo(({ packages, onPick }) => (
 ));
 
 // ─── Premium ──────────────────────────────────────────────────────────────────
-const PremiumCard = React.memo(({ user, onPress }) => {
+const PremiumCard = React.memo(({ user, price, onPress }) => {
   const until = user?.premium_until
     ? new Date(user.premium_until).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
     : null;
   return (
-    <TouchableOpacity style={hStyles.section} onPress={onPress} activeOpacity={0.88}>
+    <TouchableOpacity style={hStyles.section} onPress={onPress} disabled={!price} activeOpacity={0.88}>
       <LinearGradient colors={['rgba(251,191,36,0.22)', 'rgba(255,99,74,0.10)', THEME.surface]} style={hStyles.prem} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
         <Crown size={rs(26)} color={THEME.gold} strokeWidth={2} />
         <View style={{ flex: 1 }}>
-          <Text style={hStyles.premTitle}>{user?.is_premium ? "You're premium" : 'Go unlimited'}</Text>
-          <Text style={hStyles.premSub}>
-            {user?.is_premium ? `${until ? `Until ${until}. ` : ''}A new plan adds time.` : 'Post and link up free. No coins needed.'}
-          </Text>
+          <Text style={hStyles.premTitle}>{user?.is_premium ? "You're premium" : 'Premium'}</Text>
+          <Text style={hStyles.premSub}>{user?.is_premium && until ? `Until ${until}. A new plan adds time.` : '30 days'}</Text>
         </View>
-        <View style={hStyles.premCta}><Text style={hStyles.premCtaText}>Plans</Text></View>
+        {price ? <View style={hStyles.premCta}><Text style={hStyles.premCtaText}>{price}</Text></View> : null}
       </LinearGradient>
     </TouchableOpacity>
   );
@@ -190,12 +189,12 @@ function methods(showMpesa) {
   ];
 }
 
-const PayMethodSheet = React.memo(({ pack, showMpesa, onPick, onClose }) => (
-  <Modal visible={!!pack} transparent animationType="slide" onRequestClose={onClose}>
+const PayMethodSheet = React.memo(({ title, showMpesa, onPick, onClose }) => (
+  <Modal visible={!!title} transparent animationType="slide" onRequestClose={onClose}>
     <Pressable style={hStyles.backdrop} onPress={onClose}>
       <Pressable style={hStyles.sheet} onPress={() => {}}>
         <View style={hStyles.grab} />
-        <Text style={hStyles.sheetTitle}>{pack ? `${pack.coins} coins · ${pack.display_price}` : ''}</Text>
+        <Text style={hStyles.sheetTitle}>{title}</Text>
         <Text style={hStyles.sheetSub}>Choose how to pay</Text>
         {methods(showMpesa).map((m) => (
           <TouchableOpacity key={m.id} style={[hStyles.method, !m.on && { opacity: 0.5 }]} disabled={!m.on} onPress={() => onPick(m.id)} activeOpacity={0.85}>
@@ -288,13 +287,16 @@ export default function CoinsScreen({ navigation, route }) {
 
   const [mpesaVisible,  setMpesaVisible]  = useState(false);
   const [stripeVisible, setStripeVisible] = useState(false);
-  const [pack, setPack] = useState(null);       // chosen pack, waiting for a pay method
+  const [choice, setChoice] = useState(null);   // { pack } or { plan }, waiting for a pay method
   const [packId, setPackId] = useState(null);   // pack handed to the payment sheet
+  const [plan, setPlan] = useState(null);
 
   useEffect(() => {
     dispatch(fetchBalance());
     dispatch(fetchTransactions());
     dispatch(fetchGeoConfig());
+    fetch(`${API_BASE_URL}/api/v1/premium/plans`)
+      .then((r) => r.json()).then((d) => setPlan(d?.plans?.[0] || null)).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -312,12 +314,22 @@ export default function CoinsScreen({ navigation, route }) {
     dispatch(fetchTransactions());
   }, [dispatch]);
 
+  const planPrice = plan ? (geoConfig?.show_mpesa ? `KES ${plan.kes}` : plan.usd_display) : null;
+  const sheetTitle = choice?.pack
+    ? `${choice.pack.coins} coins · ${choice.pack.display_price}`
+    : choice?.plan ? `Premium · ${planPrice}` : null;
+
   const pickMethod = useCallback((m) => {
-    setPackId(pack?.id || null);
-    setPack(null);
+    const c = choice;
+    setChoice(null);
+    if (c?.plan) {
+      navigation.navigate('Premium', { planId: c.plan.id, method: m, price: planPrice });
+      return;
+    }
+    setPackId(c?.pack?.id || null);
     if (m === 'mpesa') setMpesaVisible(true);
     else if (m === 'card') setStripeVisible(true);
-  }, [pack]);
+  }, [choice, navigation, planPrice]);
 
   const renderTransaction = useCallback(({ item }) => (
     <TransactionRow item={item} />
@@ -337,14 +349,14 @@ export default function CoinsScreen({ navigation, route }) {
         </View>
       )}
       <WalletHero balance={balance} />
-      <PackGrid packages={geoConfig?.packages} onPick={setPack} />
-      <PremiumCard user={user} onPress={() => navigation.navigate('Premium')} />
+      <PackGrid packages={geoConfig?.packages} onPick={(p) => setChoice({ pack: p })} />
+      <PremiumCard user={user} price={planPrice} onPress={() => setChoice({ plan })} />
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Transaction History</Text>
         <Text style={styles.sectionSub}>{transactions.length} records</Text>
       </View>
     </>
-  ), [balance, user, geoConfig, transactions.length, knockFor, navigation]);
+  ), [balance, user, geoConfig, transactions.length, knockFor, plan, planPrice]);
 
   const ListEmpty = useMemo(() => (
     <View style={styles.emptyWrap}>
@@ -390,7 +402,7 @@ export default function CoinsScreen({ navigation, route }) {
         updateCellsBatchingPeriod={50}
       />
 
-      <PayMethodSheet pack={pack} showMpesa={!!geoConfig?.show_mpesa} onPick={pickMethod} onClose={() => setPack(null)} />
+      <PayMethodSheet title={sheetTitle} showMpesa={!!geoConfig?.show_mpesa} onPick={pickMethod} onClose={() => setChoice(null)} />
 
       {geoConfig?.show_mpesa && (
         <MpesaPaymentSheet

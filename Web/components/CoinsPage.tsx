@@ -118,8 +118,8 @@ function Inner() {
           <div className="cx-prem-head">
             <Crown size={22} strokeWidth={2} aria-hidden />
             <div>
-              <b>{user?.is_premium ? "You're premium" : "Go unlimited"}</b>
-              <small>{user?.is_premium && user.premium_until ? `Until ${new Date(user.premium_until).toLocaleDateString(undefined, { day: "numeric", month: "long" })}. A new plan adds time.` : "Post and link up free. No coins needed."}</small>
+              <b>{user?.is_premium ? "You're premium" : "Premium"}</b>
+              {user?.is_premium && user.premium_until ? <small>Until {new Date(user.premium_until).toLocaleDateString(undefined, { day: "numeric", month: "long" })}. A new plan adds time.</small> : null}
             </div>
           </div>
           {plans.map((p) => (

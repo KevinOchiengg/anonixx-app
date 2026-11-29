@@ -14,42 +14,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useStripe } from '@stripe/stripe-react-native'
 
 import {
-  ArrowLeft, Check, Crown, EyeOff, Coins, Clock3, Smartphone, CreditCard, Sparkles,
+  ArrowLeft, Crown, Sparkles,
 } from 'lucide-react-native';
 import { rs, rf, rp, SPACING, FONT, RADIUS, BUTTON_HEIGHT, HIT_SLOP } from '../../utils/responsive'
 import { useToast } from '../../components/ui/Toast'
 import { API_BASE_URL } from '../../config/api'
 import T from '../../utils/theme'
-import { USE_PLAY_BILLING, buyPremium, fetchPremiumPrice, syncPremium, isCancelled } from '../../utils/playBilling'
-
-// What premium changes (matches drops.py perks and ads.py's ad-free check). Posting is unlimited for everyone.
-const FEATURES = [
-  {
-    icon: EyeOff,
-    title: 'No ads. Just drops.',
-    body: 'Premium clears the ads out of your feed completely.',
-  },
-  {
-    icon: Coins,
-    title: 'Unlock and post for free',
-    body: 'No coins spent on unlocks or confessions for the whole month.',
-  },
-  {
-    icon: Clock3,
-    title: 'Your drops stick around',
-    body: '14 days to collect unlocks after the first one — double the usual window.',
-  },
-]
-
-// Matches PREMIUM_PLANS in premium.py for instant display; /premium/plans is the source of truth.
-const FALLBACK_PLANS = [
-  { id: 'monthly', label: '1 Month', kes: 999, usd_display: '$9.99', save: null },
-]
-
-const PAYMENT_METHODS = [
-  { id: 'mpesa',  label: 'M-Pesa', Icon: Smartphone },
-  { id: 'stripe', label: 'Card',   Icon: CreditCard },
-]
 
 async function authHeaders(json = false) {
   const token = await AsyncStorage.getItem('token')
@@ -208,38 +178,6 @@ const StripeForm = React.memo(({ planId, onSuccess, onError }) => {
   )
 })
 
-// ─── Google Play subscription ───────────────────────────────────────────────
-const PlayForm = React.memo(({ price, onSuccess, onError }) => {
-  const [loading, setLoading] = useState(false)
-
-  const handlePay = useCallback(async () => {
-    setLoading(true)
-    try {
-      await buyPremium()
-      onSuccess()
-    } catch (err) {
-      if (!isCancelled(err)) onError(err.message || 'Purchase failed. Try again.')
-    } finally {
-      setLoading(false)
-    }
-  }, [onSuccess, onError])
-
-  return (
-    <View style={styles.formGap}>
-      <TouchableOpacity
-        onPress={handlePay}
-        style={[styles.payBtn, { backgroundColor: T.primary }]}
-        disabled={loading}
-        activeOpacity={0.85}
-      >
-        {loading
-          ? <ActivityIndicator color="#fff" />
-          : <Text style={styles.payBtnText}>{price ? `Subscribe · ${price}/month` : 'Subscribe'}</Text>}
-      </TouchableOpacity>
-    </View>
-  )
-})
-
 // ─── Success overlay ────────────────────────────────────────────────────────
 const SuccessOverlay = React.memo(({ onContinue }) => {
   const scale = useRef(new Animated.Value(0.5)).current
@@ -266,45 +204,11 @@ const SuccessOverlay = React.memo(({ onContinue }) => {
   )
 })
 
-export default function PremiumScreen({ navigation }) {
+/** Pay step for Premium: the plan and pay method were picked on Coins & Premium. */
+export default function PremiumScreen({ navigation, route }) {
+  const { planId = 'monthly', method = 'card', price = '' } = route?.params || {}
   const { showToast } = useToast()
-  const [plans, setPlans] = useState(FALLBACK_PLANS)
-  const [selectedPlan, setSelectedPlan] = useState('monthly')
-  const [method, setMethod] = useState('stripe')
-  const [showMpesa, setShowMpesa] = useState(false)
   const [success, setSuccess] = useState(false)
-  const [playPrice, setPlayPrice] = useState(null)
-
-  useEffect(() => {
-    if (!USE_PLAY_BILLING) return
-    fetchPremiumPrice().then(setPlayPrice).catch(() => {})
-    syncPremium().catch(() => {})
-  }, [])
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/v1/premium/plans`)
-        if (res.ok) {
-          const data = await res.json()
-          if (data?.plans?.length) setPlans(data.plans)
-        }
-      } catch { /* fallback list already showing */ }
-    })()
-  }, [])
-
-  // M-Pesa is offered only in M-Pesa countries (the server decides from the request).
-  useEffect(() => {
-    if (USE_PLAY_BILLING) return
-    (async () => {
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/v1/geo/config`, { headers: await authHeaders() })
-        if (!res.ok) return
-        const data = await res.json()
-        if (data?.show_mpesa) { setShowMpesa(true); setMethod('mpesa') }
-      } catch { /* card only */ }
-    })()
-  }, [])
 
   const handleSuccess = useCallback(() => setSuccess(true), [])
   const handleError = useCallback((msg) => showToast({ type: 'error', message: msg }), [showToast])
@@ -319,7 +223,7 @@ export default function PremiumScreen({ navigation }) {
         <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={HIT_SLOP}>
           <ArrowLeft size={rs(22)} color={T.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Anonixx Premium</Text>
+        <Text style={styles.headerTitle}>Premium</Text>
         <View style={{ width: rs(22) }} />
       </View>
 
@@ -328,81 +232,17 @@ export default function PremiumScreen({ navigation }) {
           <View style={styles.crownContainer}>
             <Crown size={rs(56)} color={T.gold} fill={T.gold} />
           </View>
-          <Text style={styles.heroTitle}>Go deeper. Spend less. Keep more.</Text>
-          <Text style={styles.heroSubtitle}>One less thing standing between you and the truth</Text>
+          <Text style={styles.heroTitle}>Premium · 30 days</Text>
+          {price ? <Text style={styles.heroSubtitle}>{price}</Text> : null}
         </View>
-
-        <View style={styles.featuresContainer}>
-          {FEATURES.map((feature, index) => {
-            const Icon = feature.icon
-            return (
-              <View key={index} style={styles.featureRow}>
-                <View style={styles.featureIcon}>
-                  <Icon size={rs(18)} color={T.primary} />
-                </View>
-                <View style={styles.featureTextWrap}>
-                  <Text style={styles.featureTitle}>{feature.title}</Text>
-                  <Text style={styles.featureBody}>{feature.body}</Text>
-                </View>
-              </View>
-            )
-          })}
-        </View>
-
-        <Text style={styles.plansTitle}>Choose Your Plan</Text>
-        {plans.map((plan) => (
-          <TouchableOpacity
-            key={plan.id}
-            onPress={() => setSelectedPlan(plan.id)}
-            style={[styles.planCard, selectedPlan === plan.id && styles.planCardSelected]}
-            activeOpacity={0.85}
-          >
-            {plan.save && (
-              <View style={styles.saveBadge}>
-                <Text style={styles.saveText}>SAVE {plan.save}</Text>
-              </View>
-            )}
-            <View style={styles.planInfo}>
-              <Text style={styles.planName}>{plan.label}</Text>
-              <Text style={styles.planPrice}>{USE_PLAY_BILLING && playPrice ? playPrice : plan.usd_display}</Text>
-            </View>
-            {selectedPlan === plan.id && (
-              <View style={styles.selectedIndicator}>
-                <Check size={rs(18)} color='#ffffff' />
-              </View>
-            )}
-          </TouchableOpacity>
-        ))}
-
-        {!USE_PLAY_BILLING && <Text style={styles.sectionLabel}>Pay with</Text>}
-        {!USE_PLAY_BILLING && <View style={styles.methodRow}>
-          {PAYMENT_METHODS.filter((m) => showMpesa || m.id !== 'mpesa').map((m) => (
-            <TouchableOpacity
-              key={m.id}
-              onPress={() => setMethod(m.id)}
-              style={[styles.methodBtn, method === m.id && styles.methodBtnActive]}
-              activeOpacity={0.85}
-            >
-              <m.Icon size={rs(18)} color={method === m.id ? T.primary : T.textSecondary} strokeWidth={2} />
-              <Text style={[styles.methodLabel, method === m.id && { color: T.text }]}>{m.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>}
 
         <View style={styles.formContainer}>
-          {USE_PLAY_BILLING
-            ? <PlayForm price={playPrice} onSuccess={handleSuccess} onError={handleError} />
-            : method === 'mpesa'
-              ? <MpesaForm planId={selectedPlan} onSuccess={handleSuccess} onError={handleError} />
-              : <StripeForm planId={selectedPlan} onSuccess={handleSuccess} onError={handleError} />
-          }
+          {method === 'mpesa'
+            ? <MpesaForm planId={planId} onSuccess={handleSuccess} onError={handleError} />
+            : <StripeForm planId={planId} onSuccess={handleSuccess} onError={handleError} />}
         </View>
 
-        <Text style={styles.disclaimer}>
-          {USE_PLAY_BILLING
-            ? 'Renews monthly until cancelled. Manage or cancel anytime in Google Play > Payments & subscriptions > Subscriptions.'
-            : 'One payment. 30 days. No auto-renew.'}
-        </Text>
+        <Text style={styles.disclaimer}>One payment. 30 days. No auto-renew.</Text>
       </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -450,83 +290,9 @@ const styles = StyleSheet.create({
   },
 
   // Features
-  featuresContainer: { paddingHorizontal: SPACING.md, marginBottom: SPACING.xl, gap: SPACING.md },
-  featureRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },
-  featureIcon: {
-    backgroundColor: T.primaryDim,
-    borderWidth: 1,
-    borderColor: T.primaryBorder,
-    padding: rp(9),
-    borderRadius: RADIUS.full,
-  },
-  featureTextWrap: { flex: 1, paddingTop: rp(2) },
-  featureTitle: { color: T.text, fontSize: FONT.md, fontWeight: '700', fontFamily: 'DMSans-Bold' },
-  featureBody: { color: T.textSecondary, fontSize: FONT.sm, marginTop: rp(2), lineHeight: rf(19) },
 
-  plansTitle: {
-    fontSize: FONT.lg,
-    fontWeight: '700',
-    color: T.text,
-    paddingHorizontal: SPACING.md,
-    marginBottom: SPACING.sm,
-    fontFamily: 'PlayfairDisplay-Bold',
-  },
-  planCard: {
-    backgroundColor: T.surface,
-    marginHorizontal: SPACING.md,
-    marginBottom: SPACING.sm,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: T.border,
-    position: 'relative',
-  },
-  planCardSelected: { borderColor: T.primary },
-  saveBadge: {
-    position: 'absolute',
-    top: -rp(12),
-    right: SPACING.lg,
-    backgroundColor: T.success,
-    paddingHorizontal: rp(12),
-    paddingVertical: rp(4),
-    borderRadius: RADIUS.md,
-  },
-  saveText: { color: '#ffffff', fontSize: rf(10), fontWeight: '800', fontFamily: 'DMSans-Bold' },
-  planInfo: { flex: 1 },
-  planName: { fontSize: FONT.md, fontWeight: '700', color: T.text, marginBottom: rp(4), fontFamily: 'DMSans-Bold' },
-  planPrice: { fontSize: rf(22), fontWeight: '800', color: T.primary, fontFamily: 'PlayfairDisplay-Bold' },
-  selectedIndicator: { backgroundColor: T.primary, borderRadius: RADIUS.full, padding: rp(8) },
 
   // Payment method
-  sectionLabel: {
-    fontSize: FONT.xs,
-    fontWeight: '700',
-    color: T.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    paddingHorizontal: SPACING.md,
-    marginTop: SPACING.xs,
-    marginBottom: rp(10),
-    fontFamily: 'DMSans-Bold',
-  },
-  methodRow: { flexDirection: 'row', gap: rp(10), paddingHorizontal: SPACING.md, marginBottom: SPACING.md },
-  methodBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: rp(8),
-    paddingVertical: rp(14),
-    borderRadius: RADIUS.md,
-    borderWidth: 1.5,
-    borderColor: T.border,
-    backgroundColor: T.surface,
-  },
-  methodBtnActive: { borderColor: T.primaryBorder, backgroundColor: T.primaryDim },
-  methodFlag: { fontSize: rf(18) },
-  methodLabel: { fontSize: FONT.sm, fontWeight: '600', color: T.textSecondary, fontFamily: 'DMSans-SemiBold' },
 
   // Payment forms
   formContainer: { paddingHorizontal: SPACING.md, marginBottom: SPACING.md },
@@ -577,7 +343,6 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
   },
   successCard: { alignItems: 'center', gap: rp(10) },
-  successEmoji: { fontSize: rf(56) },
   successTitle: { fontSize: rf(26), fontWeight: '800', color: T.text, fontFamily: 'PlayfairDisplay-Bold' },
   successBody: { fontSize: FONT.md, color: T.textSecondary, textAlign: 'center', fontFamily: 'DMSans-Regular' },
   successBtn: {
