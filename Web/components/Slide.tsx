@@ -354,8 +354,8 @@ export default function Slide({
   const canReport = !post.is_admin_drop && !post.is_own_post;
   const isVideo = Boolean(videoSrc) && !mature;
   function pressStart(e: React.PointerEvent) {
-    if (e.button > 0 || (e.target as Element).closest("button, a, input, textarea, select, .rail, .vp-bar, .vp-scrub")) return;
-    pressed.current = false;
+    pressed.current = false;   // a new touch: the long press before it is over
+    if (e.button > 0 || (e.target as Element).closest("button, a, input, textarea, select, .rail, .vp-bar, .vp-scrub, .sheet")) return;
     const box = e.currentTarget.getBoundingClientRect();
     const edge = box.width ? (e.clientX - box.left) / box.width : 0.5;
     const timer = window.setTimeout(() => {
@@ -384,7 +384,10 @@ export default function Slide({
       onPointerUp={pressEnd}
       onPointerCancel={pressEnd}
       onPointerLeave={pressEnd}
-      onClickCapture={(e) => { if (pressed.current) { pressed.current = false; e.stopPropagation(); e.preventDefault(); } }}
+      onClickCapture={(e) => {
+        // Swallow only the release of a long press, never a tap inside the menu it opened.
+        if (pressed.current && !(e.target as Element).closest(".sheet")) { pressed.current = false; e.stopPropagation(); e.preventDefault(); }
+      }}
       onContextMenu={(e) => { if (press.current || pressed.current) e.preventDefault(); }}
       // Text drops: double tap anywhere on the slide likes it too (taps on buttons and links don't count).
       onClick={hasMedia ? undefined : (e) => { if (!(e.target as HTMLElement).closest("button, a, input, textarea, select, [role=button]")) mediaTap(e); }}
