@@ -364,3 +364,6 @@
 .aw-enter { display: block; text-align: center; text-decoration: none; box-sizing: border-box; }
 .aw-enter.on { background: var(--rose); border-color: var(--rose); }
 .aw-later { border: 0; background: none; color: rgba(255, 255, 255, 0.7); font: inherit; font-size: 15px; font-weight: 600; padding: 6px 14px; cursor: pointer; }
+.sheet { position: relative; }
+.sheet-x { position: absolute; top: 10px; right: 12px; z-index: 2; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.08); color: var(--muted); cursor: pointer; }
+.sheet-x:hover { color: var(--fg); background: rgba(255, 255, 255, 0.14); }

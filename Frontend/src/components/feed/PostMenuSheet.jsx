@@ -3,7 +3,7 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bookmark, EyeOff, Flag, Gauge, Link2, Maximize, Share2, Sparkles } from 'lucide-react-native';
+import { Bookmark, EyeOff, Flag, Gauge, Link2, Maximize, Share2, Sparkles, X } from 'lucide-react-native';
 import { THEME } from '../../utils/theme';
 
 const SPEEDS = [0.5, 1, 1.5, 2];
@@ -35,6 +35,9 @@ export default function PostMenuSheet({
       <Pressable style={s.backdrop} onPress={onClose}>
         <Pressable style={[s.sheet, { paddingBottom: 12 + insets.bottom }]} onPress={() => {}}>
           <View style={s.handle} />
+          <TouchableOpacity style={s.close} onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
+            <X size={20} color={THEME.textSecondary} strokeWidth={2} />
+          </TouchableOpacity>
 
           {menu?.onSpeed && (
             <View style={s.speedRow}>
@@ -94,6 +97,10 @@ const s = StyleSheet.create({
     paddingHorizontal: 12, paddingTop: 8, borderWidth: 1, borderColor: THEME.border,
   },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: THEME.borderStrong, marginBottom: 8 },
+  close: {
+    position: 'absolute', top: 8, right: 10, zIndex: 2, width: 36, height: 36, borderRadius: 18,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: THEME.surfaceAlt,
+  },
   tile: {
     width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(255,99,74,0.12)',

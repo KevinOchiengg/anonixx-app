@@ -575,7 +575,7 @@ export default function Slide({
       {canLinkUp && hasMedia ? linkBtn : null}
 
       {menu ? (
-        <Sheet onClose={() => setMenu(false)}>
+        <Sheet onClose={() => setMenu(false)} closeX>
           <div className="post-menu">
             {isVideo ? (
               <div className="opt-row pm-speed">
