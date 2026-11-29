@@ -8,7 +8,7 @@ export type Category = "curiosity" | "linkup";
 
 export const CATEGORIES: Record<Category, { label: string; tint: string }> = {
   curiosity: { label: "Confession", tint: "var(--rose)" },
-  linkup: { label: "Link Up", tint: "var(--rose)" },
+  linkup: { label: "Hookup", tint: "var(--rose)" },
 };
 
 export const categoryOf = (post: Pick<Post, "category" | "kind">): Category => {

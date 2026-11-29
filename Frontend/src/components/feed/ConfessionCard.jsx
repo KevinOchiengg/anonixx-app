@@ -17,7 +17,7 @@ import KnockLabel from './KnockLabel';
 
 export const CATEGORIES = {
   curiosity: { label: 'Confession', tint: T.primary, Icon: Sparkles },
-  linkup: { label: 'Link Up', tint: T.primary, Icon: VenusAndMars },
+  linkup: { label: 'Hookup', tint: T.primary, Icon: VenusAndMars },
 };
 
 export const categoryOf = (post) => {
