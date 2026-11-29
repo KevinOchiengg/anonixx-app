@@ -22,9 +22,12 @@ MODERATION_ERROR = (
 
 
 def violates_policy(*texts) -> bool:
+    # Super admins (see contact_filter.exempt_contacts) skip every rule except sexual content involving minors.
+    from app.utils.contact_filter import contacts_exempt
+    rules = [p for p, kind in _PATTERNS if kind == "minors"] if contacts_exempt() else [p for p, _ in _PATTERNS]
     for text in texts:
         if not text:
             continue
-        if any(p.search(text) for p, _ in _PATTERNS):
+        if any(p.search(text) for p in rules):
             return True
     return False

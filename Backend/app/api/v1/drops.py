@@ -623,7 +623,10 @@ async def create_drop(
     if data.confession and len(data.confession) > 900:
         raise HTTPException(status_code=400, detail="Confession must be 900 characters or less")
 
-    if contains_contact_info(data.confession):
+    # Admins (official Anonixx posts) may include phone numbers, emails and socials.
+    poster = await db["users"].find_one({"_id": ObjectId(current_user_id)}, {"is_admin": 1}) or {}
+    contacts_ok = bool(poster.get("is_admin"))
+    if not contacts_ok and contains_contact_info(data.confession):
         raise HTTPException(status_code=400, detail=CONTACT_INFO_ERROR)
     if violates_policy(data.confession, data.poll.question if data.poll else None,
                        *(data.poll.options if data.poll else [])):
@@ -656,7 +659,7 @@ async def create_drop(
             raise HTTPException(status_code=400, detail="Poll requires 2–4 options.")
         if not data.poll.question.strip():
             raise HTTPException(status_code=400, detail="Poll question cannot be empty.")
-        if contains_contact_info(data.poll.question) or any(contains_contact_info(o) for o in poll_options):
+        if not contacts_ok and (contains_contact_info(data.poll.question) or any(contains_contact_info(o) for o in poll_options)):
             raise HTTPException(status_code=400, detail=CONTACT_INFO_ERROR)
         poll_data = {
             "question": data.poll.question.strip(),
@@ -2587,7 +2590,7 @@ async def edit_drop(
         text = data.content.strip()
         if len(text) > 900:
             raise HTTPException(status_code=400, detail="Confession must be 900 characters or less")
-        if contains_contact_info(text):
+        if not drop.get("is_admin_drop") and contains_contact_info(text):
             raise HTTPException(status_code=400, detail=CONTACT_INFO_ERROR)
         if violates_policy(text):
             raise HTTPException(status_code=400, detail=MODERATION_ERROR)

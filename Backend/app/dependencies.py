@@ -60,6 +60,8 @@ async def get_current_user_id(
             )
 
         mark_active(db, user_id)
+        from app.utils.contact_filter import exempt_contacts
+        exempt_contacts(is_super_admin_user(user))
         return user_id
 
     except HTTPException:

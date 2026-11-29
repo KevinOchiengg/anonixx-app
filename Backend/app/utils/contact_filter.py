@@ -1,6 +1,7 @@
 """Rejects phone numbers, emails and social handles in posts and comments (not in chats),
 so contact only happens through Link Up. Catches casual sharing, not every trick."""
 import re
+from contextvars import ContextVar
 
 _CONTACT_INFO_PATTERNS = [
     re.compile(r"[\w.+-]+@[\w-]+\.[a-z]{2,}", re.IGNORECASE),           # email
@@ -32,8 +33,21 @@ CONTACT_INFO_ERROR = (
 )
 
 
+# Set per request by get_current_user_id: super admins are exempt from the contact rule everywhere.
+_exempt: ContextVar[bool] = ContextVar("contacts_exempt", default=False)
+
+
+def exempt_contacts(on: bool) -> None:
+    _exempt.set(on)
+
+
+def contacts_exempt() -> bool:
+    """True inside a super admin's request."""
+    return _exempt.get()
+
+
 def contains_contact_info(text) -> bool:
     """True if the text looks like it contains a phone number, email or social handle."""
-    if not text:
+    if not text or _exempt.get():
         return False
     return any(p.search(text) for p in _CONTACT_INFO_PATTERNS)
