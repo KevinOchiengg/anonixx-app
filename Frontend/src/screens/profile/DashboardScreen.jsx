@@ -58,9 +58,6 @@ export default function DashboardScreen({ navigation }) {
   const [activity, setActivity] = useState(null);
   const [withdrawals, setWithdrawals] = useState([]);
 
-  const [editingPost, setEditingPost] = useState(null);
-  const [editText, setEditText] = useState('');
-  const [savingEdit, setSavingEdit] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
 
   const [withdrawOpen, setWithdrawOpen] = useState(false);
@@ -114,35 +111,6 @@ export default function DashboardScreen({ navigation }) {
   useEffect(() => { load(); }, [load]);
 
   // ── Post edit / delete ─────────────────────────────────────
-  const openEdit = useCallback((post) => {
-    setEditingPost(post);
-    setEditText(post.content);
-  }, []);
-
-  const handleSaveEdit = useCallback(async () => {
-    if (!editText.trim() || !editingPost) return;
-    setSavingEdit(true);
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/drops/${editingPost.id}`, {
-        method: 'PATCH',
-        headers: await authHeaders(true),
-        body: JSON.stringify({ content: editText.trim() }),
-      });
-      if (res.ok) {
-        setPosts((prev) => prev.map((p) => (p.id === editingPost.id ? { ...p, content: editText.trim() } : p)));
-        showToast({ type: 'success', message: 'Updated. Still yours.' });
-        setEditingPost(null);
-      } else {
-        const data = await res.json().catch(() => ({}));
-        showToast({ type: 'error', message: data.detail || 'Could not update drop.' });
-      }
-    } catch {
-      showToast({ type: 'error', message: 'Could not update drop. Try again.' });
-    } finally {
-      setSavingEdit(false);
-    }
-  }, [editText, editingPost, authHeaders, showToast]);
-
   const handleDelete = useCallback((post) => {
     Alert.alert(
       'Delete this drop?',
@@ -268,7 +236,7 @@ export default function DashboardScreen({ navigation }) {
                   </View>
                 </View>
                 <View style={s.postActions}>
-                  <TouchableOpacity onPress={() => openEdit(post)} hitSlop={HIT_SLOP} style={s.postActionBtn}>
+                  <TouchableOpacity onPress={() => navigation.navigate('MyPosts', { editId: post.id })} hitSlop={HIT_SLOP} style={s.postActionBtn}>
                     <Edit3 size={rs(15)} color={THEME.textSecondary} />
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -368,37 +336,6 @@ export default function DashboardScreen({ navigation }) {
           </>
         )}
       </ScrollView>
-
-      {/* Edit post modal */}
-      <Modal visible={!!editingPost} transparent animationType="slide" onRequestClose={() => setEditingPost(null)}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <View style={s.modalOverlay}>
-          <View style={s.modalSheet}>
-            <View style={s.modalHeader}>
-              <Text style={s.modalTitle}>Edit drop</Text>
-              <TouchableOpacity onPress={() => setEditingPost(null)} hitSlop={HIT_SLOP}>
-                <X size={rs(20)} color={THEME.textMuted} />
-              </TouchableOpacity>
-            </View>
-            <TextInput
-              value={editText}
-              onChangeText={setEditText}
-              style={s.modalInput}
-              multiline
-              maxLength={900}
-              placeholderTextColor={THEME.textMuted}
-            />
-            <TouchableOpacity
-              style={[s.modalSubmit, (!editText.trim() || savingEdit) && { opacity: 0.5 }]}
-              onPress={handleSaveEdit}
-              disabled={!editText.trim() || savingEdit}
-            >
-              {savingEdit ? <ActivityIndicator color="#fff" size="small" /> : <Text style={s.modalSubmitText}>Save changes</Text>}
-            </TouchableOpacity>
-          </View>
-        </View>
-        </KeyboardAvoidingView>
-      </Modal>
 
       {/* Withdraw modal */}
       <Modal visible={withdrawOpen && cashOut} transparent animationType="slide" onRequestClose={() => setWithdrawOpen(false)}>
@@ -543,10 +480,6 @@ const s = StyleSheet.create({
   modalTitle: { fontSize: rf(17), fontWeight: '700', color: THEME.text },
   modalHint: { fontSize: rf(11), color: THEME.textMuted, marginTop: -rp(4) },
   modalEstimate: { fontSize: rf(12), color: THEME.success, fontWeight: '700', marginTop: -rp(6) },
-  modalInput: {
-    backgroundColor: THEME.surface, borderRadius: rs(10), borderWidth: 1, borderColor: THEME.border,
-    padding: rp(12), color: THEME.text, fontSize: rf(14), minHeight: rs(90), textAlignVertical: 'top',
-  },
   modalInputSingle: {
     backgroundColor: THEME.surface, borderRadius: rs(10), borderWidth: 1, borderColor: THEME.border,
     padding: rp(12), color: THEME.text, fontSize: rf(14),

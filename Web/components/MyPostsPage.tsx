@@ -2,7 +2,7 @@
 /** My posts: everything the user has dropped, with its engagement, and edit / boost (hookups,
  * BOOST_COST coins) / add time / delete. Backend: GET /drops/mine, PATCH /drops/{id},
  * POST /drops/{id}/boost, POST /drops/{id}/extend, DELETE /drops/{id}. */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Bookmark, Eye, Heart, MessageCircle, DoorOpen, Rocket, Pencil, Trash2 } from "lucide-react";
 import { api, compact } from "@/lib/api";
@@ -26,13 +26,19 @@ function Stat({ icon, n, label }: { icon: React.ReactNode; n: number; label: str
   return <span className="mp-stat" title={label} aria-label={`${n} ${label}`}>{icon}{compact(n)}</span>;
 }
 
-function Card({ p, cost, hours, onChange, onRemove, onToast }: {
-  p: Mine; cost: number; hours: number;
+function Card({ p, cost, hours, onChange, onRemove, onToast, autoEdit = false }: {
+  p: Mine; cost: number; hours: number; autoEdit?: boolean;
   onChange: (id: string, patch: Partial<Mine>) => void; onRemove: (id: string) => void; onToast: (m: string) => void;
 }) {
   const { refresh } = useAuth();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(p.content);
+  const self = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!autoEdit) return;
+    setEditing(true);
+    self.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [autoEdit]);
   const [country, setCountry] = useState(p.country || "");
   const [busy, setBusy] = useState("");
   const hookup = p.kind === "hookup";
@@ -84,7 +90,7 @@ function Card({ p, cost, hours, onChange, onRemove, onToast }: {
   });
 
   return (
-    <article className={`mp-card${hookup ? " hk" : ""}`}>
+    <article ref={self} className={`mp-card${hookup ? " hk" : ""}`}>
       <div className="mp-top">
         <span className="mp-kind">{hookup ? "Hookup confession" : "Confession"}</span>
         <span className="mp-when">{p.time_ago}{p.edited_at ? " · edited" : ""}</span>
@@ -139,6 +145,9 @@ function Inner() {
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [page, setPage] = useState(1);
+  // Opened from a post's Edit button elsewhere (e.g. the dashboard): open that post's editor.
+  const [editId, setEditId] = useState<string | null>(null);
+  useEffect(() => { setEditId(new URLSearchParams(location.search).get("edit")); }, []);
 
   const load = useCallback(() => {
     api<Data>(`/drops/mine?page=${page}`).then(setData).catch((e) => setError((e as Error).message));
@@ -167,7 +176,7 @@ function Inner() {
       {posts.length === 0 ? (
         <div className="empty"><p>Nothing posted yet.</p><Link className="pill" href="/compose">Drop your first</Link></div>
       ) : posts.map((p) => (
-        <Card key={p.id} p={p} cost={data.boost_cost} hours={data.boost_hours} onChange={change} onRemove={remove} onToast={setToast} />
+        <Card key={p.id} p={p} cost={data.boost_cost} hours={data.boost_hours} onChange={change} onRemove={remove} onToast={setToast} autoEdit={p.id === editId} />
       ))}
 
       {data.pages > 1 ? (

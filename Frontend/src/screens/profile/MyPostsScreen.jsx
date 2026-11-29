@@ -55,10 +55,10 @@ function Btn({ Icon, label, onPress, hot, disabled }) {
   );
 }
 
-function PostCard({ p, cost, hours, onChange, onRemove }) {
+function PostCard({ p, cost, hours, onChange, onRemove, autoEdit = false }) {
   const { showToast } = useToast();
   const dispatch = useDispatch();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(autoEdit);
   const [draft, setDraft] = useState(p.content);
   const [country, setCountry] = useState(p.country || '');
   const [busy, setBusy] = useState('');
@@ -148,7 +148,8 @@ function PostCard({ p, cost, hours, onChange, onRemove }) {
   );
 }
 
-export default function MyPostsScreen({ navigation }) {
+export default function MyPostsScreen({ navigation, route }) {
+  const editId = route?.params?.editId || null;
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -159,6 +160,12 @@ export default function MyPostsScreen({ navigation }) {
     try { setData(await call(`/drops/mine?page=${page}`)); setError(''); } catch (e) { setError(e.message); }
   }, [page]);
   const goTo = (p) => { setPage(p); listRef.current?.scrollToOffset({ offset: 0, animated: true }); };
+
+  // Opened from a post's Edit button elsewhere: bring that post into view.
+  useEffect(() => {
+    const i = editId && data?.posts ? data.posts.findIndex((x) => x.id === editId) : -1;
+    if (i > 0) setTimeout(() => listRef.current?.scrollToIndex({ index: i, animated: true, viewPosition: 0.2 }), 300);
+  }, [editId, data]);
   useEffect(() => { load(); }, [load]);
 
   const change = (id, patch) => setData((d) => d && { ...d, posts: d.posts.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
@@ -183,6 +190,7 @@ export default function MyPostsScreen({ navigation }) {
         <FlatList
           ref={listRef}
           data={posts}
+          onScrollToIndexFailed={({ index }) => setTimeout(() => listRef.current?.scrollToIndex({ index, animated: true }), 300)}
           keyExtractor={(p) => p.id}
           contentContainerStyle={s.list}
           refreshControl={<RefreshControl refreshing={refreshing} tintColor={T.primary} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
@@ -206,7 +214,7 @@ export default function MyPostsScreen({ navigation }) {
             </View>
           ) : null}
           renderItem={({ item }) => (
-            <PostCard p={item} cost={data.boost_cost} hours={data.boost_hours} onChange={change} onRemove={remove} />
+            <PostCard p={item} cost={data.boost_cost} hours={data.boost_hours} onChange={change} onRemove={remove} autoEdit={item.id === editId} />
           )}
         />
       )}

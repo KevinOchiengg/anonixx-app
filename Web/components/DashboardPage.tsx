@@ -64,12 +64,6 @@ function Inner() {
     if (!(await askConfirm({ title: "Delete this post?", message: "It's gone for good. This can't be undone.", confirmLabel: "Delete", tone: "danger", icon: "delete" }))) return;
     try { await api(`/drops/${id}`, { method: "DELETE" }); load(); } catch (e) { setErr((e as Error).message); }
   }
-  async function edit(p: Mine) {
-    const next = window.prompt("Edit your post", p.content);
-    if (next === null || !next.trim() || next === p.content) return;
-    try { await api(`/drops/${p.id}`, { method: "PATCH", body: { content: next.trim() } }); load(); } catch (e) { setErr((e as Error).message); }
-  }
-
   const at = impact?.all_time;
   // Cash out is Kenya only (M-Pesa); everyone else just sees their coins.
   const cashOut = !!bal?.cash_out_available;
@@ -101,7 +95,7 @@ function Inner() {
       {mine === null ? <p className="muted">Loading…</p> : mine.posts.length === 0 ? <p className="muted small">No live posts.</p> : mine.posts.map((p) => (
         <div key={p.id} className="tx" style={{ alignItems: "center" }}>
           <Link href={`/drop/${p.id}`} className="grow"><b>{teaser(p.content, 80)}</b><small className="muted">{compact(p.views_count)} views · {p.likes_count} likes · {p.time_ago}</small></Link>
-          <button className="pill ghost" onClick={() => edit(p)}>Edit</button>
+          <Link href={`/my-posts?edit=${p.id}`} className="pill ghost">Edit</Link>
           <button className="pill ghost" onClick={() => del(p.id)}>Delete</button>
         </div>
       ))}
