@@ -666,8 +666,8 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
               <span className="gate-icon" aria-hidden><Lock /></span>
               <h3>{gate}</h3>
               <p>Free. Always anonymous.</p>
-              <Link href={`/signup?next=${encodeURIComponent(gateNext())}`} className="pill">Join free</Link>
-              <Link href={`/login?next=${encodeURIComponent(gateNext())}`} className="pill ghost">I have an account</Link>
+              <Link href={`/signup?next=${encodeURIComponent(gateNext())}`} className="pill">Join for free</Link>
+              <Link href={`/login?next=${encodeURIComponent(gateNext())}`} className="pill ghost">Sign in</Link>
               <button type="button" className="gate-later" onClick={() => setGate(null)}>Not now</button>
             </div>
           </div>
