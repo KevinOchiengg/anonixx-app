@@ -192,7 +192,7 @@ const FailedView = React.memo(({ onRetry, onClose }) => {
 });
 
 // ─── Main sheet ───────────────────────────────────────────────────────────────
-export default function StripePaymentSheet({ visible, onClose, packages }) {
+export default function StripePaymentSheet({ visible, onClose, packages, initialPackage }) {
   const dispatch          = useDispatch();
   const { showToast }     = useToast();
   const { initPaymentSheet, presentPaymentSheet } = useStripe();
@@ -210,6 +210,7 @@ export default function StripePaymentSheet({ visible, onClose, packages }) {
   // ── Animate in / out ──────────────────────────────────────────────────────
   useEffect(() => {
     if (visible) {
+      if (initialPackage) setSelectedPackage(initialPackage);
       setStep('select');
       dispatch(clearPaymentState());
       Animated.parallel([

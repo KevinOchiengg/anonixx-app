@@ -1,17 +1,16 @@
-/** Wallet: balance, top up (M-Pesa + card in M-Pesa countries, card elsewhere), history. */
+/** Coins & Premium: balance, coin packs (pay method picked after a pack), premium, history. */
 
 import React, {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import {
-  ActivityIndicator,
-  Animated,
   FlatList,
+  Modal,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -22,7 +21,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import {
   ArrowLeft,
   ArrowUpRight,
-  ChevronRight,
   Coins,
   Crown,
   CreditCard,
@@ -42,11 +40,7 @@ import {
 } from '../../store/slices/coinsSlice';
 import MpesaPaymentSheet       from '../../components/payments/MpesaPaymentSheet';
 import StripePaymentSheet      from '../../components/payments/StripePaymentSheet';
-import { useToast } from '../../components/ui/Toast';
 import { payIn, LINKUP_COST } from '../../utils/knock';
-import {
-  USE_PLAY_BILLING, COIN_PACKS, buyCoins, fetchCoinPrices, recoverCoinPurchases, isCancelled,
-} from '../../utils/playBilling';
 import { HIT_SLOP, rf, rp, rs } from '../../utils/responsive';
 import { SvgXml } from 'react-native-svg';
 import { THEME } from '../../utils/theme';
@@ -127,252 +121,159 @@ const txStyles = StyleSheet.create({
   spend:  { color: THEME.error },
 });
 
-// ─── Wallet header ────────────────────────────────────────────────────────────
-const PremiumCard = React.memo(({ user, onPress }) => {
-  const until = user?.premium_until
-    ? new Date(user.premium_until).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
-    : null;
-  return (
-    <View style={payStyles.wrap}>
-      <Text style={payStyles.title}>Premium</Text>
-      <TouchableOpacity style={[payStyles.card, payStyles.row, { borderBottomWidth: 0 }]} onPress={onPress} activeOpacity={0.85}>
-        <View style={payStyles.tile}><Crown size={rs(18)} color={THEME.gold} strokeWidth={2} /></View>
-        <View style={{ flex: 1 }}>
-          <Text style={payStyles.name}>{user?.is_premium ? "You're premium" : 'Post and link up without coins'}</Text>
-          <Text style={payStyles.sub}>{user?.is_premium ? `Active${until ? ` until ${until}` : ''}. Buying a plan extends it.` : 'See plans'}</Text>
-        </View>
-        <ChevronRight size={rs(18)} color={THEME.textSub} />
-      </TouchableOpacity>
-    </View>
-  );
-});
-
-// M-Pesa shows only where it's offered; the rest are listed ahead of launch.
-function payWays(showMpesa) {
-  return [
-    ...(showMpesa ? [{ name: 'M-Pesa', logos: ['mpesa'], on: !USE_PLAY_BILLING }] : []),
-    { name: 'Card', logos: ['visa', 'mastercard', 'amex'], on: !USE_PLAY_BILLING },
-    { name: 'PayPal', logos: ['paypal'], on: false },
-  ];
+// ─── What a pack buys ─────────────────────────────────────────────────────────
+const POST_COST = 3;
+function perk(coins) {
+  const links = Math.floor(coins / LINKUP_COST);
+  if (links > 0) return `${links} link up${links > 1 ? 's' : ''}`;
+  const posts = Math.floor(coins / POST_COST);
+  return `${posts} post${posts > 1 ? 's' : ''}`;
 }
 
-const PayWays = React.memo(({ showMpesa }) => (
-  <View style={payStyles.wrap}>
-    <Text style={payStyles.title}>Ways to pay</Text>
-    <View style={payStyles.card}>
-      {payWays(showMpesa).map((w, i, all) => (
-        <View key={w.name} style={[payStyles.row, i === all.length - 1 && { borderBottomWidth: 0 }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={payStyles.name}>{w.name}</Text>
-            <View style={payStyles.logos}>
-              {w.logos.map((l) => (
-                <View key={l} style={payStyles.logo}><SvgXml xml={PAY_LOGOS[l]} width="100%" height="100%" /></View>
-              ))}
-            </View>
-          </View>
-          {w.on ? null : <Text style={payStyles.soon}>Soon</Text>}
-        </View>
+// ─── Balance hero ─────────────────────────────────────────────────────────────
+const WalletHero = React.memo(({ balance }) => (
+  <LinearGradient colors={['#2a1420', '#0b0f18']} style={hStyles.hero} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }}>
+    <Text style={hStyles.eyebrow}>YOUR COINS</Text>
+    <View style={hStyles.balanceRow}>
+      <Coins size={rs(30)} color={THEME.gold} />
+      <Text style={hStyles.balance}>{balance.toLocaleString()}</Text>
+    </View>
+    <Text style={hStyles.tagline}>Coins open doors.</Text>
+  </LinearGradient>
+));
+
+// ─── Coin packs ───────────────────────────────────────────────────────────────
+const PackGrid = React.memo(({ packages, onPick }) => (
+  <View style={hStyles.section}>
+    <Text style={hStyles.title}>Get coins</Text>
+    <View style={hStyles.packs}>
+      {(packages || []).map((p) => (
+        <TouchableOpacity key={p.id} style={[hStyles.pack, p.tag && hStyles.packHot]} onPress={() => onPick(p)} activeOpacity={0.85}>
+          {p.tag ? <Text style={hStyles.packTag}>{p.tag}</Text> : null}
+          <Text style={hStyles.packCoins}>{p.coins}</Text>
+          <Text style={hStyles.packLabel}>coins</Text>
+          <Text style={hStyles.packPerk}>{perk(p.coins)}</Text>
+          <View style={hStyles.packBuy}><Text style={hStyles.packPrice}>{p.display_price}</Text></View>
+        </TouchableOpacity>
       ))}
     </View>
   </View>
 ));
 
-const payStyles = StyleSheet.create({
-  wrap: { marginHorizontal: rp(16), marginTop: rp(20) },
-  title: { color: THEME.text, fontSize: rf(15), fontWeight: '700', marginBottom: rp(10) },
-  card: { backgroundColor: THEME.surface, borderRadius: rs(16), borderWidth: 1, borderColor: THEME.border, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: rp(12), paddingHorizontal: rp(14), paddingVertical: rp(12), borderBottomWidth: 1, borderBottomColor: THEME.border },
-  tile: { width: rs(34), height: rs(34), borderRadius: rs(10), backgroundColor: 'rgba(255,99,74,0.12)', alignItems: 'center', justifyContent: 'center' },
-  name: { color: THEME.text, fontSize: rf(14), fontWeight: '600' },
-  sub: { color: THEME.textSub, fontSize: rf(12), marginTop: rp(1) },
-  logos: { flexDirection: 'row', gap: rp(6), marginTop: rp(6) },
-  logo: { width: rs(46), height: rs(30), paddingHorizontal: rp(6), paddingVertical: rp(4), backgroundColor: '#fff', borderRadius: rs(6) },
-  soon: { color: THEME.textSub, fontSize: rf(11), fontWeight: '700', borderWidth: 1, borderColor: THEME.border, borderRadius: rs(20), paddingHorizontal: rp(9), paddingVertical: rp(3), overflow: 'hidden' },
-});
-
-const WalletHeader = React.memo(({ balance, geoConfig, onMpesa, onStripe }) => {
-  const scaleAnim   = useRef(new Animated.Value(0.85)).current;
-  const opacityAnim = useRef(new Animated.Value(0)).current;
-  const showMpesa   = geoConfig?.show_mpesa ?? false;
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.spring(scaleAnim,   { toValue: 1, useNativeDriver: true, tension: 60, friction: 9 }),
-      Animated.timing(opacityAnim, { toValue: 1, duration: 400, useNativeDriver: true }),
-    ]).start();
-  }, []);
-
+// ─── Premium ──────────────────────────────────────────────────────────────────
+const PremiumCard = React.memo(({ user, onPress }) => {
+  const until = user?.premium_until
+    ? new Date(user.premium_until).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
+    : null;
   return (
-    <Animated.View style={[hStyles.wrap, { transform: [{ scale: scaleAnim }], opacity: opacityAnim }]}>
-      <LinearGradient
-        colors={['#1a1530', '#0b0f18']}
-        style={hStyles.gradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-      >
-        <Text style={hStyles.eyebrow}>YOUR WALLET</Text>
-        <View style={hStyles.balanceRow}>
-          <Coins size={rs(34)} color={THEME.gold} />
-          <Text style={hStyles.balance}>{balance.toLocaleString()}</Text>
+    <TouchableOpacity style={hStyles.section} onPress={onPress} activeOpacity={0.88}>
+      <LinearGradient colors={['rgba(251,191,36,0.22)', 'rgba(255,99,74,0.10)', THEME.surface]} style={hStyles.prem} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+        <Crown size={rs(26)} color={THEME.gold} strokeWidth={2} />
+        <View style={{ flex: 1 }}>
+          <Text style={hStyles.premTitle}>{user?.is_premium ? "You're premium" : 'Go unlimited'}</Text>
+          <Text style={hStyles.premSub}>
+            {user?.is_premium ? `${until ? `Until ${until}. ` : ''}A new plan adds time.` : 'Post and link up free. No coins needed.'}
+          </Text>
         </View>
-        <Text style={hStyles.balanceSub}>coins available</Text>
-
-        {/* M-Pesa button — only for M-Pesa countries */}
-        {!USE_PLAY_BILLING && showMpesa && (
-          <TouchableOpacity
-            onPress={onMpesa}
-            activeOpacity={0.88}
-            hitSlop={HIT_SLOP}
-            style={hStyles.topUpBtn}
-          >
-            <LinearGradient
-              colors={['#4CAF50', '#2E7D32']}
-              style={hStyles.topUpGrad}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-            >
-              <ArrowUpRight size={rs(16)} color="#fff" />
-              <Text style={hStyles.topUpText}>Top Up with M-Pesa</Text>
-            </LinearGradient>
-          </TouchableOpacity>
-        )}
-
-        {/* Stripe / card button — off on Android, where Google Play Billing is required */}
-        {!USE_PLAY_BILLING && <TouchableOpacity
-          onPress={onStripe}
-          activeOpacity={0.88}
-          hitSlop={HIT_SLOP}
-          style={showMpesa ? hStyles.topUpBtnSecondary : hStyles.topUpBtn}
-        >
-          <LinearGradient
-            colors={showMpesa ? ['#2a2f45', '#1e2535'] : [THEME.primary, '#e8432a']}
-            style={hStyles.topUpGrad}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-          >
-            <CreditCard size={rs(16)} color={showMpesa ? THEME.textSub : '#fff'} />
-            <Text style={[hStyles.topUpText, showMpesa && { color: THEME.textSub }]}>
-              {showMpesa ? 'Pay by Card' : 'Add Coins'}
-            </Text>
-          </LinearGradient>
-        </TouchableOpacity>}
+        <View style={hStyles.premCta}><Text style={hStyles.premCtaText}>Plans</Text></View>
       </LinearGradient>
-    </Animated.View>
+    </TouchableOpacity>
   );
 });
+
+// ─── Pay method picker (after a pack is chosen) ───────────────────────────────
+function methods(showMpesa) {
+  return [
+    ...(showMpesa ? [{ id: 'mpesa', name: 'M-Pesa', logos: ['mpesa'], on: true }] : []),
+    { id: 'card', name: 'Card', logos: ['visa', 'mastercard', 'amex'], on: true },
+    { id: 'paypal', name: 'PayPal', logos: ['paypal'], on: false },
+  ];
+}
+
+const PayMethodSheet = React.memo(({ pack, showMpesa, onPick, onClose }) => (
+  <Modal visible={!!pack} transparent animationType="slide" onRequestClose={onClose}>
+    <Pressable style={hStyles.backdrop} onPress={onClose}>
+      <Pressable style={hStyles.sheet} onPress={() => {}}>
+        <View style={hStyles.grab} />
+        <Text style={hStyles.sheetTitle}>{pack ? `${pack.coins} coins · ${pack.display_price}` : ''}</Text>
+        <Text style={hStyles.sheetSub}>Choose how to pay</Text>
+        {methods(showMpesa).map((m) => (
+          <TouchableOpacity key={m.id} style={[hStyles.method, !m.on && { opacity: 0.5 }]} disabled={!m.on} onPress={() => onPick(m.id)} activeOpacity={0.85}>
+            <View style={{ flex: 1 }}>
+              <Text style={hStyles.methodName}>{m.name}</Text>
+              {!m.on && <Text style={hStyles.methodSoon}>Soon</Text>}
+            </View>
+            <View style={hStyles.logos}>
+              {m.logos.map((l) => (
+                <View key={l} style={hStyles.logo}><SvgXml xml={PAY_LOGOS[l]} width="100%" height="100%" /></View>
+              ))}
+            </View>
+          </TouchableOpacity>
+        ))}
+      </Pressable>
+    </Pressable>
+  </Modal>
+));
 
 const hStyles = StyleSheet.create({
-  wrap: {
-    marginHorizontal: rp(16),
-    marginTop:        rp(8),
-    borderRadius:     rs(20),
-    overflow:         'hidden',
-    borderWidth:      1,
-    borderColor:      THEME.goldBorder,
+  hero: {
+    marginHorizontal: rp(16), marginTop: rp(8), borderRadius: rs(20), alignItems: 'center',
+    paddingVertical: rp(28), borderWidth: 1, borderColor: 'rgba(255,99,74,0.25)',
+  },
+  eyebrow: { color: THEME.textSub, fontSize: rf(10), fontWeight: '700', letterSpacing: 2, marginBottom: rp(8) },
+  balanceRow: { flexDirection: 'row', alignItems: 'center', gap: rs(10) },
+  balance: {
+    color: THEME.gold, fontSize: rf(48), fontWeight: '900', includeFontPadding: false,
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+  },
+  tagline: { color: THEME.text, fontSize: rf(17), fontStyle: 'italic', marginTop: rp(6), fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif' },
+  section: { marginHorizontal: rp(16), marginTop: rp(22) },
+  title: { color: THEME.text, fontSize: rf(15), fontWeight: '700', marginBottom: rp(12) },
+  packs: { flexDirection: 'row', gap: rp(12) },
+  pack: {
+    flex: 1, alignItems: 'center', paddingTop: rp(22), paddingBottom: rp(14), paddingHorizontal: rp(12),
+    borderRadius: rs(18), backgroundColor: THEME.surface, borderWidth: 1, borderColor: THEME.border,
+  },
+  packHot: {
+    borderColor: THEME.primary,
     ...Platform.select({
-      ios:     { shadowColor: THEME.gold, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.15, shadowRadius: 16 },
-      android: { elevation: 8 },
+      ios: { shadowColor: THEME.primary, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.25, shadowRadius: 14 },
+      android: { elevation: 6 },
     }),
   },
-  gradient: {
-    alignItems:        'center',
-    paddingVertical:   rp(28),
-    paddingHorizontal: rp(24),
+  packTag: {
+    position: 'absolute', top: rp(-10), color: '#fff', fontSize: rf(11), fontWeight: '800', overflow: 'hidden',
+    backgroundColor: THEME.primary, paddingHorizontal: rp(10), paddingVertical: rp(3), borderRadius: rs(20),
   },
-  eyebrow: {
-    color:         THEME.textSub,
-    fontSize:      rf(10),
-    fontWeight:    '700',
-    letterSpacing: 2,
-    marginBottom:  rp(8),
+  packCoins: { color: THEME.text, fontSize: rf(38), fontWeight: '900', includeFontPadding: false },
+  packLabel: { color: THEME.textSub, fontSize: rf(13) },
+  packPerk: { color: THEME.primary, fontSize: rf(12), fontWeight: '700', marginTop: rp(6) },
+  packBuy: { alignSelf: 'stretch', alignItems: 'center', marginTop: rp(12), paddingVertical: rp(9), borderRadius: rs(20), backgroundColor: THEME.primary },
+  packPrice: { color: '#fff', fontSize: rf(14), fontWeight: '800' },
+  prem: {
+    flexDirection: 'row', alignItems: 'center', gap: rp(12), padding: rp(16), borderRadius: rs(20),
+    borderWidth: 1, borderColor: 'rgba(251,191,36,0.4)',
   },
-  balanceRow: {
-    flexDirection: 'row',
-    alignItems:    'center',
-    gap:           rs(10),
+  premTitle: { color: THEME.text, fontSize: rf(17), fontWeight: '800' },
+  premSub: { color: THEME.textSub, fontSize: rf(12), marginTop: rp(2) },
+  premCta: { paddingHorizontal: rp(14), paddingVertical: rp(8), borderRadius: rs(20), backgroundColor: THEME.gold },
+  premCtaText: { color: '#1a1200', fontSize: rf(13), fontWeight: '800' },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.6)' },
+  sheet: {
+    backgroundColor: THEME.background, borderTopLeftRadius: rs(24), borderTopRightRadius: rs(24),
+    padding: rp(20), paddingBottom: rp(32), gap: rp(10), borderWidth: 1, borderColor: THEME.border,
   },
-  balance: {
-    color:              THEME.gold,
-    fontSize:           rf(48),
-    fontWeight:         '900',
-    fontFamily:         Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    includeFontPadding: false,
+  grab: { alignSelf: 'center', width: rs(40), height: rs(4), borderRadius: rs(2), backgroundColor: THEME.border, marginBottom: rp(6) },
+  sheetTitle: { color: THEME.text, fontSize: rf(18), fontWeight: '800' },
+  sheetSub: { color: THEME.textSub, fontSize: rf(13), marginBottom: rp(4) },
+  method: {
+    flexDirection: 'row', alignItems: 'center', gap: rp(10), padding: rp(14), borderRadius: rs(14),
+    backgroundColor: THEME.surface, borderWidth: 1, borderColor: THEME.border,
   },
-  balanceSub: {
-    color:        THEME.textSub,
-    fontSize:     rf(13),
-    marginTop:    rp(4),
-    marginBottom: rp(16),
-  },
-  topUpBtn:          { width: '100%', marginBottom: rp(0) },
-  topUpBtnSecondary: { width: '100%', marginTop: rp(8) },
-  topUpGrad: {
-    flexDirection:   'row',
-    alignItems:      'center',
-    justifyContent:  'center',
-    gap:             rs(8),
-    height:          rs(48),
-    borderRadius:    rs(14),
-  },
-  topUpText: { color: '#fff', fontSize: rf(14), fontWeight: '700' },
-});
-
-// ─── Google Play coin packs ───────────────────────────────────────────────────
-const PlayCoinPacks = React.memo(({ onBought }) => {
-  const { showToast } = useToast();
-  const [prices, setPrices] = useState({});
-  const [busy, setBusy] = useState(null);
-
-  useEffect(() => {
-    fetchCoinPrices().then(setPrices).catch(() => {});
-    recoverCoinPurchases().then((n) => { if (n) onBought(); }).catch(() => {});
-  }, [onBought]);
-
-  const buy = useCallback(async (pack) => {
-    setBusy(pack.id);
-    try {
-      await buyCoins(pack.sku);
-      showToast({ type: 'success', message: `${pack.coins} coins added.` });
-      onBought();
-    } catch (e) {
-      if (!isCancelled(e)) showToast({ type: 'error', message: e.message || 'Purchase failed. Try again.' });
-    } finally {
-      setBusy(null);
-    }
-  }, [onBought, showToast]);
-
-  return (
-    <View style={packStyles.wrap}>
-      <Text style={packStyles.title}>Get coins</Text>
-      {COIN_PACKS.map((pack) => (
-        <TouchableOpacity
-          key={pack.id}
-          style={packStyles.row}
-          onPress={() => buy(pack)}
-          disabled={!!busy}
-          activeOpacity={0.85}
-        >
-          <Coins size={rs(20)} color={THEME.gold} />
-          <Text style={packStyles.coins}>{pack.coins} coins</Text>
-          {busy === pack.id
-            ? <ActivityIndicator color={THEME.primary} />
-            : <Text style={packStyles.price}>{prices[pack.sku] || 'Buy'}</Text>}
-        </TouchableOpacity>
-      ))}
-    </View>
-  );
-});
-
-const packStyles = StyleSheet.create({
-  wrap:  { marginHorizontal: rp(16), marginTop: rp(16), gap: rp(8) },
-  title: { color: THEME.text, fontSize: rf(15), fontWeight: '700', marginBottom: rp(2) },
-  row: {
-    flexDirection: 'row', alignItems: 'center', gap: rs(10),
-    padding: rp(14), borderRadius: rs(14), borderWidth: 1, borderColor: THEME.border,
-    backgroundColor: THEME.surface,
-  },
-  coins: { flex: 1, color: THEME.text, fontSize: rf(15), fontWeight: '700' },
-  price: { color: THEME.primary, fontSize: rf(15), fontWeight: '800' },
+  methodName: { color: THEME.text, fontSize: rf(15), fontWeight: '700' },
+  methodSoon: { color: THEME.textSub, fontSize: rf(11), marginTop: rp(2) },
+  logos: { flexDirection: 'row', gap: rp(6) },
+  logo: { width: rs(46), height: rs(30), paddingHorizontal: rp(6), paddingVertical: rp(4), backgroundColor: '#fff', borderRadius: rs(6) },
 });
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
@@ -387,6 +288,8 @@ export default function CoinsScreen({ navigation, route }) {
 
   const [mpesaVisible,  setMpesaVisible]  = useState(false);
   const [stripeVisible, setStripeVisible] = useState(false);
+  const [pack, setPack] = useState(null);       // chosen pack, waiting for a pay method
+  const [packId, setPackId] = useState(null);   // pack handed to the payment sheet
 
   useEffect(() => {
     dispatch(fetchBalance());
@@ -409,8 +312,12 @@ export default function CoinsScreen({ navigation, route }) {
     dispatch(fetchTransactions());
   }, [dispatch]);
 
-  const handleMpesa  = useCallback(() => setMpesaVisible(true),  []);
-  const handleStripe = useCallback(() => setStripeVisible(true), []);
+  const pickMethod = useCallback((m) => {
+    setPackId(pack?.id || null);
+    setPack(null);
+    if (m === 'mpesa') setMpesaVisible(true);
+    else if (m === 'card') setStripeVisible(true);
+  }, [pack]);
 
   const renderTransaction = useCallback(({ item }) => (
     <TransactionRow item={item} />
@@ -429,21 +336,15 @@ export default function CoinsScreen({ navigation, route }) {
           </Text>
         </View>
       )}
-      <WalletHeader
-        balance={balance}
-        geoConfig={geoConfig}
-        onMpesa={handleMpesa}
-        onStripe={handleStripe}
-      />
-      {USE_PLAY_BILLING && <PlayCoinPacks onBought={refreshWallet} />}
+      <WalletHero balance={balance} />
+      <PackGrid packages={geoConfig?.packages} onPick={setPack} />
       <PremiumCard user={user} onPress={() => navigation.navigate('Premium')} />
-      <PayWays showMpesa={geoConfig?.show_mpesa ?? false} />
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Transaction History</Text>
         <Text style={styles.sectionSub}>{transactions.length} records</Text>
       </View>
     </>
-  ), [balance, user, geoConfig, transactions.length, handleMpesa, handleStripe, refreshWallet, knockFor]);
+  ), [balance, user, geoConfig, transactions.length, knockFor, navigation]);
 
   const ListEmpty = useMemo(() => (
     <View style={styles.emptyWrap}>
@@ -489,23 +390,22 @@ export default function CoinsScreen({ navigation, route }) {
         updateCellsBatchingPeriod={50}
       />
 
-      {/* M-Pesa sheet — only mounts for M-Pesa countries */}
-      {!USE_PLAY_BILLING && geoConfig?.show_mpesa && (
+      <PayMethodSheet pack={pack} showMpesa={!!geoConfig?.show_mpesa} onPick={pickMethod} onClose={() => setPack(null)} />
+
+      {geoConfig?.show_mpesa && (
         <MpesaPaymentSheet
           visible={mpesaVisible}
-          onClose={() => setMpesaVisible(false)}
+          onClose={() => { setMpesaVisible(false); refreshWallet(); }}
           packages={geoConfig.packages}
+          initialPackage={packId}
         />
       )}
-
-      {/* Stripe sheet — always available */}
-      {!USE_PLAY_BILLING && (
-        <StripePaymentSheet
-          visible={stripeVisible}
-          onClose={() => setStripeVisible(false)}
-          packages={geoConfig?.packages}
-        />
-      )}
+      <StripePaymentSheet
+        visible={stripeVisible}
+        onClose={() => { setStripeVisible(false); refreshWallet(); }}
+        packages={geoConfig?.packages}
+        initialPackage={packId}
+      />
     </SafeAreaView>
   );
 }

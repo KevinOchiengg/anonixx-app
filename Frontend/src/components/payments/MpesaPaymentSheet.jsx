@@ -285,7 +285,7 @@ const FailedView = React.memo(({ onRetry, onClose }) => {
 });
 
 // ─── Main Sheet ───────────────────────────────────────────────
-export default function MpesaPaymentSheet({ visible, onClose, packages }) {
+export default function MpesaPaymentSheet({ visible, onClose, packages, initialPackage }) {
   // Use geo-priced packages when available, fall back to KES defaults
   const COIN_PACKAGES = useMemo(
     () => (packages?.length ? packages : FALLBACK_PACKAGES),
@@ -312,6 +312,7 @@ export default function MpesaPaymentSheet({ visible, onClose, packages }) {
   // ─── Animate in/out ──────────────────────────────────────────
   useEffect(() => {
     if (visible) {
+      if (initialPackage) setSelectedPackage(initialPackage);
       setStep('select');
       dispatch(clearPaymentState());
       Animated.parallel([

@@ -1,12 +1,13 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Crown } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import AppShell from "./AppShell";
 import "@/app/money.css";
 
-/** Coins and plans, priced for the visitor's country (GET /geo/config). M-Pesa checkout only
- * where M-Pesa exists; everywhere else prices show in USD and buying happens in the app. */
+/** Coins and Premium, priced for the visitor's country (GET /geo/config). Payment options appear
+ * after a pack or plan is picked; M-Pesa only where it exists. */
 type Pack = { id: string; coins: number; label: string; tag: string | null; display_price: string; kes?: number };
 type Plan = { id: string; label: string; days: number; kes: number; usd_display?: string; save?: string | null };
 
@@ -18,6 +19,7 @@ function Inner() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [mpesa, setMpesa] = useState(false);
   const [buying, setBuying] = useState<Buying | null>(null);
+  const [method, setMethod] = useState<Method["id"] | null>(null);
   const [phone, setPhone] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "waiting" | "done" | "failed">("idle");
   const [msg, setMsg] = useState("");
@@ -85,78 +87,69 @@ function Inner() {
   function close() {
     if (timer.current) window.clearTimeout(timer.current);
     setBuying(null);
+    setMethod(null);
     setState("idle");
     setMsg("");
   }
 
   return (
-    <div className="pad">
-      <div className="balance">
+    <div className="pad cx">
+      <section className="cx-hero">
         <span>Your coins</span>
         <strong>{user?.coin_balance ?? 0}</strong>
-      </div>
+        <p>Coins open doors.</p>
+      </section>
 
-      <h2 className="sec">Buy coins</h2>
-      <div className="cards">
+      <h2 className="sec">Get coins</h2>
+      <div className="cx-packs">
         {packs.map((p) => (
-          <button key={p.id} className="card" onClick={() => setBuying({ kind: "coins", id: p.id, title: `${p.coins} coins`, price: p.display_price })}>
+          <button key={p.id} className={`cx-pack${p.tag ? " hot" : ""}`} onClick={() => setBuying({ kind: "coins", id: p.id, title: `${p.coins} coins`, price: p.display_price })}>
             {p.tag ? <em>{p.tag}</em> : null}
-            <strong>{p.coins} coins</strong>
-            <span>{p.display_price}</span>
+            <strong>{p.coins}</strong>
+            <span>coins</span>
+            <small>{perk(p.coins)}</small>
+            <b>{p.display_price}</b>
           </button>
         ))}
       </div>
 
       {plans.length ? (
-        <>
-          <h2 className="sec" id="premium">Premium</h2>
-          {user?.is_premium ? (
-            <div className="prem-status on">
-              <b>You&apos;re premium</b>
-              <small>{user.premium_until ? `Active until ${new Date(user.premium_until).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}` : "Active"}. Buying a plan extends it.</small>
+        <section className="cx-prem" id="premium">
+          <div className="cx-prem-head">
+            <Crown size={22} strokeWidth={2} aria-hidden />
+            <div>
+              <b>{user?.is_premium ? "You're premium" : "Go unlimited"}</b>
+              <small>{user?.is_premium && user.premium_until ? `Until ${new Date(user.premium_until).toLocaleDateString(undefined, { day: "numeric", month: "long" })}. A new plan adds time.` : "Post and link up free. No coins needed."}</small>
             </div>
-          ) : (
-            <div className="prem-status"><b>Post and link up without coins</b><small>Pick a plan below.</small></div>
-          )}
-          <div className="cards">
-            {plans.map((p) => (
-              <button key={p.id} className="card wide" onClick={() => setBuying({ kind: "premium", id: p.id, title: `Subscription, ${p.label}`, price: planPrice(p) })}>
-                <strong>{p.label}</strong>
-                <span>{planPrice(p)}</span>
-                <small>Posting and link-ups free for {p.days} days</small>
-                {p.save ? <span className="plan-save">{p.save}</span> : null}
-              </button>
-            ))}
           </div>
-        </>
+          {plans.map((p) => (
+            <button key={p.id} className="cx-plan" onClick={() => setBuying({ kind: "premium", id: p.id, title: `Premium, ${p.label}`, price: planPrice(p) })}>
+              <span className="grow"><b>{p.label}</b><small>{p.days} days</small></span>
+              {p.save ? <em>{p.save}</em> : null}
+              <strong>{planPrice(p)}</strong>
+            </button>
+          ))}
+        </section>
       ) : null}
-
-      <h2 className="sec">Ways to pay</h2>
-      <ul className="rows links pay-ways">
-        {payWays(mpesa).map((w) => (
-          <li key={w.name}>
-            <div className="row-item">
-              <span className="grow">
-                <b>{w.name}</b>
-                <span className="pay-logos">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {w.logos.map((l) => <img key={l} src={`/pay/${l}.svg`} alt={LOGO_ALT[l]} />)}
-                </span>
-              </span>
-              {w.on ? null : <span className="soon">Soon</span>}
-            </div>
-          </li>
-        ))}
-      </ul>
 
       {buying ? (
         <div className="sheet-back" onClick={close}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <h3>{buying.title} · {buying.price}</h3>
-            {!mpesa ? (
+            {method === null ? (
               <>
-                <p>Buy in the app. Same account, same coins here.</p>
-                <div className="row"><button className="pill ghost" onClick={close}>Close</button></div>
+                <p className="muted small">Choose how to pay</p>
+                <div className="cx-methods">
+                  {methods(mpesa).map((m) => (
+                    <button key={m.id} type="button" className="cx-method" disabled={!m.on} onClick={() => setMethod(m.id)}>
+                      <span className="grow"><b>{m.name}</b>{m.note ? <small>{m.note}</small> : null}</span>
+                      <span className="pay-logos">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {m.logos.map((l) => <img key={l} src={`/pay/${l}.svg`} alt={LOGO_ALT[l]} />)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </>
             ) : state === "idle" || state === "sending" ? (
               <form onSubmit={pay} className="form">
@@ -164,6 +157,7 @@ function Inner() {
                   <input inputMode="tel" required placeholder="07XX XXX XXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
                 </label>
                 <button className="btn" disabled={state === "sending"}>{state === "sending" ? "Sending…" : "Send M-Pesa prompt"}</button>
+                <button type="button" className="pill ghost" onClick={() => setMethod(null)}>Back</button>
               </form>
             ) : (
               <>
@@ -183,16 +177,26 @@ function Inner() {
   );
 }
 
-type PayWay = { name: string; logos: string[]; on: boolean };
+// What a pack buys, in the things people actually do.
+const POST_COST = 3;
+const LINKUP_COST = 6;
+function perk(coins: number): string {
+  const links = Math.floor(coins / LINKUP_COST);
+  if (links > 0) return `${links} link up${links > 1 ? "s" : ""}`;
+  const posts = Math.floor(coins / POST_COST);
+  return `${posts} post${posts > 1 ? "s" : ""}`;
+}
+
+type Method = { id: "mpesa" | "card" | "paypal"; name: string; logos: string[]; on: boolean; note?: string };
 
 const LOGO_ALT: Record<string, string> = { mpesa: "M-Pesa", visa: "Visa", mastercard: "Mastercard", amex: "American Express", paypal: "PayPal" };
 
-// M-Pesa shows only where it's offered; the rest are listed ahead of launch.
-function payWays(mpesa: boolean): PayWay[] {
+// M-Pesa shows only where it's offered. Card works in the app; on the website it's coming.
+function methods(mpesa: boolean): Method[] {
   return [
-    ...(mpesa ? [{ name: "M-Pesa", logos: ["mpesa"], on: true }] : []),
-    { name: "Card", logos: ["visa", "mastercard", "amex"], on: false },
-    { name: "PayPal", logos: ["paypal"], on: false },
+    ...(mpesa ? [{ id: "mpesa" as const, name: "M-Pesa", logos: ["mpesa"], on: true }] : []),
+    { id: "card", name: "Card", logos: ["visa", "mastercard", "amex"], on: false, note: "In the app now. Here soon." },
+    { id: "paypal", name: "PayPal", logos: ["paypal"], on: false, note: "Soon" },
   ];
 }
 

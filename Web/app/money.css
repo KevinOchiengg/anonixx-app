@@ -47,3 +47,41 @@
 .ad-meter i { display: block; height: 100%; background: var(--rose); }
 .ad-item p { margin: 0; font-variant-numeric: tabular-nums; }
 .see-all { display: block; width: fit-content; margin: 10px auto 0; }
+
+/* Coins & Premium */
+.cx-hero { display: grid; justify-items: center; gap: 2px; padding: 28px 16px; border-radius: 20px; text-align: center;
+  background: radial-gradient(circle at 50% 0%, rgba(255,99,74,0.28), transparent 70%), var(--surface); border: 1px solid var(--line); }
+.cx-hero span { font-size: 12px; font-weight: 700; letter-spacing: 0.9px; text-transform: uppercase; color: var(--muted); }
+.cx-hero strong { font-size: 56px; line-height: 1.05; color: var(--gold); }
+.cx-hero p { margin: 4px 0 0; font-family: var(--font-serif); font-style: italic; font-size: 18px; color: var(--fg); }
+.cx-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.cx-pack { position: relative; display: grid; justify-items: center; gap: 2px; padding: 22px 12px 14px; border-radius: 18px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); color: var(--fg); font: inherit; transition: transform 0.15s, border-color 0.15s; }
+.cx-pack:hover { transform: translateY(-2px); border-color: rgba(255,99,74,0.5); }
+.cx-pack.hot { border-color: var(--rose); box-shadow: 0 10px 30px rgba(255,99,74,0.18); }
+.cx-pack em { position: absolute; top: -10px; font-style: normal; font-size: 11px; font-weight: 800; color: #fff; background: var(--rose); padding: 3px 10px; border-radius: 999px; }
+.cx-pack strong { font-size: 40px; line-height: 1; }
+.cx-pack span { font-size: 13px; color: var(--muted); }
+.cx-pack small { margin-top: 6px; font-size: 12px; color: var(--rose); font-weight: 700; }
+.cx-pack b { margin-top: 10px; width: 100%; padding: 9px 0; border-radius: 999px; background: var(--rose); color: #fff; font-size: 14px; }
+.cx-prem { display: grid; gap: 10px; margin-top: 26px; padding: 16px; border-radius: 20px;
+  background: linear-gradient(160deg, rgba(251,191,36,0.14), rgba(255,99,74,0.08) 60%, transparent), var(--surface); border: 1px solid rgba(251,191,36,0.35); }
+.cx-prem-head { display: flex; gap: 12px; align-items: center; color: var(--gold); }
+.cx-prem-head div { display: grid; gap: 2px; }
+.cx-prem-head b { font-size: 18px; color: var(--fg); }
+.cx-prem-head small { color: var(--muted); }
+.cx-plan { display: flex; align-items: center; gap: 10px; padding: 14px; border-radius: 14px; cursor: pointer; text-align: left;
+  background: rgba(0,0,0,0.25); border: 1px solid var(--line); color: var(--fg); font: inherit; }
+.cx-plan:hover { border-color: rgba(251,191,36,0.6); }
+.cx-plan .grow { display: grid; gap: 2px; }
+.cx-plan small { color: var(--muted); font-size: 12px; }
+.cx-plan em { font-style: normal; font-size: 11px; font-weight: 800; color: var(--ok); }
+.cx-plan strong { font-size: 15px; color: var(--gold); }
+.cx-methods { display: grid; gap: 8px; margin-top: 8px; }
+.cx-method { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; cursor: pointer; text-align: left;
+  background: var(--surface); border: 1px solid var(--line); color: var(--fg); font: inherit; }
+.cx-method:not(:disabled):hover { border-color: var(--rose); }
+.cx-method:disabled { opacity: 0.5; cursor: default; }
+.cx-method .grow { display: grid; gap: 2px; }
+.cx-method small { color: var(--muted); font-size: 12px; }
+.cx-method .pay-logos { margin-top: 0; }
