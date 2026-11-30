@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from datetime import datetime, timezone, timedelta
 from typing import Optional
 from bson import ObjectId
+from pymongo import ReturnDocument
 
 from app.database import get_database
 from app.dependencies import get_current_user_id, get_optional_user_id
@@ -38,7 +39,7 @@ class AdCreate(BaseModel):
 
 PLATFORMS        = {"web", "app"}
 DAILY_CAP        = 3                   # times one person sees the same ad per day
-EVENT_TYPES      = {"seen", "tap", "hide", "like", "unlike"}
+EVENT_TYPES      = {"seen", "tap", "hide", "like", "unlike", "share"}
 DEFAULT_CTA      = "Check it out"
 
 # Member ads ("campaigns"): paid per view from a budget held up front.
@@ -70,6 +71,8 @@ def format_ad(ad: dict) -> dict:
         "cover_url":  ad.get("cover_url"),
         "link_url":   ad["link_url"],
         "cta":        ad.get("cta") or DEFAULT_CTA,
+        "advertiser_name":   ad.get("advertiser_name"),
+        "advertiser_avatar": ad.get("advertiser_avatar"),
         "adult":      bool(ad.get("adult")),
         "ad_type":    ad.get("ad_type", "sponsored"),
         "status":     ad.get("status", "approved"),
@@ -255,8 +258,66 @@ async def list_active_ads(
         if skip:
             query["_id"] = {"$nin": skip}
 
-    cursor = db["feed_ads"].find(query).sort("created_at", -1).limit(limit)
-    return {"ads": [format_ad(a) async for a in cursor]}
+    ads = await db["feed_ads"].find(query).sort("created_at", -1).limit(limit).to_list(limit)
+    return {"ads": await _for_feed(db, ads, viewer)}
+
+
+async def _thread_id(db, ad: dict) -> str:
+    """An ad's comments live on a hidden drop with no owner, so the drop comment endpoints
+    (replies, GIFs, voice notes, likes) serve ads too. Made the first time the ad is shown."""
+    if ad.get("thread_id"):
+        return ad["thread_id"]
+    res = await db["drops"].insert_one({
+        "ad_id": str(ad["_id"]), "kind": "ad_thread", "is_active": False,
+        "confession": "", "thread_count": 0, "created_at": now_utc(),
+    })
+    tid = str(res.inserted_id)
+    won = await db["feed_ads"].find_one_and_update(
+        {"_id": ad["_id"], "thread_id": {"$exists": False}}, {"$set": {"thread_id": tid}},
+        projection={"thread_id": 1}, return_document=ReturnDocument.AFTER,
+    )
+    if won:
+        return tid
+    await db["drops"].delete_one({"_id": res.inserted_id})   # another request made it first
+    return (await db["feed_ads"].find_one({"_id": ad["_id"]}, {"thread_id": 1}))["thread_id"]
+
+
+async def _for_feed(db, ads: list, viewer: Optional[str]) -> list:
+    """Feed ads like drops: who it's from, likes, comments and shares."""
+    if not ads:
+        return []
+    ids = [str(a["_id"]) for a in ads]
+    counts = {(r["_id"]["a"], r["_id"]["t"]): r["n"] for r in await db["ad_events"].aggregate([
+        {"$match": {"ad_id": {"$in": ids}, "type": {"$in": ["like", "share"]}}},
+        {"$group": {"_id": {"a": "$ad_id", "t": "$type"}, "n": {"$sum": 1}}},
+    ]).to_list(None)}
+    liked = set(await db["ad_events"].distinct("ad_id", {"ad_id": {"$in": ids}, "viewer": viewer, "type": "like"})) if viewer else set()
+
+    thread_ids = [await _thread_id(db, a) for a in ads]
+    threads = {str(d["_id"]): d.get("thread_count", 0) async for d in db["drops"].find(
+        {"_id": {"$in": [ObjectId(t) for t in thread_ids]}}, {"thread_count": 1})}
+
+    # A member's ad shows the member's own name and picture.
+    members = [ObjectId(a["created_by"]) for a in ads if a.get("ad_type") == "sponsored" and ObjectId.is_valid(a.get("created_by") or "")]
+    people = {str(u["_id"]): u async for u in db["users"].find(
+        {"_id": {"$in": members}}, {"anonymous_name": 1, "avatar_url": 1, "gender": 1})} if members else {}
+
+    out = []
+    for a, tid in zip(ads, thread_ids):
+        aid, member = str(a["_id"]), people.get(a.get("created_by"))
+        out.append({
+            **format_ad(a),
+            "advertiser_name":   (member or {}).get("anonymous_name") or a.get("advertiser_name") or "Anonixx",
+            "advertiser_avatar": (member or {}).get("avatar_url") if member else a.get("advertiser_avatar"),
+            "advertiser_gender": (member or {}).get("gender") if member else None,
+            "advertiser_id":     a.get("created_by") if member else None,
+            "thread_id":      tid,
+            "likes_count":    counts.get((aid, "like"), 0),
+            "comments_count": threads.get(tid, 0),
+            "shares_count":   counts.get((aid, "share"), 0),
+            "liked":          aid in liked,
+        })
+    return out
 
 
 class AdEvent(BaseModel):
@@ -388,6 +449,8 @@ class AdminAdBody(BaseModel):
     media_type: str = "image"
     cover_url:  Optional[str] = None
     cta:        Optional[str] = Field(None, max_length=30)
+    advertiser_name:   Optional[str] = Field(None, max_length=40)
+    advertiser_avatar: Optional[str] = Field(None, max_length=2000)
     adult:      bool = False
     platforms:  list[str] = []
     countries:  list[str] = []
@@ -403,6 +466,8 @@ class AdminAdPatch(BaseModel):
     media_type: Optional[str] = None
     cover_url:  Optional[str] = None
     cta:        Optional[str] = Field(None, max_length=30)
+    advertiser_name:   Optional[str] = Field(None, max_length=40)
+    advertiser_avatar: Optional[str] = Field(None, max_length=2000)
     adult:      Optional[bool] = None
     platforms:  Optional[list[str]] = None
     countries:  Optional[list[str]] = None
@@ -428,8 +493,9 @@ def _clean_ad(fields: dict) -> dict:
         out["platforms"] = sorted({p for p in out["platforms"] if p in PLATFORMS})
     if out.get("countries") is not None:
         out["countries"] = sorted({c.strip() for c in out["countries"] if isinstance(c, str) and c.strip()})[:50]
-    if "cta" in out:
-        out["cta"] = (out["cta"] or "").strip() or None
+    for k in ("cta", "advertiser_name", "advertiser_avatar"):
+        if k in out:
+            out[k] = (out[k] or "").strip() or None
     for k in ("starts_at", "ends_at"):
         v = out.get(k)
         if isinstance(v, datetime) and v.tzinfo is None:
@@ -444,7 +510,7 @@ async def _stats(db, ids: list) -> dict:
         {"$match": {"ad_id": {"$in": ids}}},
         {"$group": {"_id": {"a": "$ad_id", "t": "$type"}, "n": {"$sum": 1}}},
     ]).to_list(None)
-    out: dict = {i: {"seen": 0, "tap": 0, "hide": 0, "like": 0} for i in ids}
+    out: dict = {i: {"seen": 0, "tap": 0, "hide": 0, "like": 0, "share": 0} for i in ids}
     for r in rows:
         if r["_id"]["t"] in out.get(r["_id"]["a"], {}):
             out[r["_id"]["a"]][r["_id"]["t"]] = r["n"]
@@ -456,6 +522,8 @@ async def list_all_ads(admin_id: str = Depends(require_super_admin), db = Depend
     """Every ad with its numbers: views, taps, tap rate, likes, hides."""
     ads = await db["feed_ads"].find({"status": {"$ne": "rejected"}}).sort("created_at", -1).limit(200).to_list(200)
     stats = await _stats(db, [str(a["_id"]) for a in ads])
+    tids = [ObjectId(a["thread_id"]) for a in ads if ObjectId.is_valid(a.get("thread_id") or "")]
+    comments = {str(d["_id"]): d.get("thread_count", 0) async for d in db["drops"].find({"_id": {"$in": tids}}, {"thread_count": 1})} if tids else {}
     now = now_utc()
     out = []
     for a in ads:
@@ -470,7 +538,8 @@ async def list_all_ads(admin_id: str = Depends(require_super_admin), db = Depend
             "starts_at": _iso(a.get("starts_at")),
             "active":    a.get("active", True) is not False,
             "ended":     bool(exp and exp <= now),
-            "views": st["seen"], "taps": st["tap"], "likes": st["like"], "hides": st["hide"],
+            "views": st["seen"], "taps": st["tap"], "likes": st["like"], "hides": st["hide"], "shares": st["share"],
+            "comments": comments.get(a.get("thread_id"), 0),
             "tap_rate": round(st["tap"] / st["seen"] * 100, 1) if st["seen"] else 0.0,
         })
     return {"ads": out}
@@ -509,6 +578,9 @@ async def delete_admin_ad(ad_id: str, admin_id: str = Depends(require_super_admi
         if refund:
             await credit_coins(db=db, user_id=ad["created_by"], amount=refund, reason="feed_ad_refund",
                                description="Ad removed by Anonixx, unused budget", meta={"ad_id": ad_id})
+    if ad.get("thread_id") and ObjectId.is_valid(ad["thread_id"]):
+        await db["drops"].delete_one({"_id": ObjectId(ad["thread_id"]), "kind": "ad_thread"})
+        await db["drop_threads"].delete_many({"drop_id": ad["thread_id"]})
     await audit(db, admin_id, "ad.delete", "ad", ad_id)
     return {"id": ad_id, "deleted": True, "refunded": refund}
 

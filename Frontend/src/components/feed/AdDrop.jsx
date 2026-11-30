@@ -1,17 +1,22 @@
-/** A feed ad that scrolls like a drop (web twin: Web/components/AdDrop.tsx): full-screen media,
- * an "Ad" label, the caption, one button. Taps go through /ads/{id}/go so they're counted;
- * views, likes and hides are counted too. */
-import React, { useEffect, useRef, useState } from 'react';
-import { Image, Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+/** A feed ad that scrolls like a drop (web twin: Web/components/AdDrop.tsx): full-screen media, the
+ * advertiser on the rail, likes, comments and shares, the caption with a "Sponsored" tag and a
+ * full-width button. Hold for "Not interested". Taps go through /ads/{id}/go so they're counted. */
+import React, { useEffect, useRef } from 'react';
+import { Image, Linking, Pressable, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { EyeOff, Heart, Megaphone } from 'lucide-react-native';
+import { ChevronRight, Heart, MessageSquareMore, Share2 } from 'lucide-react-native';
 import { API_BASE_URL } from '../../config/api';
 import { getDeviceId } from '../../utils/deviceId';
 import { splitHook } from '../../utils/captionHook';
+import { confirm } from '../../utils/confirm';
 import { T } from '../../utils/theme';
-import { rf, rp, rs, HIT_SLOP } from '../../utils/responsive';
+import { rf, rp, rs } from '../../utils/responsive';
+import AuthorAvatar from '../common/AuthorAvatar';
+import { ActionBtn, RAIL_TINTS } from './RailButtons';
+
+const LOGO = require('../../../assets/icon.png');
 
 export async function adHeaders() {
   const [token, device] = await Promise.all([AsyncStorage.getItem('token'), getDeviceId().catch(() => null)]);
@@ -28,8 +33,10 @@ async function track(id, type) {
   } catch { /* offline: the count is skipped */ }
 }
 
+const external = (ad) => /^https?:\/\//.test(ad.link_url);
+
 async function open(ad) {
-  if (/^https?:\/\//.test(ad.link_url)) {
+  if (external(ad)) {
     const device = await getDeviceId().catch(() => '');
     Linking.openURL(`${API_BASE_URL}/api/v1/ads/${ad.id}/go?v=${encodeURIComponent(device || '')}`).catch(() => {});
     return;
@@ -44,63 +51,107 @@ function AdVideo({ uri, playing }) {
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />;
 }
 
-export default function AdDrop({ ad, isActive, onHide, bottomInset = 0, topInset = 0 }) {
-  const [liked, setLiked] = useState(false);
+export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topInset = 0 }) {
   const counted = useRef(false);
   const parts = splitHook(ad.title);
+  const name = ad.advertiser_name || 'Anonixx';
 
   useEffect(() => {
     if (isActive && !counted.current) { counted.current = true; track(ad.id, 'seen'); }
   }, [isActive, ad.id]);
 
-  const like = () => setLiked((was) => { track(ad.id, was ? 'unlike' : 'like'); return !was; });
+  const like = () => {
+    const on = !ad.liked;
+    track(ad.id, on ? 'like' : 'unlike');
+    onPatch?.(ad.id, { liked: on, likes_count: Math.max(0, (ad.likes_count || 0) + (on ? 1 : -1)) });
+  };
+
+  const share = async () => {
+    const url = external(ad) ? `${API_BASE_URL}/api/v1/ads/${ad.id}/go` : ad.link_url;
+    try {
+      const r = await Share.share({ message: url, url });
+      if (r.action === Share.sharedAction) {
+        track(ad.id, 'share');
+        onPatch?.(ad.id, { shares_count: (ad.shares_count || 0) + 1 });
+      }
+    } catch { /* share sheet closed */ }
+  };
+
+  const menu = async () => {
+    const hide = await confirm({ title: `Sponsored by ${name}`, confirmLabel: 'Not interested', cancelLabel: 'Cancel' });
+    if (hide) { track(ad.id, 'hide'); onHide?.(ad.id); }
+  };
+
   const cover = ad.media_type === 'video' ? ad.cover_url : ad.media_url;
+  const avatarSize = rs(40);
 
   return (
-    <View style={st.slide} accessibilityLabel="Ad">
+    <Pressable style={st.slide} onLongPress={menu} delayLongPress={450} accessibilityLabel={`Sponsored by ${name}`}>
       {ad.media_type === 'video' && ad.media_url ? (
         <AdVideo uri={ad.media_url} playing={isActive} />
       ) : cover ? (
         <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" />
       ) : null}
-      <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(5,7,12,0.85)']} style={st.shade} />
+      <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.45)', 'transparent']} style={[st.shadeTop, { height: topInset + rp(80) }]} />
+      <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0.82)']} style={st.shade} />
 
-      <View style={[st.tag, { top: topInset + rp(8) }]}>
-        <Megaphone size={rs(13)} color="#fff" strokeWidth={2} />
-        <Text style={st.tagText}>AD</Text>
+      <View style={st.rail}>
+        <TouchableOpacity onPress={() => open(ad)} activeOpacity={0.8} accessibilityLabel={`Open ${name}`}>
+          <View style={[st.avatar, { width: avatarSize, height: avatarSize, borderRadius: avatarSize / 2 }]}>
+            {ad.advertiser_avatar || ad.advertiser_id ? (
+              <AuthorAvatar uri={ad.advertiser_avatar} seed={ad.advertiser_id || ad.id} name={name} gender={ad.advertiser_gender} />
+            ) : (
+              <Image source={LOGO} style={StyleSheet.absoluteFill} />
+            )}
+          </View>
+        </TouchableOpacity>
+        <ActionBtn
+          tint="like" active={!!ad.liked} count={ad.likes_count || 0} onPress={like}
+          icon={<Heart size={28} color="#fff" fill={ad.liked ? T.primary : 'none'} />}
+        />
+        <ActionBtn tint="comment" count={ad.comments_count || 0} onPress={() => onComment?.(ad)} icon={<MessageSquareMore size={28} color="#fff" />} />
+        <ActionBtn tint="share" count={ad.shares_count || 0} onPress={share} icon={<Share2 size={28} color="#fff" />} />
       </View>
 
-      <View style={[st.rail, { bottom: bottomInset + rs(150) }]}>
-        <TouchableOpacity style={st.railBtn} onPress={like} hitSlop={HIT_SLOP} accessibilityLabel="Like">
-          <Heart size={rs(22)} color={liked ? T.primary : '#fff'} fill={liked ? T.primary : 'none'} strokeWidth={2} />
+      <View style={st.foot}>
+        <TouchableOpacity onPress={() => open(ad)} activeOpacity={0.8}>
+          <Text style={st.name} numberOfLines={1}>{name}</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={st.railBtn} onPress={() => { track(ad.id, 'hide'); onHide?.(ad.id); }} hitSlop={HIT_SLOP} accessibilityLabel="Not interested">
-          <EyeOff size={rs(22)} color="#fff" strokeWidth={2} />
-        </TouchableOpacity>
-      </View>
-
-      <View style={[st.foot, { bottom: bottomInset + rs(40) }]}>
-        <Text style={st.cap} numberOfLines={5}>
-          {parts ? <><Text style={st.hook}>{parts.hook}{'\n'}</Text>{parts.rest}</> : ad.title}
+        <Text style={st.cap} numberOfLines={3}>
+          {parts ? <><Text style={st.hook}>{parts.hook}{parts.rest ? '\n' : ''}</Text>{parts.rest}</> : ad.title}
         </Text>
-        <TouchableOpacity style={st.btn} onPress={() => open(ad)} activeOpacity={0.85}>
-          <Text style={st.btnText}>{ad.cta || 'Check it out'}</Text>
+        <View style={st.tag}><Text style={st.tagText}>Sponsored</Text></View>
+        <TouchableOpacity style={st.cta} onPress={() => open(ad)} activeOpacity={0.85}>
+          <Text style={st.ctaText} numberOfLines={1}>{ad.cta || 'Check it out'}</Text>
+          <ChevronRight size={rs(20)} color="#fff" strokeWidth={2.4} />
         </TouchableOpacity>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
 const st = StyleSheet.create({
   slide: { flex: 1, backgroundColor: T.background, overflow: 'hidden' },
-  shade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '55%' },
-  tag: { position: 'absolute', left: rp(16), flexDirection: 'row', alignItems: 'center', gap: rp(6), paddingHorizontal: rp(11), paddingVertical: rp(5), borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.55)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
-  tagText: { color: '#fff', fontSize: rf(12), fontWeight: '800', letterSpacing: 0.8 },
-  rail: { position: 'absolute', right: rp(12), gap: rp(14) },
-  railBtn: { width: rs(46), height: rs(46), borderRadius: rs(23), alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
-  foot: { position: 'absolute', left: rp(16), right: rs(72), gap: rp(12) },
-  cap: { color: '#fff', fontSize: rf(15), lineHeight: rf(21) },
-  hook: { fontFamily: 'PlayfairDisplay-Italic', fontSize: rf(18), lineHeight: rf(24) },
-  btn: { alignSelf: 'flex-start', paddingHorizontal: rp(22), paddingVertical: rp(12), borderRadius: 999, backgroundColor: T.primary },
-  btnText: { color: '#fff', fontSize: rf(15), fontWeight: '800' },
+  shadeTop: { position: 'absolute', left: 0, right: 0, top: 0 },
+  shade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 340 },
+  rail: {
+    position: 'absolute', right: 10, bottom: 14, width: 54, alignItems: 'center', gap: 16, zIndex: 10,
+    paddingVertical: 10, borderRadius: 28, backgroundColor: 'rgba(10,12,20,0.42)',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
+  },
+  avatar: {
+    borderWidth: 1.5, borderColor: RAIL_TINTS.avatar.line, overflow: 'hidden',
+    backgroundColor: 'rgba(10,12,18,0.5)', marginBottom: rp(2),
+  },
+  foot: { position: 'absolute', left: rp(14), right: 78, bottom: rp(18) },
+  name: { color: '#fff', fontSize: rf(16), fontWeight: '800', marginBottom: rp(4), textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
+  cap: { color: 'rgba(246,230,236,0.92)', fontSize: rf(15), lineHeight: rf(21) },
+  hook: { fontFamily: 'Fraunces-SemiBoldItalic', fontSize: rf(17), lineHeight: rf(23), color: '#fff' },
+  tag: { alignSelf: 'flex-start', marginTop: rp(8), paddingHorizontal: rp(7), paddingVertical: rp(2), borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.18)' },
+  tagText: { color: 'rgba(255,255,255,0.9)', fontSize: rf(11.5), fontWeight: '700', letterSpacing: 0.2 },
+  cta: {
+    marginTop: rp(12), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: rp(16), paddingVertical: rp(12), borderRadius: 8, backgroundColor: T.primary,
+  },
+  ctaText: { flex: 1, color: '#fff', fontSize: rf(15), fontWeight: '800' },
 });

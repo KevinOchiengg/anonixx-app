@@ -1,56 +1,84 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
-import Image from "next/image";
+/* eslint-disable @next/next/no-img-element -- thumbnails from any host */
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Eye, Megaphone, Pause, Pencil, Play, Plus, Trash2, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { uploadFile } from "@/lib/upload";
 import { Badge, fmtDate } from "@/components/admin/bits";
-import AdminMedia from "@/components/admin/AdminMedia";
+import AdPreview from "@/components/admin/AdPreview";
 import { askConfirm } from "@/lib/confirm";
 
 type Ad = {
   id: string; title: string; media_url: string | null; media_type: string; cover_url?: string | null; link_url: string;
-  cta?: string; adult?: boolean; platforms?: string[]; countries?: string[]; starts_at?: string | null;
+  cta?: string; advertiser_name?: string | null; advertiser_avatar?: string | null; adult?: boolean;
+  platforms?: string[]; countries?: string[]; starts_at?: string | null;
   ad_type: string; status: string; expires_at: string | null; created_at: string;
-  active?: boolean; ended?: boolean; views?: number; taps?: number; likes?: number; hides?: number; tap_rate?: number;
+  active?: boolean; ended?: boolean; views?: number; taps?: number; likes?: number; hides?: number;
+  comments?: number; shares?: number; tap_rate?: number;
 };
 
-const BLANK = { title: "", link_url: "", cta: "", adult: false, web: true, app: true, countries: "", starts_at: "", ends_at: "" };
+type Draft = {
+  title: string; advertiser_name: string; link_url: string; cta: string; countries: string;
+  starts_at: string; ends_at: string; web: boolean; app: boolean; adult: boolean;
+  media_url: string | null; media_type: string; logo: string | null;
+};
 
-function Media({ ad }: { ad: Ad }) {
-  if (!ad.media_url) return null;
-  if (ad.media_type === "image" || ad.media_type === "gif") return <Image src={ad.media_url} alt="" className="adm-cover" width={800} height={450} sizes="100vw" />;
-  return <AdminMedia media={{ media_type: ad.media_type, media_url: ad.media_url, images: null, cover_url: ad.cover_url ?? null }} open />;
-}
+const TABS = ["all", "running", "paused", "ended", "review"] as const;
+type Tab = (typeof TABS)[number];
 
-function NewAd({ onDone }: { onDone: () => void }) {
-  const [f, setF] = useState(BLANK);
+const local = (iso?: string | null) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
+
+const draftOf = (ad?: Ad): Draft => ({
+  title: ad?.title || "", advertiser_name: ad?.advertiser_name || "", link_url: ad?.link_url || "", cta: ad?.cta || "",
+  countries: (ad?.countries || []).join(", "), starts_at: local(ad?.starts_at), ends_at: local(ad?.expires_at),
+  web: !ad?.platforms?.length || ad.platforms.includes("web"), app: !ad?.platforms?.length || ad.platforms.includes("app"),
+  adult: !!ad?.adult, media_url: ad?.media_url || null, media_type: ad?.media_type || "image", logo: ad?.advertiser_avatar || null,
+});
+
+const stateOf = (ad: Ad) => (ad.status === "pending_review" ? "review" : ad.ended ? "ended" : ad.active ? "running" : "paused");
+const TONE = { running: "ok", paused: "warn", ended: "bad", review: "warn" } as const;
+const LABEL = { running: "Running", paused: "Paused", ended: "Ended", review: "Needs review" };
+
+function Editor({ ad, onClose, onSaved }: { ad?: Ad; onClose: () => void; onSaved: () => void }) {
+  const [f, setF] = useState<Draft>(() => draftOf(ad));
   const [file, setFile] = useState<File | null>(null);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
-  const set = (k: keyof typeof BLANK, v: string | boolean) => setF((cur) => ({ ...cur, [k]: v }));
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setF((cur) => ({ ...cur, [k]: v }));
 
-  async function submit(e: React.FormEvent) {
+  // Local previews for picked files.
+  const fileUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  const logoUrl = useMemo(() => (logoFile ? URL.createObjectURL(logoFile) : null), [logoFile]);
+  useEffect(() => () => { if (fileUrl) URL.revokeObjectURL(fileUrl); }, [fileUrl]);
+  useEffect(() => () => { if (logoUrl) URL.revokeObjectURL(logoUrl); }, [logoUrl]);
+  const fileType = file ? (file.type.startsWith("video/") ? "video" : file.type === "image/gif" ? "gif" : "image") : f.media_type;
+
+  async function save(e: React.FormEvent) {
     e.preventDefault();
+    if (!f.web && !f.app) return setErr("Pick the website, the app, or both.");
     setErr("");
     try {
-      let media_url: string | null = null;
-      let media_type = "image";
-      if (file) {
-        media_type = file.type.startsWith("video/") ? "video" : file.type === "image/gif" ? "gif" : "image";
-        setBusy("Uploading…");
-        media_url = await uploadFile(file, media_type === "video" ? "video" : "image");
-      }
+      let media_url = f.media_url;
+      let advertiser_avatar = f.logo;
+      if (file) { setBusy("Uploading media…"); media_url = await uploadFile(file, fileType === "video" ? "video" : "image"); }
+      if (logoFile) { setBusy("Uploading logo…"); advertiser_avatar = await uploadFile(logoFile, "image"); }
       setBusy("Saving…");
-      await api("/ads/admin", {
-        body: {
-          title: f.title, link_url: f.link_url, cta: f.cta || null, adult: f.adult, media_url, media_type,
-          platforms: [f.web && "web", f.app && "app"].filter(Boolean),
-          countries: f.countries.split(",").map((c) => c.trim()).filter(Boolean),
-          starts_at: f.starts_at ? new Date(f.starts_at).toISOString() : null,
-          ends_at: f.ends_at ? new Date(f.ends_at).toISOString() : null,
-        },
-      });
-      setF(BLANK); setFile(null); onDone();
+      const body = {
+        title: f.title, link_url: f.link_url, cta: f.cta || null, adult: f.adult,
+        advertiser_name: f.advertiser_name || null, advertiser_avatar,
+        media_url, media_type: fileType,
+        platforms: [f.web && "web", f.app && "app"].filter(Boolean),
+        countries: f.countries.split(",").map((c) => c.trim()).filter(Boolean),
+        starts_at: f.starts_at ? new Date(f.starts_at).toISOString() : null,
+        ends_at: f.ends_at ? new Date(f.ends_at).toISOString() : null,
+      };
+      await api(ad ? `/ads/admin/${ad.id}` : "/ads/admin", { method: ad ? "PATCH" : "POST", body });
+      onSaved();
     } catch (e2) {
       setErr((e2 as Error).message);
     } finally {
@@ -59,64 +87,169 @@ function NewAd({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <form className="adm-card" onSubmit={submit}>
-      <b>New ad</b>
-      <label className="small">Caption (first line shows in bold)
-        <textarea className="adm-input" rows={3} maxLength={900} value={f.title} onChange={(e) => set("title", e.target.value)} required />
-      </label>
-      <div className="adm-form-grid">
-        <label className="small">Link
-          <input className="adm-input" type="url" value={f.link_url} onChange={(e) => set("link_url", e.target.value)} placeholder="https://…" required />
-        </label>
-        <label className="small">Button text
-          <input className="adm-input" maxLength={30} value={f.cta} onChange={(e) => set("cta", e.target.value)} placeholder="Check it out" />
-        </label>
-        <label className="small">Photo or video
-          <input className="adm-input" type="file" accept="image/*,video/*" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-        </label>
-        <label className="small">Countries (blank = everywhere)
-          <input className="adm-input" value={f.countries} onChange={(e) => set("countries", e.target.value)} placeholder="Kenya, Nigeria" />
-        </label>
-        <label className="small">Starts
-          <input className="adm-input" type="datetime-local" value={f.starts_at} onChange={(e) => set("starts_at", e.target.value)} />
-        </label>
-        <label className="small">Ends (blank = runs until you stop it)
-          <input className="adm-input" type="datetime-local" value={f.ends_at} onChange={(e) => set("ends_at", e.target.value)} />
-        </label>
+    <div className="adm-modal" onClick={onClose}>
+      <form className="ade-box" onClick={(e) => e.stopPropagation()} onSubmit={save}>
+        <header className="ade-head">
+          <b>{ad ? "Edit ad" : "New ad"}</b>
+          <button type="button" className="adm-iconbtn" onClick={onClose} aria-label="Close"><X size={18} /></button>
+        </header>
+
+        <div className="ade-body">
+          <div className="ade-form">
+            <section>
+              <h4>Media</h4>
+              <label className="ade-drop">
+                <input type="file" accept="image/*,video/*" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+                <span>{file ? file.name : f.media_url ? "Replace photo or video" : "Choose a photo or video"}</span>
+                <small>Portrait (9:16) fills the screen best.</small>
+              </label>
+            </section>
+
+            <section>
+              <h4>Advertiser</h4>
+              <div className="ade-row">
+                <label className="ade-logo">
+                  <input type="file" accept="image/*" onChange={(e) => setLogoFile(e.target.files?.[0] || null)} />
+                  <img src={logoUrl || f.logo || "/icon.png"} alt="" />
+                  <span>Logo</span>
+                </label>
+                <label className="small ade-grow">Name
+                  <input className="adm-input" maxLength={40} value={f.advertiser_name} onChange={(e) => set("advertiser_name", e.target.value)} placeholder="Anonixx" />
+                </label>
+              </div>
+            </section>
+
+            <section>
+              <h4>Message</h4>
+              <label className="small">Caption <span className="muted">· first line is the headline</span>
+                <textarea className="adm-input" rows={3} maxLength={900} value={f.title} onChange={(e) => set("title", e.target.value)} required />
+              </label>
+              <div className="ade-row">
+                <label className="small ade-grow">Link
+                  <input className="adm-input" type="url" value={f.link_url} onChange={(e) => set("link_url", e.target.value)} placeholder="https://…" required />
+                </label>
+                <label className="small">Button
+                  <input className="adm-input" maxLength={30} value={f.cta} onChange={(e) => set("cta", e.target.value)} placeholder="Check it out" />
+                </label>
+              </div>
+            </section>
+
+            <section>
+              <h4>Audience</h4>
+              <div className="ade-toggles">
+                <button type="button" className={f.web ? "on" : ""} onClick={() => set("web", !f.web)}>Website</button>
+                <button type="button" className={f.app ? "on" : ""} onClick={() => set("app", !f.app)}>App</button>
+                <button type="button" className={f.adult ? "on" : ""} onClick={() => set("adult", !f.adult)}>18+ only</button>
+              </div>
+              <label className="small">Countries <span className="muted">· blank = everywhere</span>
+                <input className="adm-input" value={f.countries} onChange={(e) => set("countries", e.target.value)} placeholder="Kenya, Nigeria" />
+              </label>
+            </section>
+
+            <section>
+              <h4>Schedule</h4>
+              <div className="ade-row">
+                <label className="small ade-grow">Starts <span className="muted">· blank = now</span>
+                  <input className="adm-input" type="datetime-local" value={f.starts_at} onChange={(e) => set("starts_at", e.target.value)} />
+                </label>
+                <label className="small ade-grow">Ends <span className="muted">· blank = never</span>
+                  <input className="adm-input" type="datetime-local" value={f.ends_at} onChange={(e) => set("ends_at", e.target.value)} />
+                </label>
+              </div>
+            </section>
+          </div>
+
+          <aside className="ade-preview">
+            <AdPreview ad={{ ...f, advertiser_avatar: logoUrl || f.logo, media_url: fileUrl || f.media_url, media_type: fileType }} />
+          </aside>
+        </div>
+
+        <footer className="ade-foot">
+          {err ? <p className="err small">{err}</p> : <span />}
+          <div className="adm-actions">
+            <button type="button" className="adm-btn" onClick={onClose}>Cancel</button>
+            <button className="adm-btn primary" disabled={!!busy}>{busy || (ad ? "Save changes" : "Publish ad")}</button>
+          </div>
+        </footer>
+      </form>
+    </div>
+  );
+}
+
+function AdCard({ ad, busy, onPreview, onEdit, onToggle, onDelete, onDecide }: {
+  ad: Ad; busy: boolean; onPreview: () => void; onEdit: () => void; onToggle: () => void; onDelete: () => void;
+  onDecide: (action: "approve" | "reject") => void;
+}) {
+  const state = stateOf(ad);
+  const thumb = ad.media_type === "video" ? ad.cover_url : ad.media_url;
+  return (
+    <article className="adc">
+      <button type="button" className="adc-thumb" onClick={onPreview} aria-label="Preview">
+        {thumb ? <img src={thumb} alt="" /> : ad.media_type === "video" && ad.media_url ? <video src={ad.media_url} muted preload="metadata" /> : <Megaphone />}
+        <span><Eye size={14} /> Preview</span>
+      </button>
+      <div className="adc-main">
+        <div className="adc-top">
+          <span className="adc-who"><img src={ad.advertiser_avatar || "/icon.png"} alt="" />{ad.advertiser_name || "Anonixx"}</span>
+          <Badge tone={TONE[state]}>{LABEL[state]}</Badge>
+        </div>
+        <p className="adc-cap">{ad.title}</p>
+        <div className="adc-chips">
+          {(ad.platforms?.length ? ad.platforms : ["web", "app"]).map((p) => <span key={p}>{p === "web" ? "Website" : "App"}</span>)}
+          {ad.countries?.length ? <span>{ad.countries.join(", ")}</span> : <span>Everywhere</span>}
+          {ad.adult ? <span>18+</span> : null}
+          {ad.ad_type === "sponsored" ? <span>Member ad</span> : null}
+          <span>{ad.expires_at ? `Ends ${fmtDate(ad.expires_at)}` : "No end date"}</span>
+        </div>
+        {state !== "review" ? (
+          <div className="adc-stats">
+            <span><b>{ad.views ?? 0}</b>views</span>
+            <span><b>{ad.taps ?? 0}</b>taps</span>
+            <span><b>{ad.tap_rate ?? 0}%</b>tap rate</span>
+            <span><b>{ad.likes ?? 0}</b>likes</span>
+            <span><b>{ad.comments ?? 0}</b>comments</span>
+            <span><b>{ad.hides ?? 0}</b>hid it</span>
+          </div>
+        ) : null}
+        <div className="adc-actions">
+          {state === "review" ? (
+            <>
+              <button className="adm-btn danger" disabled={busy} onClick={() => onDecide("reject")}>Reject</button>
+              <button className="adm-btn primary" disabled={busy} onClick={() => onDecide("approve")}>Approve</button>
+            </>
+          ) : (
+            <>
+              {ad.ad_type !== "sponsored" ? <button className="adm-btn" disabled={busy} onClick={onEdit}><Pencil size={14} /> Edit</button> : null}
+              {state !== "ended" ? (
+                <button className="adm-btn" disabled={busy} onClick={onToggle}>{ad.active ? <><Pause size={14} /> Pause</> : <><Play size={14} /> Run</>}</button>
+              ) : null}
+              <button className="adm-btn danger" disabled={busy} onClick={onDelete}><Trash2 size={14} /> Delete</button>
+            </>
+          )}
+        </div>
       </div>
-      <div className="adm-actions" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
-        <label className="small"><input type="checkbox" checked={f.web} onChange={(e) => set("web", e.target.checked)} /> Website</label>
-        <label className="small"><input type="checkbox" checked={f.app} onChange={(e) => set("app", e.target.checked)} /> App</label>
-        <label className="small"><input type="checkbox" checked={f.adult} onChange={(e) => set("adult", e.target.checked)} /> 18+ (only for people who said they&apos;re 18+)</label>
-      </div>
-      {err ? <p className="err small">{err}</p> : null}
-      <div className="adm-actions">
-        <button className="adm-btn primary" disabled={!!busy || (!f.web && !f.app)}>{busy || "Publish ad"}</button>
-      </div>
-    </form>
+    </article>
   );
 }
 
 export default function AdminAds() {
   const [ads, setAds] = useState<Ad[] | null>(null);
-  const [pending, setPending] = useState<Ad[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("all");
+  const [editing, setEditing] = useState<Ad | "new" | null>(null);
+  const [preview, setPreview] = useState<Ad | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [all, wait] = await Promise.all([
-        api<{ ads: Ad[] }>("/ads/admin/all"),
-        api<{ ads: Ad[] }>("/ads/admin/pending"),
-      ]);
-      setAds(all.ads.filter((a) => a.status !== "pending_review"));
-      setPending(wait.ads);
+      const [all, wait] = await Promise.all([api<{ ads: Ad[] }>("/ads/admin/all"), api<{ ads: Ad[] }>("/ads/admin/pending")]);
+      const seen = new Set(wait.ads.map((a) => a.id));
+      setAds([...wait.ads.map((a) => ({ ...a, status: "pending_review" })), ...all.ads.filter((a) => !seen.has(a.id))]);
       setError("");
     } catch (e) {
       setError((e as Error).message);
     }
   }, []);
-
   useEffect(() => { load(); }, [load]);
 
   async function run(id: string, fn: () => Promise<unknown>) {
@@ -124,79 +257,74 @@ export default function AdminAds() {
     try { await fn(); await load(); } catch (e) { setError((e as Error).message); } finally { setBusy(null); }
   }
 
-  async function decide(ad: Ad, action: "approve" | "reject") {
-    if (action === "reject" && !(await askConfirm({ title: "Reject this ad?", message: "The advertiser's coins are refunded.", confirmLabel: "Reject", tone: "danger", icon: "warning" }))) return;
-    run(ad.id, () => api(`/ads/admin/${ad.id}/${action}`, { method: "PATCH" }));
-  }
-
   async function remove(ad: Ad) {
-    if (!(await askConfirm({ title: "Delete this ad?", message: "It leaves the feed and its numbers are gone.", confirmLabel: "Delete", tone: "danger", icon: "delete" }))) return;
+    if (!(await askConfirm({ title: "Delete this ad?", message: "It leaves the feed, with its comments and numbers.", confirmLabel: "Delete", tone: "danger", icon: "delete" }))) return;
     run(ad.id, () => api(`/ads/admin/${ad.id}`, { method: "DELETE" }));
   }
 
+  async function decide(ad: Ad, action: "approve" | "reject") {
+    if (action === "reject" && !(await askConfirm({ title: "Reject this ad?", message: "The member's coins are refunded.", confirmLabel: "Reject", tone: "danger", icon: "warning" }))) return;
+    run(ad.id, () => api(`/ads/admin/${ad.id}/${action}`, { method: "PATCH" }));
+  }
+
+  const counts = useMemo(() => {
+    const c: Record<Tab, number> = { all: 0, running: 0, paused: 0, ended: 0, review: 0 };
+    for (const a of ads || []) { c.all++; c[stateOf(a)]++; }
+    return c;
+  }, [ads]);
+  const shown = (ads || []).filter((a) => tab === "all" || stateOf(a) === tab);
+
   return (
     <>
-      <h2>Ads</h2>
-      <p className="muted small">Ads scroll in the feed like drops, about one every 9. Each person sees the same ad at most 3 times a day. Premium members never see ads.</p>
-      {error ? <p className="err">{error}</p> : null}
-      <NewAd onDone={load} />
+      <div className="adm-pagehead">
+        <div>
+          <h2>Ads</h2>
+          <p>About one in every 9 slides. 3 times a day per person at most. Premium members see none.</p>
+        </div>
+        <button className="adm-btn primary" onClick={() => setEditing("new")}><Plus size={15} /> New ad</button>
+      </div>
 
-      {!ads ? <p className="muted">Loading…</p> : ads.length === 0 ? <p className="muted">No ads yet.</p> : (
-        <div className="adm-list">
-          {ads.map((ad) => (
-            <div key={ad.id} className="adm-card">
-              <Media ad={ad} />
-              <b style={{ whiteSpace: "pre-line" }}>{ad.title}</b>
-              <a href={ad.link_url} target="_blank" rel="noopener noreferrer nofollow" className="adm-clip small">{ad.link_url}</a>
-              <div className="adm-chips">
-                <Badge tone={ad.ended ? "bad" : ad.active ? "ok" : "warn"}>{ad.ended ? "Ended" : ad.active ? "Running" : "Paused"}</Badge>
-                {ad.adult ? <Badge tone="warn">18+</Badge> : null}
-                {(ad.platforms?.length ? ad.platforms : ["web", "app"]).map((p) => <Badge key={p}>{p === "web" ? "Website" : "App"}</Badge>)}
-                {ad.countries?.length ? <Badge>{ad.countries.join(", ")}</Badge> : null}
-                {ad.ad_type === "sponsored" ? <Badge>Member ad</Badge> : null}
-              </div>
-              <div className="adm-stats">
-                <span><b>{ad.views ?? 0}</b> views</span>
-                <span className="adm-eng"><b>{ad.taps ?? 0}</b> taps</span>
-                <span><b>{ad.tap_rate ?? 0}%</b> tap rate</span>
-                <span><b>{ad.likes ?? 0}</b> likes</span>
-                <span><b>{ad.hides ?? 0}</b> hid it</span>
-              </div>
-              <div className="adm-foot">
-                <span className="muted small">{ad.expires_at ? `Ends ${fmtDate(ad.expires_at)}` : "No end date"}</span>
-                <div className="adm-actions">
-                  <button className="adm-btn danger" disabled={busy === ad.id} onClick={() => remove(ad)}>Delete</button>
-                  <button className="adm-btn" disabled={busy === ad.id} onClick={() => run(ad.id, () => api(`/ads/admin/${ad.id}`, { method: "PATCH", body: { active: !ad.active } }))}>
-                    {ad.active ? "Pause" : "Run"}
-                  </button>
-                </div>
-              </div>
-            </div>
+      <div className="adm-tabs">
+        {TABS.map((t) => (
+          <button key={t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
+            {t === "review" ? "Needs review" : t} {counts[t] ? `· ${counts[t]}` : ""}
+          </button>
+        ))}
+      </div>
+
+      {error ? <p className="err">{error}</p> : null}
+      {!ads ? <p className="muted">Loading…</p> : shown.length === 0 ? (
+        <div className="adc-empty">
+          <Megaphone />
+          <p>{tab === "all" ? "No ads yet." : "Nothing here."}</p>
+          {tab === "all" ? <button className="adm-btn primary" onClick={() => setEditing("new")}><Plus size={15} /> Make your first ad</button> : null}
+        </div>
+      ) : (
+        <div className="adc-list">
+          {shown.map((ad) => (
+            <AdCard
+              key={ad.id} ad={ad} busy={busy === ad.id}
+              onPreview={() => setPreview(ad)} onEdit={() => setEditing(ad)} onDelete={() => remove(ad)}
+              onToggle={() => run(ad.id, () => api(`/ads/admin/${ad.id}`, { method: "PATCH", body: { active: !ad.active } }))}
+              onDecide={(action) => decide(ad, action)}
+            />
           ))}
         </div>
       )}
 
-      {pending.length ? (
-        <>
-          <h3>Waiting for review</h3>
-          <p className="muted small">Member ads. Rejecting refunds their coins.</p>
-          <div className="adm-list">
-            {pending.map((ad) => (
-              <div key={ad.id} className="adm-card">
-                <Media ad={ad} />
-                <b>{ad.title}</b>
-                <a href={ad.link_url} target="_blank" rel="noopener noreferrer nofollow" className="adm-clip small">{ad.link_url}</a>
-                <div className="adm-foot">
-                  <span className="muted small">Submitted {fmtDate(ad.created_at)}</span>
-                  <div className="adm-actions">
-                    <button className="adm-btn danger" disabled={busy === ad.id} onClick={() => decide(ad, "reject")}>Reject</button>
-                    <button className="adm-btn primary" disabled={busy === ad.id} onClick={() => decide(ad, "approve")}>Approve</button>
-                  </div>
-                </div>
-              </div>
-            ))}
+      {editing ? (
+        <Editor ad={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />
+      ) : null}
+      {preview ? (
+        <div className="adm-modal" onClick={() => setPreview(null)}>
+          <div className="ade-only" onClick={(e) => e.stopPropagation()}>
+            <AdPreview ad={preview} />
+            <div className="adm-actions">
+              {preview.ad_type !== "sponsored" && stateOf(preview) !== "review" ? <button className="adm-btn" onClick={() => { setEditing(preview); setPreview(null); }}><Pencil size={14} /> Edit</button> : null}
+              <button className="adm-btn" onClick={() => setPreview(null)}>Close</button>
+            </div>
           </div>
-        </>
+        </div>
       ) : null}
     </>
   );

@@ -39,7 +39,7 @@ type Props = {
   onLinkUp: (post: Post) => void;
   onProfile: (post: Post) => void;
   onReport: (post: Post) => void;
-  onToast: (msg: string) => void;
+  onToast: (msg: string, ms?: number) => void;
   speed: number;
   onSpeed: (v: number) => void;
   clear: boolean;
@@ -368,16 +368,16 @@ export default function Slide({
     if (!user) return onGate("Sign in to download");
     if (saving) return;
     setSaving(true);
-    onToast("Getting your video ready…");
+    onToast("Getting your video ready…", 120000);
     try {
       const { url } = await api<{ url: string }>(`/drops/${post.id}/download`, { method: "POST" });
       const a = Object.assign(document.createElement("a"), { href: url, download: "", rel: "noopener" });
       document.body.append(a);
       a.click();
       a.remove();
-      onToast("Downloading");
+      onToast("Saved to your downloads", 4000);
     } catch (e) {
-      onToast((e as Error).message);
+      onToast((e as Error).message, 4000);
     } finally {
       setSaving(false);
     }

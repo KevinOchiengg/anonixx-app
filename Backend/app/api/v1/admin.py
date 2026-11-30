@@ -73,7 +73,7 @@ async def get_stats(
     admin_count    = await db["users"].count_documents({"is_admin": True})
 
     collections = await db.list_collection_names()
-    total_drops = await db["drops"].count_documents({}) if "drops" in collections else 0
+    total_drops = await db["drops"].count_documents({"kind": {"$ne": "ad_thread"}}) if "drops" in collections else 0
     drops_today = await db["drops"].count_documents({"created_at": {"$gte": today_start}}) if "drops" in collections else 0
 
     total_revenue = 0.0
@@ -405,7 +405,7 @@ async def list_drops(
     admin_id: str = Depends(require_admin),
     db=Depends(get_database),
 ):
-    query = {}
+    query = {"kind": {"$ne": "ad_thread"}}
     if search:
         query["confession"] = {"$regex": search, "$options": "i"}
     if id:

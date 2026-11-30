@@ -19,5 +19,8 @@ export default function SearchWatch() {
   }, [router]);
 
   if (!queue) return null;
-  return <Feed initialPosts={queue.posts} initialCursor={null} startId={queue.startId} fillAfterStart />;
+  // The tapped drop first, then the results after it, then the ones before.
+  const at = Math.max(0, queue.posts.findIndex((p) => p.id === queue.startId));
+  const posts = [...queue.posts.slice(at), ...queue.posts.slice(0, at)];
+  return <Feed initialPosts={posts} initialCursor={null} startId={queue.startId} fillAfterStart keepQueue />;
 }

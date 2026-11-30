@@ -55,6 +55,7 @@ type Props = {
   startId?: string;
   /** Load the public feed after the server-rendered posts, in the browser (drop pages). */
   fillAfterStart?: boolean;
+  keepQueue?: boolean;   // search results: signing in adds the feed after them instead of replacing them
 };
 
 const realPosts = (list: (Post & { type?: string })[]) => list.filter((p) => p.id && p.type !== "divider");
@@ -80,7 +81,7 @@ const BACK_TTL_MS = 30 * 60 * 1000;
 // After signing in from the gate, land back on what they were looking at.
 const gateNext = () => (typeof window === "undefined" ? "/" : window.location.pathname + window.location.search);
 
-export default function Feed({ initialPosts, initialCursor, startId, fillAfterStart = false }: Props) {
+export default function Feed({ initialPosts, initialCursor, startId, fillAfterStart = false, keepQueue = false }: Props) {
   const { user, ready } = useAuth();
   const router = useRouter();
   const openProfile = async (p: Post) => {
@@ -106,6 +107,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
   const [toast, setToast] = useState<string | null>(null);
   const { knock: knockIn, ui: knockUi } = useKnock((m) => { setToast(m); window.setTimeout(() => setToast(null), 2400); });
   const [commentsFor, setCommentsFor] = useState<Post | null>(null);
+  const [adComments, setAdComments] = useState<FeedAd | null>(null);
   const [profileFor, setProfileFor] = useState<Post | null>(null);
   const [reportFor, setReportFor] = useState<Post | null>(null);
   const [ads, setAds] = useState<FeedAd[]>([]);
@@ -225,11 +227,18 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
       try {
         const [feed, single] = await Promise.all([
           api<AuthedFeed>("/drops/feed?session_posts=0"),
-          startId ? api<{ post: Post }>(`/drops/single/${startId}`).catch(() => null) : Promise.resolve(null),
+          startId && !keepQueue ? api<{ post: Post }>(`/drops/single/${startId}`).catch(() => null) : Promise.resolve(null),
         ]);
         if (cancelled) return;
         const list = realPosts(feed.posts).filter((p) => p.id !== startId);
-        setPosts(single ? [single.post, ...list] : list);
+        if (keepQueue) {
+          setPosts((prev) => {
+            const seen = new Set(prev.map((p) => p.id));
+            return [...prev, ...list.filter((p) => !seen.has(p.id))];
+          });
+        } else {
+          setPosts(single ? [single.post, ...list] : list);
+        }
         setCursor(feed.next_cursor);
         setSessionPosts(feed.session_posts ?? list.length);
         setEnded(feed.message === "session_limit");
@@ -240,7 +249,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
       }
     })();
     return () => { cancelled = true; };
-  }, [ready, user, authed, startId]);
+  }, [ready, user, authed, startId, keepQueue]);
 
   // Signing out hands the feed back to the public version.
   useEffect(() => {
@@ -546,9 +555,11 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     return () => { el.removeEventListener("wheel", onWheel); window.clearTimeout(idle); };
   }, [step]);
 
-  const flash = useCallback((msg: string) => {
+  const toastTimer = useRef(0);
+  const flash = useCallback((msg: string, ms = 1800) => {
+    window.clearTimeout(toastTimer.current);
     setToast(msg);
-    window.setTimeout(() => setToast(null), 1800);
+    toastTimer.current = window.setTimeout(() => setToast(null), ms);
   }, []);
 
   const patch = useCallback((id: string, p: Partial<Post>) => {
@@ -583,6 +594,10 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     if (user) api(`/drops/${post.id}/not-interested`, { method: "POST" }).catch(() => {});
   }, [flash, user]);
 
+  const patchAd = useCallback((id: string, p: Partial<FeedAd>) => {
+    setAds((cur) => cur.map((a) => (a.id === id ? { ...a, ...p } : a)));
+  }, []);
+
   const commentsId = commentsFor?.id;
   const onCount = useCallback((n: number) => {
     if (commentsId) patch(commentsId, { thread_count: n });
@@ -612,7 +627,16 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
         <div className={`scroller${joinOpen || joinPrompt ? " locked" : ""}`} ref={scroller}>
           {items.map((it, i) => {
             if (it.kind === "ad") return <AdSlot key={it.key} index={i} />;
-            if (it.kind === "promo") return <AdDrop key={it.key} ad={it.ad} index={i} isActive={i === active} onHide={(id) => setAds((cur) => cur.filter((a) => a.id !== id))} />;
+            if (it.kind === "promo") {
+              return (
+                <AdDrop
+                  key={it.key} ad={it.ad} index={i} isActive={i === active}
+                  muted={muted} onToggleMute={() => setMuted((m) => !m)}
+                  onHide={(id) => setAds((cur) => cur.filter((a) => a.id !== id))}
+                  onComments={setAdComments} onPatch={patchAd} onToast={flash}
+                />
+              );
+            }
             if (it.kind === "live") return <LiveSlide key={it.key} live={it.live} index={i} />;
             if (it.kind === "status") {
               const bad = first === "failed";
@@ -699,6 +723,14 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
             onClose={() => setCommentsFor(null)}
             onCount={onCount}
             onNeedAuth={() => { setCommentsFor(null); setGate("Sign in to comment"); }}
+          />
+        ) : null}
+        {adComments?.thread_id ? (
+          <CommentsSheet
+            postId={adComments.thread_id}
+            onClose={() => setAdComments(null)}
+            onCount={(n) => patchAd(adComments.id, { comments_count: n })}
+            onNeedAuth={() => { setAdComments(null); setGate("Sign in to comment"); }}
           />
         ) : null}
         {profileFor ? <AuthorSheet post={profileFor} onClose={() => setProfileFor(null)} onLinkUp={knockIn} /> : null}

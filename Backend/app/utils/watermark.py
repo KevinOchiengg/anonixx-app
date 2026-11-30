@@ -18,6 +18,7 @@ MAX_SECONDS = 600
 TIMEOUT = 900
 
 LONG_SIDE = 1280
+VERSION = 2          # bump when the mark changes, so saved copies are made again
 _SIZE = re.compile(r"Video:.*?(\d{2,5})x(\d{2,5})")
 _TURNED = re.compile(r"rotation of -?(90|270)|rotate\s*:\s*(90|270)")
 
@@ -54,14 +55,15 @@ async def _render(src: str, out: str) -> None:
     except ExtractError as e:
         raise WatermarkError("Downloads aren't available right now.") from e
     w, h = await _size(exe, src)
-    # Long side capped at LONG_SIDE; the mark is 18% of the width, soft gray at 55%, inset from the corner.
+    # Long side capped at LONG_SIDE; the mark is 20% of the width, soft gray at 65%, bottom right but
+    # above the play bar that phone galleries draw over the bottom of a video.
     scale = min(1.0, LONG_SIDE / max(w, h))
     vw, vh = int(w * scale) // 2 * 2, int(h * scale) // 2 * 2
-    mw, pad = int(vw * 0.18), int(vw * 0.035)
+    mw, pad = int(vw * 0.20), int(vw * 0.04)
     graph = (
         f"[0:v]scale={vw}:{vh},setsar=1[v];"
-        f"[1:v]scale={mw}:-1,format=rgba,colorchannelmixer=aa=0.55[m];"
-        f"[v][m]overlay=x=W-w-{pad}:y=H-h-{int(pad * 1.4)},format=yuv420p[out]"
+        f"[1:v]scale={mw}:-1,format=rgba,colorchannelmixer=aa=0.65[m];"
+        f"[v][m]overlay=x=W-w-{pad}:y=H-h-{int(vh * 0.12)},format=yuv420p[out]"
     )
     proc = await asyncio.create_subprocess_exec(
         exe, "-hide_banner", "-nostdin", "-y",
@@ -88,7 +90,7 @@ async def _make(drop_id: str, src: str) -> str:
     try:
         async with _busy:
             await _render(src, out)
-        key = f"anonixx/downloads/{drop_id}-{hashlib.sha1(src.encode()).hexdigest()[:8]}.mp4"
+        key = f"anonixx/downloads/{drop_id}-{hashlib.sha1(src.encode()).hexdigest()[:8]}-v{VERSION}.mp4"
         return await asyncio.to_thread(
             r2_storage.upload_file_at, key, out, "video/mp4", f"anonixx-{drop_id[-6:]}.mp4",
         )

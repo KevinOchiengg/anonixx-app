@@ -262,6 +262,15 @@ export type FeedAd = {
   cta?: string | null;
   adult?: boolean;
   ad_type?: string;
+  advertiser_name?: string | null;
+  advertiser_avatar?: string | null;
+  advertiser_gender?: string | null;
+  advertiser_id?: string | null;
+  thread_id?: string;
+  likes_count?: number;
+  comments_count?: number;
+  shares_count?: number;
+  liked?: boolean;
 };
 
 export function getDeviceId(): string {

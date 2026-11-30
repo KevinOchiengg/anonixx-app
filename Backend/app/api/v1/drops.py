@@ -1292,7 +1292,7 @@ async def download_drop(
 
     src = drop.get("media_download_url") or drop["media_url"]
     saved = drop.get("download") or {}
-    if saved.get("src") == src and saved.get("url"):
+    if saved.get("src") == src and saved.get("v") == watermark.VERSION and saved.get("url"):
         return {"url": saved["url"]}
     try:
         url = await watermark.saveable_copy(drop_id, src)
@@ -1301,7 +1301,7 @@ async def download_drop(
     except Exception as e:
         log.warning("download %s failed: %s", drop_id, e)
         raise HTTPException(status_code=502, detail="Couldn't prepare this video. Try again later.")
-    await db["drops"].update_one({"_id": oid}, {"$set": {"download": {"src": src, "url": url}}})
+    await db["drops"].update_one({"_id": oid}, {"$set": {"download": {"src": src, "v": watermark.VERSION, "url": url}}})
     return {"url": url}
 
 
@@ -1464,8 +1464,11 @@ async def add_to_drop_thread(
     result = await db["drop_threads"].insert_one(thread_doc)
     await db["drops"].update_one({"_id": ObjectId(drop_id)}, {"$inc": {"thread_count": 1}})
 
-    await update_drop_affinity(current_user_id, drop.get("mood_tag"), "comment", db)
-    await taste.record(db, current_user_id, drop, "comment")
+    # An ad's comments live on a hidden, ownerless drop (ads.py); they teach the feed nothing.
+    owner = drop.get("sender_id")
+    if not drop.get("ad_id"):
+        await update_drop_affinity(current_user_id, drop.get("mood_tag"), "comment", db)
+        await taste.record(db, current_user_id, drop, "comment")
 
     comment_id = str(result.inserted_id)
     parent_author = None
@@ -1474,12 +1477,12 @@ async def add_to_drop_thread(
         parent_author = parent.get("user_id") if parent else None
         await activity.record(db, parent_author, "reply", actor_id=current_user_id, text=content,
                               drop_id=drop_id, comment_id=comment_id)
-    if drop["sender_id"] != parent_author:
-        await activity.record(db, drop["sender_id"], "comment", actor_id=current_user_id, text=content,
+    if owner and owner != parent_author:
+        await activity.record(db, owner, "comment", actor_id=current_user_id, text=content,
                               drop_id=drop_id, comment_id=comment_id)
-    if drop["sender_id"] != current_user_id:
+    if owner and owner != current_user_id:
         await send_push_notification(
-            drop["sender_id"],
+            owner,
             "Someone responded to a thought like yours 💬",
             "A confession you shared just got a reply.",
             db,

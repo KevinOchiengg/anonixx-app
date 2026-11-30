@@ -1,17 +1,36 @@
-/** Ads (super admin): post an ad that scrolls in the feed like a drop, see its views, taps and
- * tap rate, pause or delete it. Member ads waiting for review sit underneath. Same as Web/app/admin/ads. */
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+/** Ads (super admin): every ad as a card (preview, edit, pause, delete), filtered by state, and one
+ * editor for new and existing ads with a live preview. Member ads waiting for review are approved
+ * or rejected here too. Same as Web/app/admin/ads. */
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput,
+  TouchableOpacity, View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
+import { Eye, Megaphone, Pause, Pencil, Play, Plus, Trash2, X } from 'lucide-react-native';
 import { useToast } from '../../components/ui/Toast';
-import { Alert } from '../../utils/confirm';
+import AdPreview from '../../components/admin/AdPreview';
+import { confirm } from '../../utils/confirm';
 import { uploadToR2 } from '../../utils/upload';
 import { rf, rp, rs, FONT, RADIUS } from '../../utils/responsive';
 import T from '../../utils/theme';
 import { apiFetch, AdminHeader, a } from './adminShared';
 
-const BLANK = { title: '', link_url: '', cta: '', countries: '', days: '', web: true, app: true, adult: false };
+const LOGO = require('../../../assets/icon.png');
+const TABS = [['all', 'All'], ['running', 'Running'], ['paused', 'Paused'], ['ended', 'Ended'], ['review', 'Needs review']];
+const LABEL = { running: 'Running', paused: 'Paused', ended: 'Ended', review: 'Needs review' };
+const TONE = { running: '#10B981', paused: '#F59E0B', ended: '#EF4444', review: '#F59E0B' };
+
+const stateOf = (ad) => (ad.status === 'pending_review' ? 'review' : ad.ended ? 'ended' : ad.active ? 'running' : 'paused');
+const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+
+const draftOf = (ad) => ({
+  title: ad?.title || '', advertiser_name: ad?.advertiser_name || '', link_url: ad?.link_url || '', cta: ad?.cta || '',
+  countries: (ad?.countries || []).join(', '), days: '', noEnd: !ad?.expires_at,
+  web: !ad?.platforms?.length || ad.platforms.includes('web'), app: !ad?.platforms?.length || ad.platforms.includes('app'),
+  adult: !!ad?.adult, media_url: ad?.media_url || null, media_type: ad?.media_type || 'image', logo: ad?.advertiser_avatar || null,
+});
 
 const Chip = ({ on, label, onPress }) => (
   <TouchableOpacity onPress={onPress} style={[s.chip, on && s.chipOn]} activeOpacity={0.8}>
@@ -19,122 +38,204 @@ const Chip = ({ on, label, onPress }) => (
   </TouchableOpacity>
 );
 
-function NewAd({ onDone }) {
+const Field = ({ label, hint, ...props }) => (
+  <View style={s.field}>
+    <Text style={s.fieldLabel}>{label}{hint ? <Text style={s.hint}>  ·  {hint}</Text> : null}</Text>
+    <TextInput style={[s.input, props.multiline && { minHeight: rs(76) }]} placeholderTextColor={T.textMuted} textAlignVertical="top" {...props} />
+  </View>
+);
+
+const Section = ({ title, children }) => (
+  <View style={s.section}>
+    <Text style={s.sectionTitle}>{title}</Text>
+    {children}
+  </View>
+);
+
+async function pickFrom(kinds) {
+  const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!perm.granted) return null;
+  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: kinds, quality: 0.85 });
+  return !r.canceled && r.assets?.[0] ? r.assets[0] : null;
+}
+
+function Editor({ ad, onClose, onSaved }) {
   const { showToast } = useToast();
-  const [f, setF] = useState(BLANK);
+  const [f, setF] = useState(() => draftOf(ad));
   const [media, setMedia] = useState(null);
+  const [logo, setLogo] = useState(null);
   const [busy, setBusy] = useState('');
   const set = (k, v) => setF((cur) => ({ ...cur, [k]: v }));
+  const mediaType = media ? (media.type === 'video' ? 'video' : 'image') : f.media_type;
 
-  const pick = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return;
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], quality: 0.85 });
-    if (!r.canceled && r.assets?.[0]) setMedia(r.assets[0]);
-  };
-
-  const submit = async () => {
+  const save = async () => {
     if (!f.title.trim() || !f.link_url.trim()) { showToast({ type: 'warning', message: 'Add the caption and the link.' }); return; }
     if (!f.web && !f.app) { showToast({ type: 'warning', message: 'Pick the website, the app, or both.' }); return; }
     try {
-      let media_url = null;
-      let media_type = 'image';
+      let media_url = f.media_url;
+      let advertiser_avatar = f.logo;
       if (media) {
-        media_type = media.type === 'video' ? 'video' : 'image';
-        setBusy('Uploading…');
-        media_url = await uploadToR2(media.uri, media_type, media_type === 'video' ? 'video/mp4' : 'image/jpeg');
+        setBusy('Uploading media…');
+        media_url = await uploadToR2(media.uri, mediaType, mediaType === 'video' ? 'video/mp4' : 'image/jpeg');
+      }
+      if (logo) {
+        setBusy('Uploading logo…');
+        advertiser_avatar = await uploadToR2(logo.uri, 'image', 'image/jpeg');
       }
       setBusy('Saving…');
       const days = parseInt(f.days, 10);
-      const { ok, data } = await apiFetch('/ads/admin', {
-        method: 'POST',
-        body: {
-          title: f.title, link_url: f.link_url.trim(), cta: f.cta || null, adult: f.adult, media_url, media_type,
-          platforms: [f.web && 'web', f.app && 'app'].filter(Boolean),
-          countries: f.countries.split(',').map((c) => c.trim()).filter(Boolean),
-          ends_at: days > 0 ? new Date(Date.now() + days * 86400000).toISOString() : null,
-        },
-      });
-      if (!ok) throw new Error(data?.detail || 'Could not publish the ad.');
-      setF(BLANK); setMedia(null);
-      showToast({ type: 'success', message: 'Ad is live.' });
-      onDone();
+      const body = {
+        title: f.title, link_url: f.link_url.trim(), cta: f.cta || null, adult: f.adult,
+        advertiser_name: f.advertiser_name || null, advertiser_avatar, media_url, media_type: mediaType,
+        platforms: [f.web && 'web', f.app && 'app'].filter(Boolean),
+        countries: f.countries.split(',').map((c) => c.trim()).filter(Boolean),
+      };
+      // Ends: N days from now, none, or (editing, left blank) unchanged.
+      if (days > 0) body.ends_at = new Date(Date.now() + days * 86400000).toISOString();
+      else if (f.noEnd) body.ends_at = null;
+      const { ok, data } = await apiFetch(ad ? `/ads/admin/${ad.id}` : '/ads/admin', { method: ad ? 'PATCH' : 'POST', body });
+      if (!ok) throw new Error(data?.detail || 'Could not save the ad.');
+      showToast({ type: 'success', message: ad ? 'Ad updated.' : 'Ad is live.' });
+      onSaved();
     } catch (e) {
-      showToast({ type: 'error', message: e.message || 'Could not publish the ad.' });
+      showToast({ type: 'error', message: e.message || 'Could not save the ad.' });
     } finally {
       setBusy('');
     }
   };
 
   return (
-    <View style={a.card}>
-      <Text style={a.cardTitle}>New ad</Text>
-      <TextInput style={[s.input, { minHeight: rs(80) }]} value={f.title} onChangeText={(v) => set('title', v)} maxLength={900} multiline
-        placeholder="Caption (first line shows in bold)" placeholderTextColor={T.textMuted} textAlignVertical="top" />
-      <TextInput style={s.input} value={f.link_url} onChangeText={(v) => set('link_url', v)} autoCapitalize="none" keyboardType="url"
-        placeholder="Link, https://…" placeholderTextColor={T.textMuted} />
-      <TextInput style={s.input} value={f.cta} onChangeText={(v) => set('cta', v)} maxLength={30}
-        placeholder="Button text (Check it out)" placeholderTextColor={T.textMuted} />
-      <TextInput style={s.input} value={f.countries} onChangeText={(v) => set('countries', v)}
-        placeholder="Countries, comma separated (blank = everywhere)" placeholderTextColor={T.textMuted} />
-      <TextInput style={s.input} value={f.days} onChangeText={(v) => set('days', v.replace(/\D/g, ''))} keyboardType="number-pad"
-        placeholder="Runs for how many days (blank = until you stop it)" placeholderTextColor={T.textMuted} />
-      <TouchableOpacity style={a.btn} onPress={pick} activeOpacity={0.85}>
-        <Text style={a.btnText}>{media ? `${media.type === 'video' ? 'Video' : 'Photo'} picked · change` : 'Add a photo or video'}</Text>
+    <Modal visible animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={s.editor} edges={['top', 'bottom']}>
+        <View style={s.editorHead}>
+          <TouchableOpacity onPress={onClose} hitSlop={12} accessibilityLabel="Close"><X size={rs(22)} color={T.text} /></TouchableOpacity>
+          <Text style={s.editorTitle}>{ad ? 'Edit ad' : 'New ad'}</Text>
+          <TouchableOpacity style={[s.saveBtn, busy && { opacity: 0.6 }]} onPress={save} disabled={!!busy} activeOpacity={0.85}>
+            {busy ? <ActivityIndicator size="small" color="#fff" /> : <Text style={s.saveText}>{ad ? 'Save' : 'Publish'}</Text>}
+          </TouchableOpacity>
+        </View>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ScrollView contentContainerStyle={s.editorBody} keyboardShouldPersistTaps="handled">
+            <AdPreview ad={{ ...f, advertiser_avatar: logo?.uri || f.logo, media_url: media?.uri || f.media_url, media_type: mediaType }} />
+            {busy ? <Text style={s.busy}>{busy}</Text> : null}
+
+            <Section title="Media">
+              <TouchableOpacity style={s.drop} onPress={async () => { const m = await pickFrom(['images', 'videos']); if (m) setMedia(m); }} activeOpacity={0.85}>
+                <Text style={s.dropText}>{media || f.media_url ? 'Replace photo or video' : 'Choose a photo or video'}</Text>
+                <Text style={s.hint}>Portrait (9:16) fills the screen best.</Text>
+              </TouchableOpacity>
+            </Section>
+
+            <Section title="Advertiser">
+              <View style={s.row}>
+                <TouchableOpacity onPress={async () => { const m = await pickFrom(['images']); if (m) setLogo(m); }} style={s.logoPick} activeOpacity={0.85}>
+                  <Image source={logo?.uri || f.logo ? { uri: logo?.uri || f.logo } : LOGO} style={s.logo} />
+                  <Text style={s.hint}>Logo</Text>
+                </TouchableOpacity>
+                <View style={{ flex: 1 }}>
+                  <Field label="Name" value={f.advertiser_name} onChangeText={(v) => set('advertiser_name', v)} maxLength={40} placeholder="Anonixx" />
+                </View>
+              </View>
+            </Section>
+
+            <Section title="Message">
+              <Field label="Caption" hint="first line is the headline" value={f.title} onChangeText={(v) => set('title', v)} maxLength={900} multiline />
+              <Field label="Link" value={f.link_url} onChangeText={(v) => set('link_url', v)} autoCapitalize="none" keyboardType="url" placeholder="https://…" />
+              <Field label="Button" value={f.cta} onChangeText={(v) => set('cta', v)} maxLength={30} placeholder="Check it out" />
+            </Section>
+
+            <Section title="Audience">
+              <View style={s.chips}>
+                <Chip on={f.web} label="Website" onPress={() => set('web', !f.web)} />
+                <Chip on={f.app} label="App" onPress={() => set('app', !f.app)} />
+                <Chip on={f.adult} label="18+ only" onPress={() => set('adult', !f.adult)} />
+              </View>
+              <Field label="Countries" hint="blank = everywhere" value={f.countries} onChangeText={(v) => set('countries', v)} placeholder="Kenya, Nigeria" />
+            </Section>
+
+            <Section title="Schedule">
+              {ad?.expires_at && !f.noEnd ? <Text style={s.hint}>Ends {fmt(ad.expires_at)} now.</Text> : null}
+              <Field label="Run for" hint="days from now" value={f.days} onChangeText={(v) => set('days', v.replace(/\D/g, ''))} keyboardType="number-pad" placeholder={ad ? 'Leave blank to keep' : 'Blank = until you stop it'} />
+              {ad ? <Chip on={f.noEnd} label="No end date" onPress={() => set('noEnd', !f.noEnd)} /> : null}
+            </Section>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+function AdCard({ ad, busy, onPreview, onEdit, onToggle, onDelete, onDecide }) {
+  const state = stateOf(ad);
+  const thumb = ad.media_type === 'video' ? ad.cover_url : ad.media_url;
+  return (
+    <View style={s.card}>
+      <TouchableOpacity style={s.thumb} onPress={onPreview} activeOpacity={0.85} accessibilityLabel="Preview">
+        {thumb ? <Image source={{ uri: thumb }} style={StyleSheet.absoluteFill} /> : <Megaphone size={rs(22)} color={T.textMuted} />}
+        <View style={s.thumbEye}><Eye size={rs(13)} color="#fff" /></View>
       </TouchableOpacity>
-      {media && media.type !== 'video' ? <Image source={{ uri: media.uri }} style={s.cover} /> : null}
-      <View style={s.chips}>
-        <Chip on={f.web} label="Website" onPress={() => set('web', !f.web)} />
-        <Chip on={f.app} label="App" onPress={() => set('app', !f.app)} />
-        <Chip on={f.adult} label="18+" onPress={() => set('adult', !f.adult)} />
+      <View style={s.cardMain}>
+        <View style={s.cardTop}>
+          <View style={s.who}>
+            <Image source={ad.advertiser_avatar ? { uri: ad.advertiser_avatar } : LOGO} style={s.whoImg} />
+            <Text style={s.whoName} numberOfLines={1}>{ad.advertiser_name || 'Anonixx'}</Text>
+          </View>
+          <Text style={[s.state, { color: TONE[state], backgroundColor: `${TONE[state]}22` }]}>{LABEL[state]}</Text>
+        </View>
+        <Text style={s.cap} numberOfLines={2}>{ad.title}</Text>
+        <Text style={s.meta} numberOfLines={1}>
+          {(ad.platforms?.length ? ad.platforms : ['web', 'app']).map((p) => (p === 'web' ? 'Website' : 'App')).join(' · ')}
+          {' · '}{ad.countries?.length ? ad.countries.join(', ') : 'Everywhere'}{ad.adult ? ' · 18+' : ''}
+          {ad.expires_at ? ` · ends ${fmt(ad.expires_at)}` : ''}
+        </Text>
+        {state !== 'review' ? (
+          <View style={s.stats}>
+            {[['views', ad.views], ['taps', ad.taps], ['tap rate', `${ad.tap_rate ?? 0}%`], ['likes', ad.likes], ['comments', ad.comments]].map(([k, v]) => (
+              <View key={k} style={s.statBox}><Text style={s.statNum}>{v ?? 0}</Text><Text style={s.statKey}>{k}</Text></View>
+            ))}
+          </View>
+        ) : null}
+        <View style={s.actions}>
+          {state === 'review' ? (
+            <>
+              <TouchableOpacity style={[a.btn, a.btnDanger]} disabled={busy} onPress={() => onDecide('reject')}><Text style={a.btnText}>Reject</Text></TouchableOpacity>
+              <TouchableOpacity style={[a.btn, a.btnPrimary]} disabled={busy} onPress={() => onDecide('approve')}><Text style={[a.btnText, { color: '#fff' }]}>Approve</Text></TouchableOpacity>
+            </>
+          ) : (
+            <>
+              {ad.ad_type !== 'sponsored' ? <IconBtn Icon={Pencil} label="Edit" onPress={onEdit} disabled={busy} /> : null}
+              {state !== 'ended' ? <IconBtn Icon={ad.active ? Pause : Play} label={ad.active ? 'Pause' : 'Run'} onPress={onToggle} disabled={busy} /> : null}
+              <IconBtn Icon={Trash2} label="Delete" onPress={onDelete} disabled={busy} danger />
+            </>
+          )}
+        </View>
       </View>
-      {f.adult ? <Text style={a.cardMeta}>Only people who confirmed they're 18+ see it.</Text> : null}
-      <TouchableOpacity style={[a.btn, a.btnPrimary]} onPress={submit} disabled={!!busy} activeOpacity={0.85}>
-        {busy ? <ActivityIndicator size="small" color="#fff" /> : <Text style={[a.btnText, { color: '#fff' }]}>Publish ad</Text>}
-      </TouchableOpacity>
     </View>
   );
 }
 
-const AdRow = ({ ad, busy, onToggle, onDelete }) => (
-  <View style={a.card}>
-    {ad.media_url && ad.media_type !== 'video' ? <Image source={{ uri: ad.media_url }} style={s.cover} /> : null}
-    <Text style={a.cardTitle} numberOfLines={3}>{ad.title}</Text>
-    <Text style={a.cardMeta} numberOfLines={1}>{ad.link_url}</Text>
-    <View style={s.chips}>
-      <View style={a.badge}><Text style={[a.badgeText, { color: ad.ended ? T.error || '#ef4444' : ad.active ? '#10B981' : T.textSecondary }]}>{ad.ended ? 'Ended' : ad.active ? 'Running' : 'Paused'}</Text></View>
-      {ad.adult ? <View style={a.badge}><Text style={a.badgeText}>18+</Text></View> : null}
-      {(ad.platforms?.length ? ad.platforms : ['web', 'app']).map((p) => (
-        <View key={p} style={a.badge}><Text style={a.badgeText}>{p === 'web' ? 'Website' : 'App'}</Text></View>
-      ))}
-    </View>
-    <View style={s.stats}>
-      <Text style={s.stat}><Text style={s.statNum}>{ad.views}</Text> views</Text>
-      <Text style={s.stat}><Text style={[s.statNum, { color: T.primary }]}>{ad.taps}</Text> taps</Text>
-      <Text style={s.stat}><Text style={s.statNum}>{ad.tap_rate}%</Text> tap rate</Text>
-      <Text style={s.stat}><Text style={s.statNum}>{ad.likes}</Text> likes</Text>
-      <Text style={s.stat}><Text style={s.statNum}>{ad.hides}</Text> hid it</Text>
-    </View>
-    <View style={a.actionRow}>
-      <TouchableOpacity style={[a.btn, a.btnDanger]} onPress={onDelete} disabled={busy}><Text style={a.btnText}>Delete</Text></TouchableOpacity>
-      <TouchableOpacity style={a.btn} onPress={onToggle} disabled={busy}><Text style={a.btnText}>{ad.active ? 'Pause' : 'Run'}</Text></TouchableOpacity>
-    </View>
-  </View>
+const IconBtn = ({ Icon, label, onPress, disabled, danger }) => (
+  <TouchableOpacity style={[s.iconBtn, danger && s.iconBtnDanger]} onPress={onPress} disabled={disabled} activeOpacity={0.8}>
+    <Icon size={rs(14)} color={danger ? '#fca5a5' : T.text} />
+    <Text style={[s.iconBtnText, danger && { color: '#fca5a5' }]}>{label}</Text>
+  </TouchableOpacity>
 );
 
 export default function AdminAdsScreen({ navigation }) {
   const { showToast } = useToast();
   const [ads, setAds] = useState(null);
-  const [pending, setPending] = useState([]);
   const [busy, setBusy] = useState(null);
+  const [tab, setTab] = useState('all');
+  const [editing, setEditing] = useState(null);   // an ad, 'new', or null
+  const [preview, setPreview] = useState(null);
 
   const load = useCallback(async () => {
     const [all, wait] = await Promise.all([apiFetch('/ads/admin/all'), apiFetch('/ads/admin/pending')]);
     if (!all.ok) { showToast({ type: 'error', message: all.data?.detail || 'Could not load ads.' }); setAds([]); return; }
-    setAds((all.data.ads || []).filter((x) => x.status !== 'pending_review'));
-    setPending(wait.ok ? wait.data.ads || [] : []);
+    const waiting = (wait.ok ? wait.data.ads || [] : []).map((x) => ({ ...x, status: 'pending_review' }));
+    const seen = new Set(waiting.map((x) => x.id));
+    setAds([...waiting, ...(all.data.ads || []).filter((x) => !seen.has(x.id))]);
   }, [showToast]);
-
   useEffect(() => { load(); }, [load]);
 
   const run = async (id, path, method, body) => {
@@ -145,54 +246,126 @@ export default function AdminAdsScreen({ navigation }) {
     load();
   };
 
-  const remove = (ad) => Alert.alert('Delete this ad?', 'It leaves the feed and its numbers are gone.', [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Delete', style: 'destructive', onPress: () => run(ad.id, `/ads/admin/${ad.id}`, 'DELETE') },
-  ]);
+  const remove = async (ad) => {
+    if (await confirm({ title: 'Delete this ad?', message: 'It leaves the feed, with its comments and numbers.', confirmLabel: 'Delete', tone: 'danger' })) {
+      run(ad.id, `/ads/admin/${ad.id}`, 'DELETE');
+    }
+  };
+  const decide = async (ad, action) => {
+    if (action === 'reject' && !(await confirm({ title: 'Reject this ad?', message: "The member's coins are refunded.", confirmLabel: 'Reject', tone: 'danger' }))) return;
+    run(ad.id, `/ads/admin/${ad.id}/${action}`, 'PATCH');
+  };
+
+  const counts = useMemo(() => {
+    const c = { all: 0, running: 0, paused: 0, ended: 0, review: 0 };
+    for (const x of ads || []) { c.all += 1; c[stateOf(x)] += 1; }
+    return c;
+  }, [ads]);
+  const shown = (ads || []).filter((x) => tab === 'all' || stateOf(x) === tab);
 
   return (
     <SafeAreaView style={a.safe} edges={['top']}>
-      <AdminHeader title="Ads" onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={a.listContent} keyboardShouldPersistTaps="handled">
-        <Text style={a.cardBody}>Ads scroll in the feed like drops, about one every 9. Each person sees the same ad at most 3 times a day. Premium members never see ads.</Text>
-        <NewAd onDone={load} />
-        {!ads ? <ActivityIndicator color={T.primary} style={{ marginTop: rs(20) }} /> : ads.length === 0 ? (
-          <Text style={a.emptyText}>No ads yet.</Text>
-        ) : ads.map((ad) => (
-          <AdRow key={ad.id} ad={ad} busy={busy === ad.id}
-            onToggle={() => run(ad.id, `/ads/admin/${ad.id}`, 'PATCH', { active: !ad.active })}
-            onDelete={() => remove(ad)} />
-        ))}
-        {pending.length ? (
-          <>
-            <Text style={[a.cardTitle, { marginTop: rp(12) }]}>Waiting for review</Text>
-            {pending.map((ad) => (
-              <View key={ad.id} style={a.card}>
-                {ad.media_url && ad.media_type !== 'video' ? <Image source={{ uri: ad.media_url }} style={s.cover} /> : null}
-                <Text style={a.cardTitle} numberOfLines={2}>{ad.title}</Text>
-                <Text style={a.cardMeta} numberOfLines={1}>{ad.link_url}</Text>
-                <View style={a.actionRow}>
-                  <TouchableOpacity style={[a.btn, a.btnDanger]} disabled={busy === ad.id} onPress={() => run(ad.id, `/ads/admin/${ad.id}/reject`, 'PATCH')}><Text style={a.btnText}>Reject</Text></TouchableOpacity>
-                  <TouchableOpacity style={[a.btn, a.btnPrimary]} disabled={busy === ad.id} onPress={() => run(ad.id, `/ads/admin/${ad.id}/approve`, 'PATCH')}><Text style={[a.btnText, { color: '#fff' }]}>Approve</Text></TouchableOpacity>
-                </View>
-              </View>
-            ))}
-          </>
-        ) : null}
+      <AdminHeader
+        title="Ads"
+        onBack={() => navigation.goBack()}
+        right={<TouchableOpacity onPress={() => setEditing('new')} hitSlop={12} accessibilityLabel="New ad"><Plus size={rs(22)} color={T.primary} /></TouchableOpacity>}
+      />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tabs} style={{ flexGrow: 0 }}>
+        {TABS.map(([k, label]) => <Chip key={k} on={tab === k} label={counts[k] ? `${label} · ${counts[k]}` : label} onPress={() => setTab(k)} />)}
       </ScrollView>
+      <ScrollView contentContainerStyle={a.listContent}>
+        {!ads ? <ActivityIndicator color={T.primary} style={{ marginTop: rs(20) }} /> : shown.length === 0 ? (
+          <View style={s.empty}>
+            <Megaphone size={rs(30)} color={T.textMuted} />
+            <Text style={a.emptyText}>{tab === 'all' ? 'No ads yet.' : 'Nothing here.'}</Text>
+            {tab === 'all' ? (
+              <TouchableOpacity style={[a.btn, a.btnPrimary]} onPress={() => setEditing('new')}><Text style={[a.btnText, { color: '#fff' }]}>Make your first ad</Text></TouchableOpacity>
+            ) : null}
+          </View>
+        ) : shown.map((ad) => (
+          <AdCard
+            key={ad.id} ad={ad} busy={busy === ad.id}
+            onPreview={() => setPreview(ad)} onEdit={() => setEditing(ad)} onDelete={() => remove(ad)}
+            onToggle={() => run(ad.id, `/ads/admin/${ad.id}`, 'PATCH', { active: !ad.active })}
+            onDecide={(action) => decide(ad, action)}
+          />
+        ))}
+      </ScrollView>
+
+      {ads && !editing ? (
+        <TouchableOpacity style={s.fab} onPress={() => setEditing('new')} activeOpacity={0.9} accessibilityLabel="New ad">
+          <Plus size={rs(18)} color="#fff" /><Text style={s.fabText}>New ad</Text>
+        </TouchableOpacity>
+      ) : null}
+
+      {editing ? <Editor ad={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} /> : null}
+
+      <Modal visible={!!preview} transparent animationType="fade" onRequestClose={() => setPreview(null)}>
+        <TouchableOpacity style={s.previewBack} activeOpacity={1} onPress={() => setPreview(null)}>
+          {preview ? <AdPreview ad={preview} /> : null}
+          {preview && preview.ad_type !== 'sponsored' && stateOf(preview) !== 'review' ? (
+            <TouchableOpacity style={[a.btn, { marginTop: rp(14) }]} onPress={() => { setEditing(preview); setPreview(null); }}>
+              <Text style={a.btnText}>Edit</Text>
+            </TouchableOpacity>
+          ) : null}
+        </TouchableOpacity>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
-  input: { color: T.text, fontSize: FONT.sm, borderWidth: 1, borderColor: T.border, borderRadius: RADIUS.md, paddingHorizontal: rp(12), paddingVertical: rp(10), backgroundColor: 'rgba(255,255,255,0.03)' },
-  cover: { width: '100%', height: rs(160), borderRadius: RADIUS.md, backgroundColor: T.surfaceAlt },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: rp(8) },
-  chip: { paddingHorizontal: rp(12), paddingVertical: rp(7), borderRadius: RADIUS.full, borderWidth: 1, borderColor: T.border },
+  tabs: { paddingHorizontal: rp(14), paddingVertical: rp(10), gap: rp(8) },
+  chip: { paddingHorizontal: rp(12), paddingVertical: rp(7), borderRadius: RADIUS.full, borderWidth: 1, borderColor: T.border, alignSelf: 'flex-start' },
   chipOn: { borderColor: T.primary, backgroundColor: 'rgba(255,99,74,0.12)' },
   chipText: { color: T.textSecondary, fontSize: FONT.xs, fontWeight: '700' },
   chipTextOn: { color: T.primary },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: rp(10) },
-  stat: { color: T.textSecondary, fontSize: rf(12) },
-  statNum: { color: T.text, fontWeight: '800' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: rp(8) },
+
+  card: { flexDirection: 'row', gap: rp(12), padding: rp(10), borderRadius: RADIUS.md, backgroundColor: T.surface, borderWidth: 1, borderColor: T.border },
+  thumb: { width: rs(72), aspectRatio: 9 / 16, borderRadius: rp(8), overflow: 'hidden', backgroundColor: T.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
+  thumbEye: { position: 'absolute', bottom: rp(5), right: rp(5), padding: rp(4), borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.55)' },
+  cardMain: { flex: 1, minWidth: 0, gap: rp(6) },
+  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: rp(8) },
+  who: { flexDirection: 'row', alignItems: 'center', gap: rp(6), flex: 1, minWidth: 0 },
+  whoImg: { width: rs(22), height: rs(22), borderRadius: rs(11) },
+  whoName: { flex: 1, color: T.text, fontSize: FONT.sm, fontWeight: '800' },
+  state: { fontSize: rf(10.5), fontWeight: '800', paddingHorizontal: rp(8), paddingVertical: rp(2), borderRadius: 999, overflow: 'hidden' },
+  cap: { color: T.text, fontSize: FONT.sm, lineHeight: rf(18) },
+  meta: { color: T.textMuted, fontSize: rf(11.5) },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: rp(6) },
+  statBox: { paddingHorizontal: rp(8), paddingVertical: rp(5), borderRadius: rp(8), backgroundColor: T.surfaceAlt, minWidth: rs(56) },
+  statNum: { color: T.text, fontSize: FONT.sm, fontWeight: '800' },
+  statKey: { color: T.textMuted, fontSize: rf(10) },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: rp(6), marginTop: rp(2) },
+  iconBtn: { flexDirection: 'row', alignItems: 'center', gap: rp(5), paddingHorizontal: rp(10), paddingVertical: rp(6), borderRadius: rp(8), borderWidth: 1, borderColor: T.border },
+  iconBtnDanger: { borderColor: 'rgba(239,68,68,0.45)', backgroundColor: 'rgba(239,68,68,0.1)' },
+  iconBtnText: { color: T.text, fontSize: rf(12), fontWeight: '700' },
+  empty: { alignItems: 'center', gap: rp(10), paddingVertical: rs(40) },
+  fab: {
+    position: 'absolute', right: rp(16), bottom: rp(20), flexDirection: 'row', alignItems: 'center', gap: rp(6),
+    paddingHorizontal: rp(16), paddingVertical: rp(12), borderRadius: 999, backgroundColor: T.primary,
+    shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 6,
+  },
+  fabText: { color: '#fff', fontSize: FONT.sm, fontWeight: '800' },
+
+  editor: { flex: 1, backgroundColor: T.background },
+  editorHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: rp(14), paddingVertical: rp(10), borderBottomWidth: 1, borderBottomColor: T.border },
+  editorTitle: { color: T.text, fontSize: FONT.md, fontWeight: '800' },
+  saveBtn: { minWidth: rs(76), alignItems: 'center', paddingHorizontal: rp(14), paddingVertical: rp(8), borderRadius: 999, backgroundColor: T.primary },
+  saveText: { color: '#fff', fontSize: FONT.sm, fontWeight: '800' },
+  editorBody: { padding: rp(16), gap: rp(18), paddingBottom: rs(60) },
+  busy: { color: T.textSecondary, textAlign: 'center', fontSize: FONT.xs },
+  section: { gap: rp(10) },
+  sectionTitle: { color: T.textMuted, fontSize: rf(11.5), fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' },
+  field: { gap: rp(4) },
+  fieldLabel: { color: T.textSecondary, fontSize: FONT.xs, fontWeight: '700' },
+  hint: { color: T.textMuted, fontSize: rf(11.5), fontWeight: '400' },
+  input: { color: T.text, fontSize: FONT.sm, borderWidth: 1, borderColor: T.border, borderRadius: RADIUS.md, paddingHorizontal: rp(12), paddingVertical: rp(10), backgroundColor: 'rgba(255,255,255,0.03)' },
+  drop: { alignItems: 'center', gap: rp(4), paddingVertical: rp(18), borderRadius: RADIUS.md, borderWidth: 1.5, borderStyle: 'dashed', borderColor: T.border },
+  dropText: { color: T.text, fontSize: FONT.sm, fontWeight: '700' },
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: rp(12) },
+  logoPick: { alignItems: 'center', gap: rp(4) },
+  logo: { width: rs(52), height: rs(52), borderRadius: rs(26), borderWidth: 1.5, borderColor: T.border },
+  previewBack: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.7)' },
 });

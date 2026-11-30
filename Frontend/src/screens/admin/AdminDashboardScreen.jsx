@@ -172,7 +172,7 @@ export default function AdminDashboardScreen({ navigation }) {
           <Megaphone size={rs(20)} color={T.primary} />
           <View style={{ flex: 1 }}>
             <Text style={s.navCardTitle}>Feed ads</Text>
-            <Text style={s.navCardDesc}>Sponsored ad submissions awaiting review</Text>
+            <Text style={s.navCardDesc}>Make, edit and track feed ads</Text>
           </View>
         </TouchableOpacity>
 
