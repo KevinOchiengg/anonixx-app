@@ -1,5 +1,5 @@
 /** A feed ad that scrolls like a drop (web twin: Web/components/AdDrop.tsx): full-screen media, the
- * advertiser on the rail, likes, comments and shares, the caption with a "Sponsored" tag and a
+ * advertiser on the rail, likes, comments and shares, the caption with a "Ad" tag and a
  * full-width button. Hold for "Not interested". Taps go through /ads/{id}/go so they're counted. */
 import React, { useEffect, useRef } from 'react';
 import { Image, Linking, Pressable, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -78,7 +78,7 @@ export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topIn
   };
 
   const menu = async () => {
-    const hide = await confirm({ title: `Sponsored by ${name}`, confirmLabel: 'Not interested', cancelLabel: 'Cancel' });
+    const hide = await confirm({ title: `Ad by ${name}`, confirmLabel: 'Not interested', cancelLabel: 'Cancel' });
     if (hide) { track(ad.id, 'hide'); onHide?.(ad.id); }
   };
 
@@ -86,7 +86,7 @@ export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topIn
   const avatarSize = rs(40);
 
   return (
-    <Pressable style={st.slide} onLongPress={menu} delayLongPress={450} accessibilityLabel={`Sponsored by ${name}`}>
+    <Pressable style={st.slide} onLongPress={menu} delayLongPress={450} accessibilityLabel={`Ad by ${name}`}>
       {ad.media_type === 'video' && ad.media_url ? (
         <AdVideo uri={ad.media_url} playing={isActive} />
       ) : cover ? (
@@ -120,10 +120,10 @@ export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topIn
         <Text style={st.cap} numberOfLines={3}>
           {parts ? <><Text style={st.hook}>{parts.hook}{parts.rest ? '\n' : ''}</Text>{parts.rest}</> : ad.title}
         </Text>
-        <View style={st.tag}><Text style={st.tagText}>Sponsored</Text></View>
+        <View style={st.tag}><Text style={st.tagText}>Ad</Text></View>
         <TouchableOpacity style={st.cta} onPress={() => open(ad)} activeOpacity={0.85}>
           <Text style={st.ctaText} numberOfLines={1}>{ad.cta || 'Check it out'}</Text>
-          <ChevronRight size={rs(20)} color="#fff" strokeWidth={2.4} />
+          <ChevronRight size={rs(17)} color="#fff" strokeWidth={2.4} />
         </TouchableOpacity>
       </View>
     </Pressable>
@@ -147,11 +147,11 @@ const st = StyleSheet.create({
   name: { color: '#fff', fontSize: rf(16), fontWeight: '800', marginBottom: rp(4), textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
   cap: { color: 'rgba(246,230,236,0.92)', fontSize: rf(15), lineHeight: rf(21) },
   hook: { fontFamily: 'Fraunces-SemiBoldItalic', fontSize: rf(17), lineHeight: rf(23), color: '#fff' },
-  tag: { alignSelf: 'flex-start', marginTop: rp(8), paddingHorizontal: rp(7), paddingVertical: rp(2), borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.18)' },
+  tag: { alignSelf: 'flex-start', marginTop: rp(8), paddingHorizontal: rp(9), paddingVertical: rp(2), borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.18)' },
   tagText: { color: 'rgba(255,255,255,0.9)', fontSize: rf(11.5), fontWeight: '700', letterSpacing: 0.2 },
   cta: {
-    marginTop: rp(12), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: rp(16), paddingVertical: rp(12), borderRadius: 8, backgroundColor: T.primary,
+    marginTop: rp(12), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rp(4),
+    paddingHorizontal: rp(22), paddingVertical: rp(12), borderRadius: 999, backgroundColor: T.primary,
   },
-  ctaText: { flex: 1, color: '#fff', fontSize: rf(15), fontWeight: '800' },
+  ctaText: { flexShrink: 1, color: '#fff', fontSize: rf(14), fontWeight: '800' },
 });

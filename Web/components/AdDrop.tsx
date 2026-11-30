@@ -1,6 +1,6 @@
 "use client";
 // A feed ad that scrolls like a drop: full-screen media, the advertiser on the rail, likes, comments
-// and shares, the caption with a "Sponsored" tag, and a full-width button. Hold for "Not interested".
+// and shares, the caption with a "Ad" tag, and a full-width button. Hold for "Not interested".
 // Taps go through /ads/{id}/go so they're counted; views, likes, shares and hides are counted too.
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
@@ -84,7 +84,7 @@ export default function AdDrop({ ad, index, isActive, muted, onToggleMute, onHid
   return (
     <section
       className="slide has-media ad-drop"
-      aria-label={`Sponsored by ${name}`}
+      aria-label={`Ad by ${name}`}
       data-idx={index}
       onPointerDown={pressStart}
       onPointerUp={pressEnd}
@@ -105,7 +105,7 @@ export default function AdDrop({ ad, index, isActive, muted, onToggleMute, onHid
         <p className="confession ad-cap">
           {parts ? <><span className="cap-hook">{parts.hook}</span>{parts.rest}</> : ad.title}
         </p>
-        <span className="ad-tag">Sponsored</span>
+        <span className="ad-tag">Ad</span>
         <button type="button" className="ad-cta-bar" onClick={open}>{ad.cta || "Check it out"}</button>
       </div>
 

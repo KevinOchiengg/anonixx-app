@@ -34,7 +34,7 @@ const FeedAdCard = React.memo(function FeedAdCard({ ad, onPress }) {
     <TouchableOpacity style={styles.card} onPress={handlePress} activeOpacity={0.9}>
       <View style={styles.badge}>
         <Megaphone size={rs(11)} color={THEME.textSecondary} />
-        <Text style={styles.badgeText}>{ad.ad_type === 'house' ? 'Anonixx' : 'Sponsored'}</Text>
+        <Text style={styles.badgeText}>{ad.ad_type === 'house' ? 'Anonixx' : 'Ad'}</Text>
       </View>
 
       {ad.media_url && ad.media_type === 'video' ? (

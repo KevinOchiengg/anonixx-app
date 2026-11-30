@@ -23,7 +23,7 @@ export default function AdSlot({ index }: { index: number }) {
 
   return (
     <section className={`slide g${index % 6}`} aria-label="Advertisement" data-idx={index} style={{ padding: 24 }}>
-      <div className="ad-label">Sponsored</div>
+      <div className="ad-label">Ad</div>
       {CLIENT && SLOT ? (
         <div className="ad-box">
           <ins

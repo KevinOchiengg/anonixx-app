@@ -46,10 +46,10 @@ export default function AdPreview({ ad }) {
             ? (parts ? <><Text style={s.hook}>{parts.hook}{parts.rest ? '\n' : ''}</Text>{parts.rest}</> : ad.title)
             : <Text style={{ opacity: 0.5 }}>Your caption shows here</Text>}
         </Text>
-        <View style={s.tag}><Text style={s.tagText}>Sponsored</Text></View>
+        <View style={s.tag}><Text style={s.tagText}>Ad</Text></View>
         <View style={s.cta}>
           <Text style={s.ctaText} numberOfLines={1}>{(ad.cta || '').trim() || 'Check it out'}</Text>
-          <ChevronRight size={15} color="#fff" />
+          <ChevronRight size={14} color="#fff" />
         </View>
       </View>
     </View>
@@ -72,8 +72,8 @@ const s = StyleSheet.create({
   name: { color: '#fff', fontSize: 13, fontWeight: '800', marginBottom: 2 },
   cap: { color: 'rgba(246,230,236,0.92)', fontSize: 11, lineHeight: 15 },
   hook: { color: '#fff', fontWeight: '800' },
-  tag: { alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)' },
+  tag: { alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.18)' },
   tagText: { color: '#fff', fontSize: 9, fontWeight: '700' },
-  cta: { marginTop: 8, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 6, backgroundColor: T.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  ctaText: { flex: 1, color: '#fff', fontSize: 11.5, fontWeight: '800' },
+  cta: { marginTop: 8, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, backgroundColor: T.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3 },
+  ctaText: { flexShrink: 1, color: '#fff', fontSize: 11, fontWeight: '800' },
 });

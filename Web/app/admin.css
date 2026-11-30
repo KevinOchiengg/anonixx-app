@@ -385,6 +385,6 @@
 .adp-cap { margin: 0; font-size: 11.5px; line-height: 1.4; color: rgba(246, 230, 236, 0.92); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .adp-cap b { color: #fff; }
 .adp-ph { opacity: 0.5; }
-.adp-tag { align-self: flex-start; margin-top: 6px; padding: 1px 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.18); font-size: 9.5px; font-weight: 700; }
-.adp-cta { margin-top: 8px; padding: 8px 10px; border-radius: 6px; background: var(--rose, #ff634a); font-size: 12px; font-weight: 800; display: flex; justify-content: space-between; align-items: center; }
-.adp-cta svg { width: 15px; height: 15px; }
+.adp-tag { align-self: flex-start; margin-top: 6px; padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.18); font-size: 9.5px; font-weight: 700; }
+.adp-cta { margin-top: 8px; padding: 8px 14px; border-radius: 999px; background: var(--rose, #ff634a); font-size: 11.5px; font-weight: 800; display: flex; justify-content: center; align-items: center; gap: 4px; }
+.adp-cta svg { width: 14px; height: 14px; }
