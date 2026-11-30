@@ -32,9 +32,11 @@ import HeadsUp from '../../components/feed/HeadsUp';
 import { useToast } from '../../components/ui/Toast';
 import ReportSheet from '../../components/feed/ReportSheet';
 import PostMenuSheet from '../../components/feed/PostMenuSheet';
+import MediaMark from '../../components/feed/MediaMark';
 import { HeartBursts, useDoubleTapLike } from '../../components/feed/DoubleTapLike';
 import { useAuth } from '../../context/AuthContext';
 import { API_BASE_URL } from '../../config/api';
+import { saveDropVideo } from '../../utils/saveVideo';
 import { apiFetch } from '../admin/adminShared';
 import { knockIn, linkedChat } from '../../utils/knock';
 import { getDeviceId } from '../../utils/deviceId';
@@ -747,6 +749,8 @@ const VideoSlide = ({
 
       {playerStatus === 'loading' && slowLoad && <BufferLine />}
 
+      <MediaMark />
+
       <HeartBursts hearts={hearts} color={RAIL_TINTS.like.ca} onDone={removeHeart} />
 
       {/* Two-finger hold or scrubbing hides everything but the header and video. */}
@@ -766,7 +770,7 @@ const VideoSlide = ({
             </View>
           )}
 
-          <View style={ss.rail}>
+          <View style={[ss.rail, ss.railMarked]}>
             <RailAvatar post={post} navigation={navigation} />
             <AnimatedActionBtn
               icon={<Heart size={28} color={liked ? THEME.primary : '#fff'} fill={liked ? THEME.primary : 'none'} />}
@@ -1114,11 +1118,13 @@ const TextSlide = ({
 
       <HeartBursts hearts={hearts} color={RAIL_TINTS.like.ca} onDone={removeHeart} />
 
+      {hasImage && <MediaMark />}
+
       {!chromeHidden && (
         <>
           <LinearGradient colors={['transparent', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0.75)']} style={ss.gradientBottom} pointerEvents="none" />
 
-          <View style={ss.rail}>
+          <View style={[ss.rail, hasImage && ss.railMarked]}>
             <RailAvatar post={post} navigation={navigation} />
             <AnimatedActionBtn
               icon={<Heart size={28} color={liked ? THEME.primary : '#fff'} fill={liked ? THEME.primary : 'none'} />}
@@ -1967,6 +1973,16 @@ export default function DropsSwipeScreen({ navigation, route }) {
           if (!isAuthenticated) { askToSignIn(); return; }
           try { await Clipboard.setStringAsync(dropLink(p)); showToast({ type: 'success', message: 'Link copied.' }); } catch {}
         }}
+        onDownload={async (p) => {
+          if (!isAuthenticated) { askToSignIn(); return; }
+          showToast({ type: 'info', message: 'Getting your video ready…' });
+          try {
+            await saveDropVideo(p.id);
+            showToast({ type: 'success', message: 'Saved to your gallery.' });
+          } catch (e) {
+            showToast({ type: 'error', message: e.message || "Couldn't save this video." });
+          }
+        }}
         onClear={() => setClearMode(true)}
         onNotInterested={handleNotInterested}
         onReport={(p) => setReportPost(p)}
@@ -2008,6 +2024,7 @@ const ss = StyleSheet.create({
     paddingVertical: 10, borderRadius: 28, backgroundColor: 'rgba(10,12,20,0.42)',
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
   },
+  railMarked: { bottom: 34 },   // room for the Anonixx mark under it
   pauseBadge: {
     position: 'absolute', top: '50%', alignSelf: 'center', alignItems: 'center', justifyContent: 'center', zIndex: 9,
     shadowColor: '#ff634a', shadowOpacity: 0.55, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 8,

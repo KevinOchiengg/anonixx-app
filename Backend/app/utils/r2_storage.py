@@ -118,6 +118,19 @@ def upload_bytes_at(key: str, data: bytes, content_type: str) -> str:
     return public_url_for(key)
 
 
+def upload_file_at(key: str, path: str, content_type: str, filename: str) -> str:
+    """Upload a local file to a fixed key as a download (opening the URL saves it as `filename`)."""
+    with open(path, "rb") as f:
+        _client().put_object(
+            Bucket=settings.R2_BUCKET_NAME,
+            Key=key,
+            Body=f,
+            ContentType=content_type,
+            ContentDisposition=f'attachment; filename="{filename}"',
+        )
+    return public_url_for(key)
+
+
 def is_own_media_url(url: Optional[str]) -> bool:
     """True for files we host: our R2 bucket, or legacy Cloudinary uploads. Without R2 set
     up (local dev) any https URL passes, so uploads still work there."""

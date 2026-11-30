@@ -28,7 +28,7 @@ from app.utils.fingerprint import fingerprint_hash
 from app.utils.feed_mix import fetch_mixed, keep_rhythm, reslot, not_promoted, fetch_promoted, splice_promoted
 from app.utils import taste
 from app.tasks import scheduled_publisher
-from app.utils import stream
+from app.utils import stream, watermark
 from app.utils.countries import country_from_header, known_country
 from app.utils.discovery import VISIBLE as DISCOVERY_VISIBLE, fresh as discovery_fresh
 from app.utils.search_lexicon import detect_topics, place_from_area
@@ -1268,6 +1268,41 @@ def paywall_out(drop: dict, unlocked: bool) -> Optional[dict]:
     if not pw:
         return None
     return {"price": pw["price"], "preview_seconds": pw.get("preview_seconds", PREVIEW_SECONDS_DEFAULT), "unlocked": unlocked}
+
+
+@router.post("/{drop_id}/download")
+async def download_drop(
+    drop_id: str,
+    current_user_id: str = Depends(get_current_user_id),
+    db = Depends(get_database),
+):
+    """A video drop as an MP4 with the Anonixx mark at the bottom right. Made once, then reused."""
+    try:
+        oid = ObjectId(drop_id)
+    except Exception:
+        raise HTTPException(status_code=404, detail="Drop not found.")
+    drop = await db["drops"].find_one(
+        {"_id": oid, "is_active": True, "moderation_status": {"$ne": "hidden"}},
+        {"media_type": 1, "media_url": 1, "media_download_url": 1, "paywall": 1, "download": 1},
+    )
+    if not drop or drop.get("media_type") != "video" or not drop.get("media_url"):
+        raise HTTPException(status_code=404, detail="There's no video to save here.")
+    if drop.get("paywall"):
+        raise HTTPException(status_code=403, detail="Paid videos can't be saved.")
+
+    src = drop.get("media_download_url") or drop["media_url"]
+    saved = drop.get("download") or {}
+    if saved.get("src") == src and saved.get("url"):
+        return {"url": saved["url"]}
+    try:
+        url = await watermark.saveable_copy(drop_id, src)
+    except watermark.WatermarkError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    except Exception as e:
+        log.warning("download %s failed: %s", drop_id, e)
+        raise HTTPException(status_code=502, detail="Couldn't prepare this video. Try again later.")
+    await db["drops"].update_one({"_id": oid}, {"$set": {"download": {"src": src, "url": url}}})
+    return {"url": url}
 
 
 @router.post("/{drop_id}/unlock")

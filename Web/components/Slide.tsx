@@ -19,7 +19,7 @@ import Sheet from "./Sheet";
 import { DROP_FONTS_HREF, dropFontStyle } from "@/lib/dropFonts";
 import ConfessionCard from "./ConfessionCard";
 import { CATEGORIES, categoryOf } from "@/lib/confession";
-import { Bookmark as LBookmark, Sparkles, EyeOff, Flag as LFlag, Gauge, Heart as HeartFill, Link2 as LLink2, Lock, Maximize, Pencil, Share2 } from "lucide-react";
+import { Bookmark as LBookmark, Download, Sparkles, EyeOff, Flag as LFlag, Gauge, Heart as HeartFill, Link2 as LLink2, Lock, Maximize, Pencil, Share2 } from "lucide-react";
 import KnockLabel from "./KnockLabel";
 import { askConfirm } from "@/lib/confirm";
 
@@ -363,7 +363,27 @@ export default function Slide({
 
   useEffect(() => { if (!active) setHeld(false); }, [active]);
   const canReport = !post.is_admin_drop && !post.is_own_post;
+  const [saving, setSaving] = useState(false);
+  async function download() {
+    if (!user) return onGate("Sign in to download");
+    if (saving) return;
+    setSaving(true);
+    onToast("Getting your video ready…");
+    try {
+      const { url } = await api<{ url: string }>(`/drops/${post.id}/download`, { method: "POST" });
+      const a = Object.assign(document.createElement("a"), { href: url, download: "", rel: "noopener" });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      onToast("Downloading");
+    } catch (e) {
+      onToast((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
   const isVideo = Boolean(videoSrc) && !mature;
+  const canDownload = isVideo && !pw;
   function pressStart(e: React.PointerEvent) {
     pressed.current = false;   // a new touch: the long press before it is over
     if (e.button > 0 || (e.target as Element).closest("button, a, input, textarea, select, .rail, .vp-bar, .vp-scrub, .sheet")) return;
@@ -463,6 +483,7 @@ export default function Slide({
           ) : audioOnly && audioSrc ? (
             <AudioStage src={audioSrc} seed={post.audio_url || post.id} active={active && !mature} near={near && !mature} muted={muted} />
           ) : null}
+          {(videoSrc || slides || singleImage) && !mature ? <span className="wm" aria-hidden>anonixx</span> : null}
           {videoSrc && locked && previewDone ? (
             <div className="paywall" onClick={(e) => e.stopPropagation()}>
               {post.cover_url ? <div className="paywall-bg" style={{ backgroundImage: `url(${post.cover_url})` }} /> : null}
@@ -610,6 +631,11 @@ export default function Slide({
             <button className="opt-row" onClick={() => { setMenu(false); onCopyLink(post); }}>
               <span className="pm-ic"><LLink2 /></span>Copy link
             </button>
+            {canDownload ? (
+              <button className="opt-row" disabled={saving} onClick={() => { setMenu(false); download(); }}>
+                <span className="pm-ic"><Download /></span>Download
+              </button>
+            ) : null}
             <button className="opt-row" onClick={() => { setMenu(false); onClear(); }}>
               <span className="pm-ic"><Maximize /></span>Clear display
             </button>

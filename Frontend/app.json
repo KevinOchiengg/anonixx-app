@@ -68,6 +68,13 @@
       "expo-asset",
       "expo-video",
       [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "Anonixx saves videos you download to your gallery.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ],
+      [
         "expo-navigation-bar",
         {
           "style": "dark",
