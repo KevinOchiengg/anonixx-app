@@ -81,14 +81,18 @@ export default function CommentsSheet({
   onClose,
   onCount,
   onNeedAuth,
+  returnTo,
 }: {
   postId: string;
+  /** Where sign-in lands after; defaults to the drop's page. */
+  returnTo?: string;
   isOwner?: boolean;
   onClose: () => void;
   onCount: (n: number) => void;
   onNeedAuth: () => void;
 }) {
   const { user } = useAuth();
+  const next = returnTo || `/drop/${postId}`;
   const [items, setItems] = useState<Comment[] | null>(null);
   const [text, setText] = useDraft(`comment:${postId}`, ""); // unsent comment stays per post
   const [replyTo, setReplyTo] = useState<Comment | null>(null);
@@ -490,8 +494,8 @@ export default function CommentsSheet({
             <div className="cmt-join">
               <p>Join the thread. Your name stays hidden.</p>
               <div>
-                <Link href={`/signup?next=${encodeURIComponent(`/drop/${postId}`)}`} className="pill">Join for free</Link>
-                <Link href={`/login?next=${encodeURIComponent(`/drop/${postId}`)}`} className="pill ghost">Log in</Link>
+                <Link href={`/signup?next=${encodeURIComponent(next)}`} className="pill">Join for free</Link>
+                <Link href={`/login?next=${encodeURIComponent(next)}`} className="pill ghost">Log in</Link>
               </div>
             </div>
           ) : rec ? (

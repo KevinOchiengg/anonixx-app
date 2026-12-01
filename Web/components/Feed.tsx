@@ -728,6 +728,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
         {adComments?.thread_id ? (
           <CommentsSheet
             postId={adComments.thread_id}
+            returnTo={gateNext()}
             onClose={() => setAdComments(null)}
             onCount={(n) => patchAd(adComments.id, { comments_count: n })}
             onNeedAuth={() => { setAdComments(null); setGate("Sign in to comment"); }}
