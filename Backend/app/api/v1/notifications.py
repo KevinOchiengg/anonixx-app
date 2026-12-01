@@ -114,6 +114,8 @@ def _target_url(row: dict) -> Optional[str]:
     if row.get("url"):
         return row["url"]
     if row.get("drop_id"):
+        if row.get("comment_id"):   # likes, replies, mentions: open the comments on that one
+            return f"/drop/{row['drop_id']}?comment={row['comment_id']}"
         return f"/drop/{row['drop_id']}"
     if row.get("live_id"):
         return f"/lives/{row['live_id']}"

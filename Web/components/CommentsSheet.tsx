@@ -82,10 +82,13 @@ export default function CommentsSheet({
   onCount,
   onNeedAuth,
   returnTo,
+  focusId,
 }: {
   postId: string;
   /** Where sign-in lands after; defaults to the drop's page. */
   returnTo?: string;
+  /** Opened from a notification: this comment goes first, glows briefly, and a reply opens its thread. */
+  focusId?: string | null;
   isOwner?: boolean;
   onClose: () => void;
   onCount: (n: number) => void;
@@ -120,6 +123,8 @@ export default function CommentsSheet({
   }
   const [sort, setSort] = useState<"new" | "top">("new");
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [focus, setFocus] = useState<{ top: string; id: string; glow: boolean } | { gone: true } | null>(null);
+  const focusDone = useRef(false);
   const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState(false);
   const [gifOpen, setGifOpen] = useState(false);
@@ -139,20 +144,38 @@ export default function CommentsSheet({
       const r = await api<{ threads: Comment[]; thread_count: number }>(`/drops/${postId}/thread`);
       setItems(r.threads.map((c) => ({ ...c, replies: c.replies || [] })));
       onCount(r.thread_count);
+      if (focusId && !focusDone.current) {
+        focusDone.current = true;
+        const top = r.threads.find((c) => c.id === focusId || (c.replies || []).some((x) => x.id === focusId));
+        if (!top) setFocus({ gone: true });
+        else {
+          setFocus({ top: top.id, id: focusId, glow: true });
+          if (top.id !== focusId) setOpen((o) => ({ ...o, [top.id]: true }));
+        }
+      }
     } catch (e) {
       setError((e as Error).message);
       setItems((l) => l ?? []);
     }
-  }, [postId, onCount]);
+  }, [postId, onCount, focusId]);
 
   useEffect(() => { load(); }, [load]);
+
+  const glow = focus && "glow" in focus && focus.glow;
+  useEffect(() => {
+    if (!glow) return;
+    const t = window.setTimeout(() => setFocus((f) => (f && "glow" in f ? { ...f, glow: false } : f)), 2500);
+    return () => window.clearTimeout(t);
+  }, [glow]);
 
   const sorted = useMemo(() => {
     if (!items) return [];
     const base = sort === "top" ? [...items].sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0)) : items;
     const pinned = base.filter((c) => c.pinned);
-    return pinned.length ? [...pinned, ...base.filter((c) => !c.pinned)] : base;
-  }, [items, sort]);
+    const ordered = pinned.length ? [...pinned, ...base.filter((c) => !c.pinned)] : base;
+    const top = focus && "top" in focus ? ordered.find((c) => c.id === focus.top) : null;
+    return top ? [top, ...ordered.filter((c) => c !== top)] : ordered;
+  }, [items, sort, focus]);
 
   const hotId = useMemo(() => {
     let max = 1;
@@ -369,7 +392,7 @@ export default function CommentsSheet({
       else setWho(c);
     };
     return (
-      <div key={c.id} className={`cmt${depth ? " nested" : ""}`}>
+      <div key={c.id} className={`cmt${depth ? " nested" : ""}${glow && focus.id === c.id ? " focus" : ""}`}>
         <div className="cmt-main">
           <button type="button" className="cmt-who" onClick={openWho} disabled={!canOpen} aria-label={`See ${name}'s profile`}>
             <Av name={name} src={c.avatar_url} seed={c.user_id} gender={c.gender} small={depth > 0} />
@@ -449,6 +472,7 @@ export default function CommentsSheet({
 
         <div className="cmt-list">
           {items === null ? <p className="muted center">Loading…</p> : null}
+          {focus && "gone" in focus ? <p className="muted center cmt-gone">That comment was deleted.</p> : null}
           {items && sorted.length === 0 ? (
             <div className="cmt-empty">
               <span><MessageSquareMore size={28} strokeWidth={1.5} aria-hidden /></span>

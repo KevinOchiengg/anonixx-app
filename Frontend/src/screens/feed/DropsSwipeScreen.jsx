@@ -1683,6 +1683,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
 
   // Opened from a shared link (anonixx.com/drop/<id>): show that drop first.
   const linkedDropId = route?.params?.dropId;
+  const linkedCommentId = route?.params?.commentId;   // from a comment notification: open the comments on it
   const searchQueue = route?.params?.queue;
   // Before the first frame, so the slide that was on screen never starts playing.
   useLayoutEffect(() => {
@@ -1710,9 +1711,12 @@ export default function DropsSwipeScreen({ navigation, route }) {
         const d = await res.json();
         setLinkedPost(d.post);
         flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
+        if (linkedCommentId) {
+          setCommentSheet({ visible: true, postId: d.post.id, isOwner: !!d.post.is_own_post, focusId: linkedCommentId });
+        }
       } catch { /* offline — the normal feed still shows */ }
     })();
-  }, [linkedDropId, searchQueue, showToast, isAuthenticated]);
+  }, [linkedDropId, linkedCommentId, searchQueue, showToast, isAuthenticated]);
 
   // Prefetch the next page a few slides before the end, and warm the image cache ahead.
   const PREFETCH_AHEAD = 4;
@@ -1892,6 +1896,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
         isAuthenticated={isAuthenticated}
         navigation={navigation}
         isOwner={commentSheet.isOwner}
+        focusId={commentSheet.focusId}
         onClose={() => setCommentSheet({ visible: false, postId: null, isOwner: false })}
         onCountChange={(count) => {
           if (commentSheet.adId) patchAd(commentSheet.adId, { comments_count: count });

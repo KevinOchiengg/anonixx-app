@@ -59,6 +59,7 @@ import WhatsAppSendScreen from '../screens/drops/WhatsAppSendScreen';
 import AuthNavigator from './AuthNavigator';
 import TabNavigator from './TabNavigator';
 import { withBackdrop } from '../components/common/CoralBackdrop';
+import { openActivity } from '../utils/activity';
 
 const Stack = createStackNavigator();
 
@@ -121,6 +122,10 @@ async function handleNotificationResponse(response) {
   // Let In: the owner's Room, which plays the "You're inside" entrance.
   const room = typeof data.url === 'string' && data.url.match(/^\/room\/([^/?#]+)/);
   if (room) return go('Room', { userId: room[1] });
+  if (typeof data.url === 'string' && data.url.startsWith('/drop/')) {
+    if (navigationRef.isReady()) openActivity(navigationRef, data.url);
+    return undefined;
+  }
   if (data.type === 'linkup_request') return go('UnlockRequestsScreen');
   if (data.type === 'live' && data.live_id) return go('LiveRoom', { liveId: data.live_id });
   if (data.type === 'live_payout') return go('LiveEarnings');

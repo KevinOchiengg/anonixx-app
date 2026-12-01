@@ -57,7 +57,8 @@ export function openActivity(navigation, url) {
   const m = (re) => url.match(re)?.[1];
   const drop = m(/^\/drop\/([^/?#]+)/);
   if (drop) {
-    navigation.navigate('Main', { screen: 'Feed', params: { screen: 'FeedSwipe', params: { dropId: drop } } });
+    const commentId = m(/[?&]comment=([^&#]+)/);
+    navigation.navigate('Main', { screen: 'Feed', params: { screen: 'FeedSwipe', params: { dropId: drop, commentId } } });
     return;
   }
   const chat = m(/^\/chat\/([^/?#]+)/);

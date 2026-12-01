@@ -109,12 +109,14 @@ const EmojiPicker = React.memo(({ onSelect }) => {
 // ─── Comment row ──────────────────────────────────────────────
 const CommentItem = React.memo(({
   item, isFirst, isHot, onReply, replyingTo, onLike, onOpenImage, depth = 0,
-  isOwner, onPin, onMentionPress, onDelete, onAuthorPress, onLongPress,
+  isOwner, onPin, onMentionPress, onDelete, onAuthorPress, onLongPress, highlightId,
 }) => {
   const isReplying = replyingTo === item.id;
   const replies    = item.replies ?? [];
   const isOwn      = !!(item.is_own_reply || item._optimistic);
-  const [expanded, setExpanded] = useState(false);
+  const holdsTarget = !!highlightId && replies.some(r => r.id === highlightId);
+  const [expanded, setExpanded] = useState(holdsTarget);
+  useEffect(() => { if (holdsTarget) setExpanded(true); }, [holdsTarget]);
   const likeScale = useRef(new Animated.Value(1)).current;
 
   const handleLike = useCallback(() => {
@@ -132,7 +134,7 @@ const CommentItem = React.memo(({
   const mediaUri = item.image_url || item.gif_url;
 
   return (
-    <View style={[st.commentItem, depth > 0 && st.commentItemReply]}>
+    <View style={[st.commentItem, depth > 0 && st.commentItemReply, highlightId === item.id && st.commentFocus]}>
       <TouchableOpacity
         style={st.commentAvatar}
         onPress={() => onAuthorPress?.(item)}
@@ -241,6 +243,7 @@ const CommentItem = React.memo(({
                 onDelete={onDelete}
                 onLongPress={onLongPress}
                 onAuthorPress={onAuthorPress}
+                highlightId={highlightId}
                 depth={1}
               />
             ))}
@@ -272,13 +275,20 @@ const CommentItem = React.memo(({
 
 // ─── Main sheet ───────────────────────────────────────────────
 export const CommentBottomSheet = React.memo(({
-  visible, postId, isAuthenticated, navigation, onClose, onCountChange, isOwner,
+  visible, postId, isAuthenticated, navigation, onClose, onCountChange, isOwner, focusId,
 }) => {
   const insets = useSafeAreaInsets();
   const { socketService } = useSocket();
   const { user } = useAuth();
 
   const [comments,       setComments]       = useState([]);
+  // Opened from a notification: that comment goes first and glows briefly; a reply opens its thread.
+  const [focus,          setFocus]          = useState(null);   // { top, id, glow } or { gone: true }
+  useEffect(() => {
+    if (!focus?.glow) return undefined;
+    const t = setTimeout(() => setFocus(f => (f ? { ...f, glow: false } : f)), 2500);
+    return () => clearTimeout(t);
+  }, [focus?.glow]);
   const [loading,        setLoading]        = useState(false);
   // Unsent comment stays put per post (hooks/useDraft.js); sending sets it back to '' which clears it.
   const [text,           setText]           = useDraft(postId ? `comment:${postId}` : null, '');
@@ -304,6 +314,7 @@ export const CommentBottomSheet = React.memo(({
   useEffect(() => {
     if (visible) {
       setComments([]);
+      setFocus(null);
       setReplyingTo(null);
       setPicker(null);
       loadComments();
@@ -417,6 +428,10 @@ export const CommentBottomSheet = React.memo(({
       if (res.ok) {
         const threads = data.threads || [];
         setComments(threads);
+        if (focusId) {
+          const top = threads.find(c => c.id === focusId || (c.replies ?? []).some(r => r.id === focusId));
+          setFocus(top ? { top: top.id, id: focusId, glow: true } : { gone: true });
+        }
         onCountChange?.(threads.length);
       }
     } catch {}
@@ -732,9 +747,11 @@ export const CommentBottomSheet = React.memo(({
     // Pinned comment always floats to the very top, ahead of whatever
     // sort is applied — matches the backend's initial-load ordering.
     const pinned = base.filter(c => c.pinned);
-    if (!pinned.length) return base;
-    return [...pinned, ...base.filter(c => !c.pinned)];
-  }, [comments, sortBy]);
+    const ordered = pinned.length ? [...pinned, ...base.filter(c => !c.pinned)] : base;
+    if (!focus?.top) return ordered;
+    const top = ordered.find(c => c.id === focus.top);
+    return top ? [top, ...ordered.filter(c => c !== top)] : ordered;
+  }, [comments, sortBy, focus]);
 
   const hotCommentId = useMemo(() => {
     if (!comments.length) return null;
@@ -770,8 +787,9 @@ export const CommentBottomSheet = React.memo(({
       onDelete={handleDelete}
       onLongPress={handleLongPress}
       onAuthorPress={handleAuthorPress}
+      highlightId={focus?.glow ? focus.id : null}
     />
-  ), [firstCommentId, hotCommentId, replyingTo, handleLike, isOwner, handlePin, handleMentionPress, handleDelete, handleAuthorPress, handleLongPress]);
+  ), [firstCommentId, hotCommentId, replyingTo, handleLike, isOwner, handlePin, handleMentionPress, handleDelete, handleAuthorPress, handleLongPress, focus]);
 
   const keyExtractor = useCallback((item, i) => item.id || String(i), []);
 
@@ -839,6 +857,8 @@ export const CommentBottomSheet = React.memo(({
             </TouchableOpacity>
           </View>
         )}
+
+        {focus?.gone && !loading && <Text style={st.focusGone}>That comment was deleted.</Text>}
 
         {/* Body */}
         {loading ? (
@@ -1032,6 +1052,8 @@ const st = StyleSheet.create({
   // ── Flat comment row: no bubble, no border. ─────────────────────
   commentItem:      { flexDirection: 'row', gap: 12, marginBottom: 22, alignItems: 'flex-start' },
   commentItemReply: { marginTop: 16, marginBottom: 0 },
+  commentFocus:     { backgroundColor: 'rgba(255,99,74,0.12)', borderRadius: 12, marginHorizontal: -8, paddingHorizontal: 8, paddingVertical: 6 },
+  focusGone:        { color: T.textMuted, fontSize: 12.5, textAlign: 'center', paddingVertical: 6 },
   commentAvatar: {
     width: 34, height: 34, borderRadius: 17,
     backgroundColor: AVATAR_BG,

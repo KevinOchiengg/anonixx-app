@@ -107,6 +107,18 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
   const [toast, setToast] = useState<string | null>(null);
   const { knock: knockIn, ui: knockUi } = useKnock((m) => { setToast(m); window.setTimeout(() => setToast(null), 2400); });
   const [commentsFor, setCommentsFor] = useState<Post | null>(null);
+  // From a comment notification (/drop/<id>?comment=<cid>): open the comments on that one, once.
+  const [commentFocus, setCommentFocus] = useState<string | null>(null);
+  const focusOpened = useRef(false);
+  useEffect(() => {
+    if (focusOpened.current || !startId) return;
+    const cid = new URLSearchParams(window.location.search).get("comment");
+    const post = cid ? posts.find((p) => p.id === startId) : null;
+    if (!post) return;
+    focusOpened.current = true;
+    setCommentFocus(cid);
+    setCommentsFor(post);
+  }, [posts, startId]);
   const [adComments, setAdComments] = useState<FeedAd | null>(null);
   const [profileFor, setProfileFor] = useState<Post | null>(null);
   const [reportFor, setReportFor] = useState<Post | null>(null);
@@ -720,7 +732,8 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
           <CommentsSheet
             postId={commentsFor.id}
             isOwner={Boolean(commentsFor.is_own_post)}
-            onClose={() => setCommentsFor(null)}
+            onClose={() => { setCommentsFor(null); setCommentFocus(null); }}
+            focusId={commentFocus}
             onCount={onCount}
             onNeedAuth={() => { setCommentsFor(null); setGate("Sign in to comment"); }}
           />

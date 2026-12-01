@@ -1482,10 +1482,10 @@ async def add_to_drop_thread(
                               drop_id=drop_id, comment_id=comment_id)
     if owner and owner != current_user_id:
         await send_push_notification(
-            owner,
-            "Someone responded to a thought like yours 💬",
-            "A confession you shared just got a reply.",
-            db,
+            owner, "post_response", db,
+            extra_data={"url": f"/drop/{drop_id}?comment={comment_id}"},
+            title_override="Someone responded to a thought like yours 💬",
+            body_override="A confession you shared just got a reply.",
         )
 
     # Notify @mentioned users (one query; self-mentions skipped).
@@ -1502,10 +1502,10 @@ async def add_to_drop_thread(
             await activity.record(db, mentioned_id, "mention", actor_id=current_user_id, text=content,
                                   drop_id=drop_id, comment_id=comment_id)
             await send_push_notification(
-                mentioned_id,
-                "Someone mentioned you 💬",
-                f"{user.get('anonymous_name', 'Someone')} tagged you in a comment.",
-                db,
+                mentioned_id, "post_response", db,
+                extra_data={"url": f"/drop/{drop_id}?comment={comment_id}"},
+                title_override="Someone mentioned you 💬",
+                body_override=f"{user.get('anonymous_name', 'Someone')} tagged you in a comment.",
             )
 
     response = {
