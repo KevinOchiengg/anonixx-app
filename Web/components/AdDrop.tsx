@@ -1,6 +1,6 @@
 "use client";
 // A feed ad that scrolls like a drop: full-screen media, the advertiser on the rail, likes, comments
-// and shares, the caption with a "Ad" tag, and a full-width button. Hold for "Not interested".
+// and shares, the caption with an "Ad" tag, and a full-width button. Double tap likes; hold for "Not interested".
 // Taps go through /ads/{id}/go so they're counted; views, likes, shares and hides are counted too.
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth";
 import AuthorAvatar from "./AuthorAvatar";
 import { Comment, Heart, Share } from "./icons";
 import Sheet from "./Sheet";
+import { TAP_GAP } from "./VideoPlayer";
 
 function href(ad: FeedAd): { url: string; internal: boolean } {
   const drop = ad.link_url.match(/^anonixx:\/\/drop\/([\w-]+)/);
@@ -41,6 +42,8 @@ export default function AdDrop({ ad, index, isActive, muted, onToggleMute, onHid
   const counted = useRef(false);
   const video = useRef<HTMLVideoElement>(null);
   const press = useRef(0);
+  const lastTap = useRef(0);
+  const [burst, setBurst] = useState<{ id: number; x: number; y: number; rot: number } | null>(null);
   const link = href(ad);
   const parts = splitHook(ad.title);
   const isVideo = ad.media_type === "video" && !!ad.media_url;
@@ -68,6 +71,17 @@ export default function AdDrop({ ad, index, isActive, muted, onToggleMute, onHid
     } catch { /* share sheet dismissed */ }
   }
 
+  // Double tap likes (never unlikes), with a heart where it lands, like drops.
+  function mediaTap(e: React.MouseEvent<HTMLElement>) {
+    const now = Date.now();
+    if (now - lastTap.current < TAP_GAP) {
+      const box = e.currentTarget.getBoundingClientRect();
+      setBurst((b) => ({ id: (b?.id ?? 0) + 1, x: e.clientX - box.left, y: e.clientY - box.top, rot: Math.round(Math.random() * 40 - 20) }));
+      if (!ad.liked) like();
+    }
+    lastTap.current = now;
+  }
+
   function open() {
     if (link.internal) { track(ad.id, "tap"); window.location.assign(link.url); }
     else window.open(link.url, "_blank", "noopener,noreferrer");
@@ -92,7 +106,12 @@ export default function AdDrop({ ad, index, isActive, muted, onToggleMute, onHid
       onPointerCancel={pressEnd}
       onContextMenu={(e) => { e.preventDefault(); setMenu(true); }}
     >
-      <div className="media">
+      <div className="media" onClick={mediaTap}>
+        {burst ? (
+          <span key={burst.id} className="heart-burst" style={{ left: burst.x, top: burst.y, ["--rot" as string]: `${burst.rot}deg` }} aria-hidden>
+            <Heart filled />
+          </span>
+        ) : null}
         {isVideo ? (
           <video ref={video} className="ad-media" src={ad.media_url!} poster={ad.cover_url || undefined} muted={muted} loop playsInline preload="metadata" />
         ) : cover ? (

@@ -4,7 +4,9 @@ import Feed from "@/components/Feed";
 import RestrictedDrop from "@/components/RestrictedDrop";
 import { fetchPublicDrop, isThinDrop, SITE_URL, teaser } from "@/lib/api";
 
-export const revalidate = 300;
+export const revalidate = 3600;
+// None at build time; each is built on its first visit, then cached (without this, every visit renders).
+export async function generateStaticParams() { return []; }
 
 type Params = { params: Promise<{ id: string }> };
 

@@ -2,7 +2,10 @@ import { fetchPublicDrop, teaser } from "@/lib/api";
 import sharp from "sharp";
 import { BLUR, blurredDropCard, ogCard } from "@/lib/ogCard";
 
-export const revalidate = 3600;
+// A drop's card never changes, so each one is built once a week at most (sharp is the site's heaviest work).
+export const revalidate = 604800;
+// None at build time; each is built on its first visit, then cached (without this, every visit renders).
+export async function generateStaticParams() { return []; }
 
 const FETCH_TIMEOUT_MS = 5000;
 
@@ -20,7 +23,7 @@ async function fetchImage(url: string): Promise<Buffer | null> {
 async function asJpeg(res: Response): Promise<Response> {
   const jpg = await sharp(Buffer.from(await res.arrayBuffer())).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
   return new Response(new Uint8Array(jpg), {
-    headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400" },
+    headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000" },
   });
 }
 

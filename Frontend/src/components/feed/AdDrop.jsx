@@ -1,9 +1,10 @@
 /** A feed ad that scrolls like a drop (web twin: Web/components/AdDrop.tsx): full-screen media, the
  * advertiser on the rail, likes, comments and shares, the caption with a "Ad" tag and a
- * full-width button. Hold for "Not interested". Taps go through /ads/{id}/go so they're counted. */
+ * full-width button. Double tap likes; hold for "Not interested". Taps go through /ads/{id}/go so they're counted. */
 import React, { useEffect, useRef } from 'react';
-import { Image, Linking, Pressable, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, Linking, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { GestureDetector } from 'react-native-gesture-handler';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ChevronRight, Heart, MessageSquareMore, Share2 } from 'lucide-react-native';
@@ -15,6 +16,7 @@ import { T } from '../../utils/theme';
 import { rf, rp, rs } from '../../utils/responsive';
 import AuthorAvatar from '../common/AuthorAvatar';
 import { ActionBtn, RAIL_TINTS } from './RailButtons';
+import { HeartBursts, useDoubleTapLike } from './DoubleTapLike';
 
 const LOGO = require('../../../assets/icon.png');
 
@@ -82,11 +84,19 @@ export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topIn
     if (hide) { track(ad.id, 'hide'); onHide?.(ad.id); }
   };
 
+  const likedRef = useRef(!!ad.liked);
+  likedRef.current = !!ad.liked;
+  const { gesture, hearts, removeHeart } = useDoubleTapLike({
+    onSingle: null,
+    onDoubleLike: () => { if (!likedRef.current) { likedRef.current = true; like(); } },
+    onLong: menu,
+  });
+
   const cover = ad.media_type === 'video' ? ad.cover_url : ad.media_url;
   const avatarSize = rs(40);
 
   return (
-    <Pressable style={st.slide} onLongPress={menu} delayLongPress={450} accessibilityLabel={`Ad by ${name}`}>
+    <View style={st.slide} accessibilityLabel={`Ad by ${name}`}>
       {ad.media_type === 'video' && ad.media_url ? (
         <AdVideo uri={ad.media_url} playing={isActive} />
       ) : cover ? (
@@ -94,6 +104,10 @@ export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topIn
       ) : null}
       <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.45)', 'transparent']} style={[st.shadeTop, { height: topInset + rp(80) }]} />
       <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0.82)']} style={st.shade} />
+      <GestureDetector gesture={gesture}>
+        <View style={StyleSheet.absoluteFill} collapsable={false} />
+      </GestureDetector>
+      <HeartBursts hearts={hearts} color={RAIL_TINTS.like.ca} onDone={removeHeart} />
 
       <View style={st.rail}>
         <TouchableOpacity onPress={() => open(ad)} activeOpacity={0.8} accessibilityLabel={`Open ${name}`}>
@@ -126,7 +140,7 @@ export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topIn
           <ChevronRight size={rs(17)} color="#fff" strokeWidth={2.4} />
         </TouchableOpacity>
       </View>
-    </Pressable>
+    </View>
   );
 }
 

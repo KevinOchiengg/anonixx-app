@@ -34,7 +34,8 @@ export function middleware(req: NextRequest) {
   return res;
 }
 
-// Page visits only: no files, share images, sitemap or link prefetches.
+// Page visits only, and only until the cookies are set (once a week per visitor): no files,
+// share images, sitemap or link prefetches. Each run is billed CPU.
 export const config = {
   matcher: [
     {
@@ -42,6 +43,8 @@ export const config = {
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },
+        { type: "cookie", key: "anx_cc" },
+        { type: "cookie", key: "anx_geo" },
       ],
     },
   ],
