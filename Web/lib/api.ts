@@ -98,7 +98,7 @@ export const fetchPublicTopics = () => get<{ topics: PublicTopic[] }>("/public/t
 export const fetchPublicTopic = (id: string) =>
   get<{ topic: string; label: string; posts: Post[] }>(`/public/topics/${encodeURIComponent(id)}`, 3600);
 
-// The visitor's country, as set by middleware.ts from Vercel's geolocation. Sent to the
+// The visitor's country, as set by middleware.ts from the host's geolocation. Sent to the
 // API as X-Country so the feed can put local confessions first.
 export function viewerCountry(): string | null {
   if (typeof document === "undefined") return null;

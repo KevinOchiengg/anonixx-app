@@ -9,3 +9,32 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.0
+  - type: web
+    name: anonixx-web
+    runtime: node
+    rootDir: Web
+    buildCommand: npm ci && npm run build
+    startCommand: npx next start -p $PORT
+    plan: starter
+    healthCheckPath: /robots.txt
+    envVars:
+      - key: NODE_VERSION
+        value: 22.12.0
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: NEXT_PUBLIC_API_URL
+        sync: false
+      - key: NEXT_PUBLIC_SITE_URL
+        value: https://anonixx.com
+      - key: NEXT_PUBLIC_MEDIA_HOST
+        sync: false
+      - key: NEXT_PUBLIC_ADSENSE_CLIENT
+        sync: false
+      - key: NEXT_PUBLIC_ADSENSE_SLOT
+        sync: false
+      - key: NEXT_PUBLIC_PLAY_STORE_URL
+        sync: false
+      - key: NEXT_PUBLIC_TENOR_API_KEY
+        sync: false
+      - key: NEXT_PUBLIC_GOOGLE_CLIENT_ID
+        sync: false

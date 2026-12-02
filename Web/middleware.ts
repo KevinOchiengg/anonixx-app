@@ -4,15 +4,19 @@ import { NextResponse, type NextRequest } from "next/server";
 const LEGACY_HOSTS = new Set(["anonixx-app.vercel.app"]);
 const CANONICAL_HOST = "anonixx.com";
 
-// Vercel geolocates every request. Country goes into a cookie the browser sends to the API as
-// X-Country (local confessions first); region and city ride along with visit analytics.
+// The host geolocates every request (Cloudflare's visitor location headers, or Vercel's). Country
+// goes into a cookie the browser sends to the API as X-Country (local confessions first); region
+// and city ride along with visit analytics.
 const COUNTRY_COOKIE = "anx_cc";   // read back in lib/api.ts (viewerCountry)
 const PLACE_COOKIE = "anx_geo";    // read back in lib/api.ts (viewerPlace)
 const COOKIE_OPTIONS = { path: "/", maxAge: 60 * 60 * 24 * 7, sameSite: "lax" } as const;
 
+const header = (req: NextRequest, cf: string, vercel: string) =>
+  req.headers.get(cf) || req.headers.get(vercel) || "";
+
 function placeOf(req: NextRequest): string | null {
-  const region = req.headers.get("x-vercel-ip-country-region") || "";
-  let city = req.headers.get("x-vercel-ip-city") || "";
+  const region = header(req, "cf-region-code", "x-vercel-ip-country-region");
+  let city = header(req, "cf-ipcity", "x-vercel-ip-city");
   try { city = decodeURIComponent(city); } catch { city = ""; }
   return region || city ? `${region}|${city}` : null;
 }
@@ -23,8 +27,8 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(url, 308);
   }
   const res = NextResponse.next();
-  const country = req.headers.get("x-vercel-ip-country");
-  if (country && /^[A-Z]{2}$/.test(country) && req.cookies.get(COUNTRY_COOKIE)?.value !== country) {
+  const country = header(req, "cf-ipcountry", "x-vercel-ip-country");
+  if (/^[A-Z]{2}$/.test(country) && country !== "XX" && req.cookies.get(COUNTRY_COOKIE)?.value !== country) {
     res.cookies.set(COUNTRY_COOKIE, country, COOKIE_OPTIONS);
   }
   const place = placeOf(req);
