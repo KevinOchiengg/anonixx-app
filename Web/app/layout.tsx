@@ -19,6 +19,7 @@ import { SITE_URL } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
 import { ConfirmProvider } from "@/lib/confirm";
 import OfflineBar from "@/components/OfflineBar";
+import ServerDown from "@/components/ServerDown";
 import VisitTracker from "@/components/VisitTracker";
 import CookieBanner from "@/components/CookieBanner";
 import ScrollMemory from "@/components/ScrollMemory";
@@ -72,6 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </ConfirmProvider>
         </AuthProvider>
         <OfflineBar />
+        <ServerDown />
         <VisitTracker />
         <CookieBanner />
         <ScrollMemory />
