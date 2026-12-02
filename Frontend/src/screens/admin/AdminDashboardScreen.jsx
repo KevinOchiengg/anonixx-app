@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ArrowLeft, Users, Flag, TrendingUp, Megaphone, AlertTriangle, FileText, MessageCircle, RotateCcw, Search } from 'lucide-react-native';
+import { ArrowLeft, Users, Flag, TrendingUp, Megaphone, AlertTriangle, FileText, MessageCircle, RotateCcw, Search, HeartHandshake } from 'lucide-react-native';
 
 import { rs, rf, rp, SPACING, FONT, RADIUS, HIT_SLOP } from '../../utils/responsive';
 import { useToast } from '../../components/ui/Toast';
@@ -131,6 +131,16 @@ export default function AdminDashboardScreen({ navigation }) {
             <Text style={s.navCardDesc}>Browse, search and delete any post</Text>
           </View>
         </TouchableOpacity>
+
+        {role.is_super_admin ? (
+          <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminLinkups')} activeOpacity={0.85}>
+            <HeartHandshake size={rs(20)} color={T.primary} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.navCardTitle}>Link ups</Text>
+              <Text style={s.navCardDesc}>Who knocked on whom, what they paid, and whether anyone talked</Text>
+            </View>
+          </TouchableOpacity>
+        ) : null}
 
         <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminSupport')} activeOpacity={0.85}>
           <MessageCircle size={rs(20)} color={T.primary} />

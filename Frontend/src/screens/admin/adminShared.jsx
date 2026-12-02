@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ArrowLeft } from 'lucide-react-native';
 
@@ -32,6 +32,35 @@ export const AdminHeader = ({ title, onBack, right }) => (
     <View style={a.headerBtn}>{right}</View>
   </View>
 );
+
+/** Prev / Page n of N / Next. Type a page number to jump. Web twin: Pager in Web/components/admin/bits.tsx. */
+export function AdminPager({ skip, limit, total, onSkip }) {
+  const pages = Math.max(1, Math.ceil(total / limit));
+  const page = Math.floor(skip / limit) + 1;
+  const [draft, setDraft] = useState(String(page));
+  useEffect(() => setDraft(String(page)), [page]);
+  if (total <= limit) return null;
+  const go = (p) => onSkip((Math.min(pages, Math.max(1, p)) - 1) * limit);
+  const jump = () => { const n = parseInt(draft, 10); if (n) go(n); else setDraft(String(page)); };
+  const Btn = ({ label, to, off }) => (
+    <TouchableOpacity style={[a.pagerBtn, off && { opacity: 0.35 }]} disabled={off} onPress={() => go(to)} hitSlop={HIT_SLOP}>
+      <Text style={a.btnText}>{label}</Text>
+    </TouchableOpacity>
+  );
+  return (
+    <View style={a.pager}>
+      <Btn label="«" to={1} off={page <= 1} />
+      <Btn label="Prev" to={page - 1} off={page <= 1} />
+      <View style={a.pagerMid}>
+        <TextInput style={a.pagerInput} value={draft} keyboardType="number-pad" returnKeyType="go" selectTextOnFocus
+          onChangeText={(t) => setDraft(t.replace(/\D/g, ''))} onSubmitEditing={jump} onBlur={jump} />
+        <Text style={a.cardMeta}>of {pages.toLocaleString()}</Text>
+      </View>
+      <Btn label="Next" to={page + 1} off={page >= pages} />
+      <Btn label="»" to={pages} off={page >= pages} />
+    </View>
+  );
+}
 
 export const a = StyleSheet.create({
   safe: { flex: 1, backgroundColor: 'transparent' },
@@ -72,4 +101,14 @@ export const a = StyleSheet.create({
     backgroundColor: T.surfaceAlt,
   },
   badgeText: { fontSize: rf(10), fontWeight: '700', color: T.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5 },
+  pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rp(8), marginTop: rp(8) },
+  pagerBtn: {
+    height: rs(34), minWidth: rs(38), paddingHorizontal: rp(10), borderRadius: RADIUS.full, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: T.surfaceAlt, borderWidth: 1, borderColor: T.border,
+  },
+  pagerMid: { flexDirection: 'row', alignItems: 'center', gap: rp(6) },
+  pagerInput: {
+    width: rs(52), height: rs(34), borderRadius: RADIUS.sm, borderWidth: 1, borderColor: T.border, backgroundColor: T.surface,
+    color: T.text, textAlign: 'center', fontSize: FONT.sm, paddingVertical: 0,
+  },
 });

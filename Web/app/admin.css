@@ -284,8 +284,12 @@
 .lu-tag { margin-left: 0; }
 .lu-tag.accepted { background: rgba(52,199,89,.16); color: #34c759; }
 .lu-tag.declined, .lu-ban { background: rgba(255,59,48,.14); color: #ff6b61; }
-.lu-post { max-width: 260px; }
-.lu-post q { display: block; margin-top: 4px; opacity: .75; font-style: italic; }
+.lu-post { max-width: 260px; cursor: pointer; }
+.lu-post .lu-snip, .lu-post q { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lu-post q { margin-top: 2px; opacity: .75; font-style: italic; }
+.lu-post.open .lu-snip, .lu-post.open q { white-space: normal; }
+.adm-table td:has(.lu-who) { padding-top: 6px; padding-bottom: 6px; }
+.adm-page { width: 56px; padding: 4px 6px; text-align: center; display: inline-block; }
 
 /* Long lists: top rows, then search + pages */
 .adm-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
@@ -340,7 +344,7 @@
 .adc-empty svg { width: 32px; height: 32px; }
 .adc-empty p { margin: 0; }
 
-.adm-modal > .ade-box { width: min(980px, 100%); max-height: 92vh; padding: 0; gap: 0; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
+.adm-modal > .ade-box { width: min(980px, 100%); max-height: 92vh; padding: 0; gap: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
 .ade-head, .ade-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .ade-head b { font-size: 17px; }
 .ade-foot { border-bottom: 0; border-top: 1px solid var(--line); }

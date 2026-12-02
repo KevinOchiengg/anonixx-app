@@ -12,14 +12,24 @@ export function theirTime(tz?: string | null): string | null {
 export function Pager({
   skip, limit, total, onSkip,
 }: { skip: number; limit: number; total: number; onSkip: (n: number) => void }) {
+  const pages = Math.max(1, Math.ceil(total / limit));
+  const page = Math.floor(skip / limit) + 1;
+  const [draft, setDraft] = useState(String(page));
+  useEffect(() => setDraft(String(page)), [page]);
   if (total <= limit) return null;
-  const from = total ? skip + 1 : 0;
-  const to = Math.min(skip + limit, total);
+  const go = (p: number) => onSkip((Math.min(pages, Math.max(1, p)) - 1) * limit);
+  const jump = () => { const n = parseInt(draft, 10); if (n) go(n); else setDraft(String(page)); };
   return (
     <div className="adm-pager">
-      <button className="adm-btn" disabled={skip <= 0} onClick={() => onSkip(Math.max(0, skip - limit))}>← Prev</button>
-      <span className="muted">{from}–{to} of {total}</span>
-      <button className="adm-btn" disabled={skip + limit >= total} onClick={() => onSkip(skip + limit)}>Next →</button>
+      <button className="adm-btn" disabled={page <= 1} onClick={() => go(1)} aria-label="First page">«</button>
+      <button className="adm-btn" disabled={page <= 1} onClick={() => go(page - 1)}>← Prev</button>
+      <span className="muted">
+        Page <input className="adm-input adm-page" inputMode="numeric" value={draft} aria-label="Page"
+          onChange={(e) => setDraft(e.target.value.replace(/\D/g, ""))} onBlur={jump}
+          onKeyDown={(e) => { if (e.key === "Enter") jump(); }} /> of {pages.toLocaleString()} · {total.toLocaleString()} total
+      </span>
+      <button className="adm-btn" disabled={page >= pages} onClick={() => go(page + 1)}>Next →</button>
+      <button className="adm-btn" disabled={page >= pages} onClick={() => go(pages)} aria-label="Last page">»</button>
     </div>
   );
 }

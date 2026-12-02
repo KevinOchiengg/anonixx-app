@@ -25,8 +25,7 @@ function Who({ p }: { p: Person }) {
       {p.avatar_url ? <img src={p.avatar_url} alt="" /> : <span className="lu-av">{label.slice(0, 1).toUpperCase()}</span>}
       <div>
         <Link href={`/admin/users/${p.id}`}><b>{label}</b></Link>{p.banned ? <em className="lu-ban">banned</em> : null}
-        <small>{p.email || (p.username ? `@${p.username}` : p.id?.slice(-6))}</small>
-        <small><Link href={`/room/${p.id}`} target="_blank">Room</Link> · <Link href={`/admin/users/${p.id}`}>Profile</Link></small>
+        <small>{p.email || (p.username ? `@${p.username}` : p.id?.slice(-6))} · <Link href={`/room/${p.id}`} target="_blank">Room</Link></small>
       </div>
     </div>
   );
@@ -41,6 +40,7 @@ export default function LinkupsPage() {
   const [skip, setSkip] = useKept("skip", 0);
   const [d, setD] = useState<Page | null>(null);
   const [err, setErr] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => { const t = setTimeout(() => { setSkip(0); setTerm(q.trim()); }, 350); return () => clearTimeout(t); }, [q]);
   useEffect(() => {
@@ -85,8 +85,9 @@ export default function LinkupsPage() {
                   <td className="small">{fmtDate(r.created_at)}</td>
                   <td><Who p={r.sender} /></td>
                   <td><Who p={r.poster} /></td>
-                  <td className="small lu-post">
-                    {r.drop_id ? <Link href={`/drop/${r.drop_id}`} target="_blank">{r.snippet || `post ${r.drop_id.slice(-6)}`}</Link> : r.snippet || "—"}
+                  <td className={`small lu-post${open === r.id ? " open" : ""}`} title={open === r.id ? undefined : "Click to read it all"}
+                    onClick={(e) => { if (!(e.target as HTMLElement).closest("a")) setOpen(open === r.id ? null : r.id); }}>
+                    {r.drop_id ? <Link className="lu-snip" href={`/drop/${r.drop_id}`} target="_blank">{r.snippet || `post ${r.drop_id.slice(-6)}`}</Link> : <span className="lu-snip">{r.snippet || "—"}</span>}
                     {r.pitch ? <q>{r.pitch}</q> : null}
                   </td>
                   <td className="small">{r.paid ? `${r.cost} coins` : "Free"}{r.refunded ? <em className="lu-tag">refunded</em> : null}</td>

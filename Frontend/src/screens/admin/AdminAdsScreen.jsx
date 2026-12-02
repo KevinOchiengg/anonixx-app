@@ -106,6 +106,7 @@ function Editor({ ad, onClose, onSaved }) {
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
+      <View style={s.editorBack}>
       <SafeAreaView style={s.editor} edges={['top', 'bottom']}>
         <View style={s.editorHead}>
           <TouchableOpacity onPress={onClose} hitSlop={12} accessibilityLabel="Close"><X size={rs(22)} color={T.text} /></TouchableOpacity>
@@ -161,6 +162,7 @@ function Editor({ ad, onClose, onSaved }) {
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
+      </View>
     </Modal>
   );
 }
@@ -355,6 +357,7 @@ const s = StyleSheet.create({
   },
   fabText: { color: '#fff', fontSize: FONT.sm, fontWeight: '800' },
 
+  editorBack: { flex: 1, backgroundColor: T.background },
   editor: { flex: 1, backgroundColor: T.background },
   editorHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: rp(14), paddingVertical: rp(10), borderBottomWidth: 1, borderBottomColor: T.border },
   editorTitle: { color: T.text, fontSize: FONT.md, fontWeight: '800' },
@@ -367,7 +370,7 @@ const s = StyleSheet.create({
   field: { gap: rp(4) },
   fieldLabel: { color: T.textSecondary, fontSize: FONT.xs, fontWeight: '700' },
   hint: { color: T.textMuted, fontSize: rf(11.5), fontWeight: '400' },
-  input: { color: T.text, fontSize: FONT.sm, borderWidth: 1, borderColor: T.border, borderRadius: RADIUS.md, paddingHorizontal: rp(12), paddingVertical: rp(10), backgroundColor: 'rgba(255,255,255,0.03)' },
+  input: { color: T.text, fontSize: FONT.sm, borderWidth: 1, borderColor: T.border, borderRadius: RADIUS.md, paddingHorizontal: rp(12), paddingVertical: rp(10), backgroundColor: T.surface },
   drop: { alignItems: 'center', gap: rp(4), paddingVertical: rp(18), borderRadius: RADIUS.md, borderWidth: 1.5, borderStyle: 'dashed', borderColor: T.border },
   dropText: { color: T.text, fontSize: FONT.sm, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: rp(12) },
