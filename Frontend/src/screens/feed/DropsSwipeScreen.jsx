@@ -106,6 +106,7 @@ const sharePost = async (p) => {
 };
 
 const FEED_AD_FREQUENCY = 9;
+const calmForAds = (p) => !p || (p.sensitivity !== 'mature' && p.kind !== 'hookup' && p.category !== 'vulnerable');
 const LIVE_FREQUENCY = 5;
 
 const { width, height } = Dimensions.get('window');
@@ -1607,6 +1608,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
       out = [];
       let aIdx = 0;
       let lIdx = 0;
+      let adDue = false;
       base.forEach((p, i) => {
         out.push(p);
         const n = i + 1;
@@ -1615,9 +1617,13 @@ export default function DropsSwipeScreen({ navigation, route }) {
           lIdx++;
           out.push({ id: `live-${l.id}-${n}`, __live: l });
         }
-        if (n % FEED_AD_FREQUENCY === 0 && feedAds.length > 0) {
+        if (n % FEED_AD_FREQUENCY === 0) adDue = true;
+        // Ads only sit between calm drops (never next to mature, hookup or vulnerable ones), like the
+        // website; a due ad waits for the next calm gap.
+        if (adDue && feedAds.length > 0 && [p, base[i + 1]].every(calmForAds)) {
           const a = feedAds[aIdx % feedAds.length];
           aIdx++;
+          adDue = false;
           out.push({ id: `ad-${a.id}-${n}`, __ad: a });
         }
       });

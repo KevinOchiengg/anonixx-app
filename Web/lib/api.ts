@@ -185,6 +185,9 @@ export async function api<T = unknown>(
 ): Promise<T> {
   const headers: Record<string, string> = countryHeader();
   if (path.startsWith("/auth/") || path.startsWith("/search") || path.startsWith("/ads") || path.startsWith("/referrals")) headers["X-Device-Id"] = getDeviceId();
+  if (path.startsWith("/ads/active")) {
+    try { headers["X-Tz"] = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* old browser: ads run at any hour */ }
+  }
   const token = getToken();
   if (token) {
     headers.Authorization = `Bearer ${token}`;
@@ -271,6 +274,7 @@ export type FeedAd = {
   comments_count?: number;
   shares_count?: number;
   liked?: boolean;
+  variant?: number;
 };
 
 export function getDeviceId(): string {

@@ -4,6 +4,8 @@ Every drop has features (its kind, format, mood, category, topics, poster). Each
 its weight to all of a drop's features; skips and "Not interested" take some away. Old taste
 fades: values halve every HALF_LIFE_DAYS, so the feed follows what someone is into now.
 
+Ad interests ("ad:<id>", utils/ad_targeting.py) are learned alongside but never rank drops.
+
 Stored in user_affinities as {user_id: <viewer key>, taste: {feature: score}, taste_at}.
 The viewer key is a user id, or "device:<hash>" for a guest (as in drop_views).
 """
@@ -64,6 +66,11 @@ def features(drop: dict) -> list:
     return out
 
 
+def ad_features(drop: dict) -> list:
+    from app.utils.ad_targeting import interests_in
+    return [f"ad:{i}" for i in interests_in(drop.get("confession"))]
+
+
 def _decayed(taste: dict, since: Optional[datetime]) -> dict:
     if not since:
         return dict(taste)
@@ -93,17 +100,34 @@ async def record(db, viewer_key: Optional[str], drop: Optional[dict], action: st
         return   # your own drops say nothing about your taste
     try:
         taste = await load(db, viewer_key)
-        for k in features(drop):
+        for k in features(drop) + ad_features(drop):
             # one poster shouldn't take over the feed: creators learn at half weight
             taste[k] = taste.get(k, 0.0) + (w / 2 if k.startswith("creator:") else w)
-        kept = sorted(((k, round(v, 3)) for k, v in taste.items() if abs(v) >= 0.05), key=lambda kv: -abs(kv[1]))
-        await db["user_affinities"].update_one(
-            {"user_id": viewer_key},
-            {"$set": {"taste": dict(kept[:MAX_FEATURES]), "taste_at": _now()}},
-            upsert=True,
-        )
+        await _save(db, viewer_key, taste)
     except Exception as e:
         log.warning("taste record skipped: %s", e)
+
+
+async def _save(db, viewer_key: str, taste: dict) -> None:
+    kept = sorted(((k, round(v, 3)) for k, v in taste.items() if abs(v) >= 0.05), key=lambda kv: -abs(kv[1]))
+    await db["user_affinities"].update_one(
+        {"user_id": viewer_key},
+        {"$set": {"taste": dict(kept[:MAX_FEATURES]), "taste_at": _now()}},
+        upsert=True,
+    )
+
+
+async def bump(db, viewer_key: Optional[str], keys: list, weight: float) -> None:
+    """Adds weight to some features directly (an ad tap teaches its interests). Never raises."""
+    if not viewer_key or not keys:
+        return
+    try:
+        taste = await load(db, viewer_key)
+        for k in keys:
+            taste[k] = taste.get(k, 0.0) + weight
+        await _save(db, viewer_key, taste)
+    except Exception as e:
+        log.warning("taste bump skipped: %s", e)
 
 
 async def record_id(db, viewer_key: Optional[str], drop_id: str, action: str) -> None:
@@ -112,7 +136,7 @@ async def record_id(db, viewer_key: Optional[str], drop_id: str, action: str) ->
     drop = await db["drops"].find_one(
         {"_id": ObjectId(drop_id)},
         {"kind": 1, "media_type": 1, "media_url": 1, "images": 1, "mood_tag": 1,
-         "category": 1, "topics": 1, "sender_id": 1, "is_admin_drop": 1},
+         "category": 1, "topics": 1, "sender_id": 1, "is_admin_drop": 1, "confession": 1},
     )
     await record(db, viewer_key, drop, action)
 

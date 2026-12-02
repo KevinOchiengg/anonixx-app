@@ -19,10 +19,10 @@ function href(ad: FeedAd): { url: string; internal: boolean } {
   if (drop) return { url: `/drop/${drop[1]}`, internal: true };
   const room = ad.link_url.match(/^anonixx:\/\/room\/([\w-]+)/);
   if (room) return { url: `/room/${room[1]}`, internal: true };
-  return { url: `${API_URL}/ads/${ad.id}/go?v=${encodeURIComponent(getDeviceId())}`, internal: false };
+  return { url: `${API_URL}/ads/${ad.id}/go?v=${encodeURIComponent(getDeviceId())}&c=0`, internal: false };
 }
 
-const track = (id: string, type: string) => api(`/ads/${id}/event`, { body: { type } }).catch(() => {});
+const track = (ad: FeedAd, type: string) => api(`/ads/${ad.id}/event`, { body: { type, variant: ad.variant ?? null } }).catch(() => {});
 
 type Props = {
   ad: FeedAd;
@@ -40,6 +40,8 @@ export default function AdDrop({ ad, index, isActive, muted, onToggleMute, onHid
   const { user } = useAuth();
   const [menu, setMenu] = useState(false);
   const counted = useRef(false);
+  const adRef = useRef(ad);
+  adRef.current = ad;
   const video = useRef<HTMLVideoElement>(null);
   const press = useRef(0);
   const lastTap = useRef(0);
@@ -49,7 +51,7 @@ export default function AdDrop({ ad, index, isActive, muted, onToggleMute, onHid
   const isVideo = ad.media_type === "video" && !!ad.media_url;
 
   useEffect(() => {
-    if (isActive && !counted.current) { counted.current = true; track(ad.id, "seen"); }
+    if (isActive && !counted.current) { counted.current = true; track(adRef.current, "seen"); }
     const v = video.current;
     if (!v) return;
     if (isActive) v.play().catch(() => {}); else v.pause();
@@ -57,7 +59,7 @@ export default function AdDrop({ ad, index, isActive, muted, onToggleMute, onHid
 
   function like() {
     const on = !ad.liked;
-    track(ad.id, on ? "like" : "unlike");
+    track(ad, on ? "like" : "unlike");
     onPatch(ad.id, { liked: on, likes_count: Math.max(0, (ad.likes_count || 0) + (on ? 1 : -1)) });
   }
 
@@ -66,7 +68,7 @@ export default function AdDrop({ ad, index, isActive, muted, onToggleMute, onHid
     try {
       if (navigator.share) await navigator.share({ url });
       else { await navigator.clipboard.writeText(url); onToast("Link copied"); }
-      track(ad.id, "share");
+      track(ad, "share");
       onPatch(ad.id, { shares_count: (ad.shares_count || 0) + 1 });
     } catch { /* share sheet dismissed */ }
   }
@@ -83,7 +85,8 @@ export default function AdDrop({ ad, index, isActive, muted, onToggleMute, onHid
   }
 
   function open() {
-    if (link.internal) { track(ad.id, "tap"); window.location.assign(link.url); }
+    track(ad, "tap");
+    if (link.internal) window.location.assign(link.url);
     else window.open(link.url, "_blank", "noopener,noreferrer");
   }
 
@@ -154,7 +157,7 @@ export default function AdDrop({ ad, index, isActive, muted, onToggleMute, onHid
             <button className="opt-row" onClick={() => { setMenu(false); share(); }}>
               <span className="pm-ic"><Link2 /></span>Share
             </button>
-            <button className="opt-row" onClick={() => { setMenu(false); track(ad.id, "hide"); onHide(ad.id); onToast(user ? "Got it. Fewer like this." : "Hidden"); }}>
+            <button className="opt-row" onClick={() => { setMenu(false); track(ad, "hide"); onHide(ad.id); onToast(user ? "Got it. Fewer like this." : "Hidden"); }}>
               <span className="pm-ic"><EyeOff /></span>Not interested
             </button>
           </div>

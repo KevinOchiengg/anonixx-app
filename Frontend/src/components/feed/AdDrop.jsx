@@ -20,30 +20,38 @@ import { HeartBursts, useDoubleTapLike } from './DoubleTapLike';
 
 const LOGO = require('../../../assets/icon.png');
 
-export async function adHeaders() {
-  const [token, device] = await Promise.all([AsyncStorage.getItem('token'), getDeviceId().catch(() => null)]);
-  return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(device ? { 'X-Device-Id': device } : {}) };
+function timeZone() {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; }
 }
 
-async function track(id, type) {
+export async function adHeaders() {
+  const [token, device] = await Promise.all([AsyncStorage.getItem('token'), getDeviceId().catch(() => null)]);
+  const tz = timeZone();
+  return {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(device ? { 'X-Device-Id': device } : {}), ...(tz ? { 'X-Tz': tz } : {}),
+  };
+}
+
+async function track(ad, type) {
   try {
-    await fetch(`${API_BASE_URL}/api/v1/ads/${id}/event`, {
+    await fetch(`${API_BASE_URL}/api/v1/ads/${ad.id}/event`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await adHeaders()) },
-      body: JSON.stringify({ type }),
+      body: JSON.stringify({ type, variant: ad.variant ?? null }),
     });
   } catch { /* offline: the count is skipped */ }
 }
 
 const external = (ad) => /^https?:\/\//.test(ad.link_url);
 
+// The tap is counted here (with the viewer and version), so the tracking link skips its own count (c=0).
 async function open(ad) {
+  track(ad, 'tap');
   if (external(ad)) {
     const device = await getDeviceId().catch(() => '');
-    Linking.openURL(`${API_BASE_URL}/api/v1/ads/${ad.id}/go?v=${encodeURIComponent(device || '')}`).catch(() => {});
+    Linking.openURL(`${API_BASE_URL}/api/v1/ads/${ad.id}/go?v=${encodeURIComponent(device || '')}&c=0`).catch(() => {});
     return;
   }
-  track(ad.id, 'tap');
   Linking.openURL(ad.link_url).catch(() => {});
 }
 
@@ -59,12 +67,12 @@ export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topIn
   const name = ad.advertiser_name || 'Anonixx';
 
   useEffect(() => {
-    if (isActive && !counted.current) { counted.current = true; track(ad.id, 'seen'); }
+    if (isActive && !counted.current) { counted.current = true; track(ad, 'seen'); }
   }, [isActive, ad.id]);
 
   const like = () => {
     const on = !ad.liked;
-    track(ad.id, on ? 'like' : 'unlike');
+    track(ad, on ? 'like' : 'unlike');
     onPatch?.(ad.id, { liked: on, likes_count: Math.max(0, (ad.likes_count || 0) + (on ? 1 : -1)) });
   };
 
@@ -73,7 +81,7 @@ export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topIn
     try {
       const r = await Share.share({ message: url, url });
       if (r.action === Share.sharedAction) {
-        track(ad.id, 'share');
+        track(ad, 'share');
         onPatch?.(ad.id, { shares_count: (ad.shares_count || 0) + 1 });
       }
     } catch { /* share sheet closed */ }
@@ -81,7 +89,7 @@ export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topIn
 
   const menu = async () => {
     const hide = await confirm({ title: `Ad by ${name}`, confirmLabel: 'Not interested', cancelLabel: 'Cancel' });
-    if (hide) { track(ad.id, 'hide'); onHide?.(ad.id); }
+    if (hide) { track(ad, 'hide'); onHide?.(ad.id); }
   };
 
   const likedRef = useRef(!!ad.liked);

@@ -1,35 +1,38 @@
-/** Your ads: spend, views and taps for each; pause, resume or stop (unused coins come back).
- * Same as Web MyAdsPage. */
+/** Your ads: spend, views and taps for each, results by area and version; pause, resume or stop
+ * (unused coins come back). Web twin: Web/components/MyAdsPage.tsx. */
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ArrowLeft, Plus } from 'lucide-react-native';
 import { rs, rf, rp, SPACING, FONT, RADIUS, HIT_SLOP } from '../../utils/responsive';
 import { useToast } from '../../components/ui/Toast';
 import { Alert } from '../../utils/confirm';
-import { API_BASE_URL } from '../../config/api';
+import { adsCall } from '../../utils/adsApi';
 import T from '../../utils/theme';
+import AdResults from '../../components/ads/AdResults';
+import { hoursLabel } from '../../components/ads/AdTargeting';
 
 const STATUS = { pending_review: 'In review', approved: 'Running', finished: 'Budget used', ended: 'Stopped', rejected: 'Rejected, refunded' };
 
-async function call(path, method = 'GET', body) {
-  const token = await AsyncStorage.getItem('token');
-  const res = await fetch(`${API_BASE_URL}/api/v1${path}`, {
-    method,
-    headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : 'That did not work.');
-  return data;
+const call = (path, method = 'GET', body) => adsCall(path, { method, body: body ?? undefined });
+
+function targetLine(ad) {
+  const where = [...(ad.countries || []), ...(ad.places || []).map((k) => ad.place_labels?.[k] || k)];
+  return [
+    where.length ? where.slice(0, 3).join(', ') + (where.length > 3 ? ` +${where.length - 3}` : '') : 'Everywhere',
+    ad.interests?.length ? `${ad.interests.length} interest${ad.interests.length > 1 ? 's' : ''}` : '',
+    ad.hours_start != null ? hoursLabel(ad.hours_start, ad.hours_end) : '',
+    (ad.versions?.length || 0) > 1 ? `${ad.versions.length} versions` : '',
+    ad.goal === 'taps' ? 'Most taps' : '',
+  ].filter(Boolean).join(' · ');
 }
 
 export default function MyAdsScreen({ navigation }) {
   const { showToast } = useToast();
   const [ads, setAds] = useState(null);
   const [busy, setBusy] = useState(null);
+  const [open, setOpen] = useState(null);
 
   const load = useCallback(() => {
     call('/ads/mine').then((r) => setAds(r.ads || [])).catch((e) => { setAds([]); showToast({ type: 'error', message: e.message }); });
@@ -63,16 +66,23 @@ export default function MyAdsScreen({ navigation }) {
         </View>
         <View style={s.meter}><View style={[s.meterFill, { width: `${pct}%` }]} /></View>
         <Text style={s.meta}>{ad.spent_coins} of {ad.budget_coins} coins · {ad.views} views · {ad.taps} taps · {ad.tap_rate}% tap rate</Text>
-        {live ? (
-          <View style={s.actions}>
-            <TouchableOpacity style={s.btn} disabled={busy === ad.id} onPress={() => act(ad.id, `/ads/mine/${ad.id}`, 'PATCH', { active: !ad.active })}>
-              <Text style={s.btnText}>{ad.active ? 'Pause' : 'Resume'}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={s.btn} disabled={busy === ad.id} onPress={() => stop(ad)}>
-              <Text style={s.btnText}>Stop and refund</Text>
-            </TouchableOpacity>
-          </View>
-        ) : null}
+        <Text style={s.target} numberOfLines={2}>{targetLine(ad)}</Text>
+        {open === ad.id ? <AdResults path={`/ads/mine/${ad.id}/report`} /> : null}
+        <View style={s.actions}>
+          <TouchableOpacity style={s.btn} onPress={() => setOpen(open === ad.id ? null : ad.id)}>
+            <Text style={s.btnText}>{open === ad.id ? 'Hide results' : 'Results'}</Text>
+          </TouchableOpacity>
+          {live ? (
+            <>
+              <TouchableOpacity style={s.btn} disabled={busy === ad.id} onPress={() => act(ad.id, `/ads/mine/${ad.id}`, 'PATCH', { active: !ad.active })}>
+                <Text style={s.btnText}>{ad.active ? 'Pause' : 'Resume'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={s.btn} disabled={busy === ad.id} onPress={() => stop(ad)}>
+                <Text style={s.btnText}>Stop</Text>
+              </TouchableOpacity>
+            </>
+          ) : null}
+        </View>
       </View>
     );
   };
@@ -115,6 +125,7 @@ const s = StyleSheet.create({
   meter: { height: rs(6), borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.07)', overflow: 'hidden' },
   meterFill: { height: '100%', backgroundColor: T.primary },
   meta: { color: T.textSecondary, fontSize: rf(12) },
+  target: { color: T.textMuted, fontSize: rf(11.5) },
   actions: { flexDirection: 'row', gap: rp(8) },
   btn: { flex: 1, paddingVertical: rp(10), borderRadius: RADIUS.full, borderWidth: 1, borderColor: T.border, alignItems: 'center' },
   btnText: { color: T.text, fontSize: FONT.xs, fontWeight: '700' },

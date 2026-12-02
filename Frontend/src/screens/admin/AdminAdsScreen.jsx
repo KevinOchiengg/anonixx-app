@@ -11,6 +11,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { Eye, Megaphone, Pause, Pencil, Play, Plus, Trash2, X } from 'lucide-react-native';
 import { useToast } from '../../components/ui/Toast';
 import AdPreview from '../../components/admin/AdPreview';
+import AdResults from '../../components/ads/AdResults';
+import AdTargeting, { hoursLabel, targetingBody, targetingFrom } from '../../components/ads/AdTargeting';
 import { confirm } from '../../utils/confirm';
 import { uploadToR2 } from '../../utils/upload';
 import { rf, rp, rs, FONT, RADIUS } from '../../utils/responsive';
@@ -22,12 +24,18 @@ const TABS = [['all', 'All'], ['running', 'Running'], ['paused', 'Paused'], ['en
 const LABEL = { running: 'Running', paused: 'Paused', ended: 'Ended', review: 'Needs review' };
 const TONE = { running: '#10B981', paused: '#F59E0B', ended: '#EF4444', review: '#F59E0B' };
 
+const GENDER_LABEL = { female: 'Women', male: 'Men', nonbinary: 'Non-binary' };
+const FLAGS = {
+  link_broken: "Link didn't open", link_redirects: 'Link redirects to a blocked site',
+  money_claims: 'Money claims, check closely', adult: '18+ interest',
+};
+
 const stateOf = (ad) => (ad.status === 'pending_review' ? 'review' : ad.ended ? 'ended' : ad.active ? 'running' : 'paused');
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
 const draftOf = (ad) => ({
   title: ad?.title || '', advertiser_name: ad?.advertiser_name || '', link_url: ad?.link_url || '', cta: ad?.cta || '',
-  countries: (ad?.countries || []).join(', '), days: '', noEnd: !ad?.expires_at,
+  targeting: targetingFrom(ad), days: '', noEnd: !ad?.expires_at,
   web: !ad?.platforms?.length || ad.platforms.includes('web'), app: !ad?.platforms?.length || ad.platforms.includes('app'),
   adult: !!ad?.adult, media_url: ad?.media_url || null, media_type: ad?.media_type || 'image', logo: ad?.advertiser_avatar || null,
 });
@@ -59,7 +67,7 @@ async function pickFrom(kinds) {
   return !r.canceled && r.assets?.[0] ? r.assets[0] : null;
 }
 
-function Editor({ ad, onClose, onSaved }) {
+function Editor({ ad, interests, onClose, onSaved }) {
   const { showToast } = useToast();
   const [f, setF] = useState(() => draftOf(ad));
   const [media, setMedia] = useState(null);
@@ -88,7 +96,7 @@ function Editor({ ad, onClose, onSaved }) {
         title: f.title, link_url: f.link_url.trim(), cta: f.cta || null, adult: f.adult,
         advertiser_name: f.advertiser_name || null, advertiser_avatar, media_url, media_type: mediaType,
         platforms: [f.web && 'web', f.app && 'app'].filter(Boolean),
-        countries: f.countries.split(',').map((c) => c.trim()).filter(Boolean),
+        ...targetingBody(f.targeting),
       };
       // Ends: N days from now, none, or (editing, left blank) unchanged.
       if (days > 0) body.ends_at = new Date(Date.now() + days * 86400000).toISOString();
@@ -151,7 +159,7 @@ function Editor({ ad, onClose, onSaved }) {
                 <Chip on={f.app} label="App" onPress={() => set('app', !f.app)} />
                 <Chip on={f.adult} label="18+ only" onPress={() => set('adult', !f.adult)} />
               </View>
-              <Field label="Countries" hint="blank = everywhere" value={f.countries} onChangeText={(v) => set('countries', v)} placeholder="Kenya, Nigeria" />
+              <AdTargeting value={f.targeting} onChange={(t) => set('targeting', t)} interests={interests} />
             </Section>
 
             <Section title="Schedule">
@@ -167,8 +175,22 @@ function Editor({ ad, onClose, onSaved }) {
   );
 }
 
-function AdCard({ ad, busy, onPreview, onEdit, onToggle, onDelete, onDecide }) {
+function AdCard({ ad, interests, busy, onPreview, onEdit, onToggle, onDelete, onDecide }) {
   const state = stateOf(ad);
+  const [results, setResults] = useState(false);
+  const where = [...(ad.countries || []), ...(ad.places || []).map((k) => ad.place_labels?.[k] || k)];
+  const label = (id) => interests.find((i) => i.id === id)?.label || id;
+  const targeting = [
+    where.length ? where.join(', ') : 'Everywhere',
+    ad.interests?.length ? ad.interests.map(label).join(', ') : '',
+    ad.hours_start != null ? hoursLabel(ad.hours_start, ad.hours_end) : '',
+    ad.genders?.length ? ad.genders.map((g) => GENDER_LABEL[g] || g).join(', ') : '',
+    ad.age_min || ad.age_max ? `Ages ${ad.age_min || 18}–${ad.age_max || 'any'}` : '',
+    ad.spenders ? 'Spenders' : '', ad.retarget ? 'Retargeting' : '', ad.lookalike ? 'Lookalikes' : '',
+    ad.goal === 'taps' ? 'Goal: taps' : '',
+    (ad.versions?.length || 0) > 1 ? `${ad.versions.length} versions` : '',
+    ad.ad_type === 'sponsored' ? `Member ad${ad.rate ? ` · ${ad.rate}/1k` : ''}` : '',
+  ].filter(Boolean).join(' · ');
   const thumb = ad.media_type === 'video' ? ad.cover_url : ad.media_url;
   return (
     <View style={s.card}>
@@ -192,9 +214,15 @@ function AdCard({ ad, busy, onPreview, onEdit, onToggle, onDelete, onDecide }) {
         ) : null}
         <Text style={s.meta} numberOfLines={1}>
           {(ad.platforms?.length ? ad.platforms : ['web', 'app']).map((p) => (p === 'web' ? 'Website' : 'App')).join(' · ')}
-          {' · '}{ad.countries?.length ? ad.countries.join(', ') : 'Everywhere'}{ad.adult ? ' · 18+' : ''}
-          {ad.expires_at ? ` · ends ${fmt(ad.expires_at)}` : ''}
+          {ad.adult ? ' · 18+' : ''}{ad.expires_at ? ` · ends ${fmt(ad.expires_at)}` : ''}
         </Text>
+        <Text style={s.meta} numberOfLines={3}>{targeting}</Text>
+        {ad.review_flags?.length ? (
+          <View style={s.flags}>{ad.review_flags.map((f) => <Text key={f} style={s.flag}>{FLAGS[f] || f}</Text>)}</View>
+        ) : null}
+        {state === 'review' && (ad.versions?.length || 0) > 1 ? ad.versions.slice(1).map((v, i) => (
+          <Text key={i} style={s.meta} numberOfLines={2}><Text style={{ color: T.text, fontWeight: '800' }}>{'BC'[i]} </Text>{v.title}</Text>
+        )) : null}
         {state !== 'review' ? (
           <View style={s.stats}>
             {[['views', ad.views], ['taps', ad.taps], ['tap rate', `${ad.tap_rate ?? 0}%`], ['likes', ad.likes], ['comments', ad.comments]].map(([k, v]) => (
@@ -212,10 +240,12 @@ function AdCard({ ad, busy, onPreview, onEdit, onToggle, onDelete, onDecide }) {
             <>
               {ad.ad_type !== 'sponsored' ? <IconBtn Icon={Pencil} label="Edit" onPress={onEdit} disabled={busy} /> : null}
               {state !== 'ended' ? <IconBtn Icon={ad.active ? Pause : Play} label={ad.active ? 'Pause' : 'Run'} onPress={onToggle} disabled={busy} /> : null}
+              <IconBtn Icon={Eye} label={results ? 'Hide results' : 'Results'} onPress={() => setResults((v) => !v)} />
               <IconBtn Icon={Trash2} label="Delete" onPress={onDelete} disabled={busy} danger />
             </>
           )}
         </View>
+        {results ? <AdResults path={`/ads/admin/${ad.id}/report`} /> : null}
       </View>
     </View>
   );
@@ -235,6 +265,8 @@ export default function AdminAdsScreen({ navigation }) {
   const [tab, setTab] = useState('all');
   const [editing, setEditing] = useState(null);   // an ad, 'new', or null
   const [preview, setPreview] = useState(null);
+  const [interests, setInterests] = useState([]);
+  useEffect(() => { apiFetch('/ads/campaigns/rules').then(({ ok, data }) => { if (ok) setInterests(data.interests || []); }).catch(() => {}); }, []);
 
   const load = useCallback(async () => {
     const [all, wait] = await Promise.all([apiFetch('/ads/admin/all'), apiFetch('/ads/admin/pending')]);
@@ -291,7 +323,7 @@ export default function AdminAdsScreen({ navigation }) {
           </View>
         ) : shown.map((ad) => (
           <AdCard
-            key={ad.id} ad={ad} busy={busy === ad.id}
+            key={ad.id} ad={ad} interests={interests} busy={busy === ad.id}
             onPreview={() => setPreview(ad)} onEdit={() => setEditing(ad)} onDelete={() => remove(ad)}
             onToggle={() => run(ad.id, `/ads/admin/${ad.id}`, 'PATCH', { active: !ad.active })}
             onDecide={(action) => decide(ad, action)}
@@ -305,7 +337,7 @@ export default function AdminAdsScreen({ navigation }) {
         </TouchableOpacity>
       ) : null}
 
-      {editing ? <Editor ad={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} /> : null}
+      {editing ? <Editor ad={editing === 'new' ? null : editing} interests={interests} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} /> : null}
 
       <Modal visible={!!preview} transparent animationType="fade" onRequestClose={() => setPreview(null)}>
         <TouchableOpacity style={s.previewBack} activeOpacity={1} onPress={() => setPreview(null)}>
@@ -376,5 +408,7 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: rp(12) },
   logoPick: { alignItems: 'center', gap: rp(4) },
   logo: { width: rs(52), height: rs(52), borderRadius: rs(26), borderWidth: 1.5, borderColor: T.border },
+  flags: { flexDirection: 'row', flexWrap: 'wrap', gap: rp(6) },
+  flag: { paddingHorizontal: rp(8), paddingVertical: rp(3), borderRadius: 999, overflow: 'hidden', fontSize: rf(11), fontWeight: '700', color: '#fbbf24', backgroundColor: 'rgba(251,191,36,0.14)' },
   previewBack: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.7)' },
 });

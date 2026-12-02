@@ -6,6 +6,8 @@ import { api } from "@/lib/api";
 import { uploadFile } from "@/lib/upload";
 import { Badge, fmtDate } from "@/components/admin/bits";
 import AdPreview from "@/components/admin/AdPreview";
+import AdResults from "@/components/ads/AdResults";
+import AdTargeting, { hoursLabel, targetingBody, targetingFrom, type Interest, type Targeting } from "@/components/ads/AdTargeting";
 import { askConfirm } from "@/lib/confirm";
 
 type Ad = {
@@ -15,10 +17,20 @@ type Ad = {
   ad_type: string; status: string; expires_at: string | null; created_at: string;
   active?: boolean; ended?: boolean; views?: number; taps?: number; likes?: number; hides?: number;
   comments?: number; shares?: number; tap_rate?: number;
+  places?: string[]; place_labels?: Record<string, string>; interests?: string[]; genders?: string[];
+  age_min?: number | null; age_max?: number | null; hours_start?: number | null; hours_end?: number | null;
+  retarget?: boolean; lookalike?: boolean; spenders?: boolean; goal?: string; review_flags?: string[];
+  versions?: { title: string; media_url?: string | null; media_type?: string | null }[]; rate?: number; budget_coins?: number | null;
+};
+
+const GENDER_LABEL: Record<string, string> = { female: "Women", male: "Men", nonbinary: "Non-binary" };
+const FLAGS: Record<string, string> = {
+  link_broken: "Link didn't open", link_redirects: "Link redirects to a blocked site",
+  money_claims: "Money claims, check closely", adult: "18+ interest",
 };
 
 type Draft = {
-  title: string; advertiser_name: string; link_url: string; cta: string; countries: string;
+  title: string; advertiser_name: string; link_url: string; cta: string; targeting: Targeting;
   starts_at: string; ends_at: string; web: boolean; app: boolean; adult: boolean;
   media_url: string | null; media_type: string; logo: string | null;
 };
@@ -34,7 +46,7 @@ const local = (iso?: string | null) => {
 
 const draftOf = (ad?: Ad): Draft => ({
   title: ad?.title || "", advertiser_name: ad?.advertiser_name || "", link_url: ad?.link_url || "", cta: ad?.cta || "",
-  countries: (ad?.countries || []).join(", "), starts_at: local(ad?.starts_at), ends_at: local(ad?.expires_at),
+  targeting: targetingFrom(ad), starts_at: local(ad?.starts_at), ends_at: local(ad?.expires_at),
   web: !ad?.platforms?.length || ad.platforms.includes("web"), app: !ad?.platforms?.length || ad.platforms.includes("app"),
   adult: !!ad?.adult, media_url: ad?.media_url || null, media_type: ad?.media_type || "image", logo: ad?.advertiser_avatar || null,
 });
@@ -43,7 +55,7 @@ const stateOf = (ad: Ad) => (ad.status === "pending_review" ? "review" : ad.ende
 const TONE = { running: "ok", paused: "warn", ended: "bad", review: "warn" } as const;
 const LABEL = { running: "Running", paused: "Paused", ended: "Ended", review: "Needs review" };
 
-function Editor({ ad, onClose, onSaved }: { ad?: Ad; onClose: () => void; onSaved: () => void }) {
+function Editor({ ad, interests, onClose, onSaved }: { ad?: Ad; interests: Interest[]; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState<Draft>(() => draftOf(ad));
   const [file, setFile] = useState<File | null>(null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
@@ -73,7 +85,7 @@ function Editor({ ad, onClose, onSaved }: { ad?: Ad; onClose: () => void; onSave
         advertiser_name: f.advertiser_name || null, advertiser_avatar,
         media_url, media_type: fileType,
         platforms: [f.web && "web", f.app && "app"].filter(Boolean),
-        countries: f.countries.split(",").map((c) => c.trim()).filter(Boolean),
+        ...targetingBody(f.targeting),
         starts_at: f.starts_at ? new Date(f.starts_at).toISOString() : null,
         ends_at: f.ends_at ? new Date(f.ends_at).toISOString() : null,
       };
@@ -141,9 +153,7 @@ function Editor({ ad, onClose, onSaved }: { ad?: Ad; onClose: () => void; onSave
                 <button type="button" className={f.app ? "on" : ""} onClick={() => set("app", !f.app)}>App</button>
                 <button type="button" className={f.adult ? "on" : ""} onClick={() => set("adult", !f.adult)}>18+ only</button>
               </div>
-              <label className="small">Countries <span className="muted">· blank = everywhere</span>
-                <input className="adm-input" value={f.countries} onChange={(e) => set("countries", e.target.value)} placeholder="Kenya, Nigeria" />
-              </label>
+              <AdTargeting value={f.targeting} onChange={(t) => set("targeting", t)} interests={interests} />
             </section>
 
             <section>
@@ -176,11 +186,14 @@ function Editor({ ad, onClose, onSaved }: { ad?: Ad; onClose: () => void; onSave
   );
 }
 
-function AdCard({ ad, busy, onPreview, onEdit, onToggle, onDelete, onDecide }: {
-  ad: Ad; busy: boolean; onPreview: () => void; onEdit: () => void; onToggle: () => void; onDelete: () => void;
+function AdCard({ ad, interests, busy, onPreview, onEdit, onToggle, onDelete, onDecide }: {
+  ad: Ad; interests: Interest[]; busy: boolean; onPreview: () => void; onEdit: () => void; onToggle: () => void; onDelete: () => void;
   onDecide: (action: "approve" | "reject") => void;
 }) {
   const state = stateOf(ad);
+  const [results, setResults] = useState(false);
+  const where = [...(ad.countries || []), ...(ad.places || []).map((k) => ad.place_labels?.[k] || k)];
+  const label = (id: string) => interests.find((i) => i.id === id)?.label || id;
   const thumb = ad.media_type === "video" ? ad.cover_url : ad.media_url;
   return (
     <article className="adc">
@@ -199,11 +212,26 @@ function AdCard({ ad, busy, onPreview, onEdit, onToggle, onDelete, onDecide }: {
         ) : null}
         <div className="adc-chips">
           {(ad.platforms?.length ? ad.platforms : ["web", "app"]).map((p) => <span key={p}>{p === "web" ? "Website" : "App"}</span>)}
-          {ad.countries?.length ? <span>{ad.countries.join(", ")}</span> : <span>Everywhere</span>}
+          <span>{where.length ? where.join(", ") : "Everywhere"}</span>
+          {ad.interests?.length ? <span>{ad.interests.map(label).join(", ")}</span> : null}
+          {ad.hours_start != null ? <span>{hoursLabel(ad.hours_start, ad.hours_end)}</span> : null}
+          {ad.genders?.length ? <span>{ad.genders.map((g) => GENDER_LABEL[g] || g).join(", ")}</span> : null}
+          {ad.age_min || ad.age_max ? <span>Ages {ad.age_min || 18}–{ad.age_max || "any"}</span> : null}
+          {ad.spenders ? <span>Spenders</span> : null}
+          {ad.retarget ? <span>Retargeting</span> : null}
+          {ad.lookalike ? <span>Lookalikes</span> : null}
+          {ad.goal === "taps" ? <span>Goal: taps</span> : null}
+          {(ad.versions?.length || 0) > 1 ? <span>{ad.versions!.length} versions</span> : null}
           {ad.adult ? <span>18+</span> : null}
-          {ad.ad_type === "sponsored" ? <span>Member ad</span> : null}
+          {ad.ad_type === "sponsored" ? <span>Member ad{ad.rate ? ` · ${ad.rate}/1k` : ""}</span> : null}
           <span>{ad.expires_at ? `Ends ${fmtDate(ad.expires_at)}` : "No end date"}</span>
         </div>
+        {ad.review_flags?.length ? (
+          <div className="adc-flags">{ad.review_flags.map((f) => <span key={f}>{FLAGS[f] || f}</span>)}</div>
+        ) : null}
+        {state === "review" && (ad.versions?.length || 0) > 1 ? (
+          <ol className="adc-versions">{ad.versions!.slice(1).map((v, i) => <li key={i}><b>{"BC"[i]}</b> {v.title}</li>)}</ol>
+        ) : null}
         {state !== "review" ? (
           <div className="adc-stats">
             <span><b>{ad.views ?? 0}</b>views</span>
@@ -226,10 +254,12 @@ function AdCard({ ad, busy, onPreview, onEdit, onToggle, onDelete, onDecide }: {
               {state !== "ended" ? (
                 <button className="adm-btn" disabled={busy} onClick={onToggle}>{ad.active ? <><Pause size={14} /> Pause</> : <><Play size={14} /> Run</>}</button>
               ) : null}
+              <button className="adm-btn" onClick={() => setResults((v) => !v)}>{results ? "Hide results" : "Results"}</button>
               <button className="adm-btn danger" disabled={busy} onClick={onDelete}><Trash2 size={14} /> Delete</button>
             </>
           )}
         </div>
+        {results ? <AdResults path={`/ads/admin/${ad.id}/report`} /> : null}
       </div>
     </article>
   );
@@ -242,6 +272,8 @@ export default function AdminAds() {
   const [tab, setTab] = useState<Tab>("all");
   const [editing, setEditing] = useState<Ad | "new" | null>(null);
   const [preview, setPreview] = useState<Ad | null>(null);
+  const [interests, setInterests] = useState<Interest[]>([]);
+  useEffect(() => { api<{ interests?: Interest[] }>("/ads/campaigns/rules").then((r) => setInterests(r.interests || [])).catch(() => {}); }, []);
 
   const load = useCallback(async () => {
     try {
@@ -306,7 +338,7 @@ export default function AdminAds() {
         <div className="adc-list">
           {shown.map((ad) => (
             <AdCard
-              key={ad.id} ad={ad} busy={busy === ad.id}
+              key={ad.id} ad={ad} interests={interests} busy={busy === ad.id}
               onPreview={() => setPreview(ad)} onEdit={() => setEditing(ad)} onDelete={() => remove(ad)}
               onToggle={() => run(ad.id, () => api(`/ads/admin/${ad.id}`, { method: "PATCH", body: { active: !ad.active } }))}
               onDecide={(action) => decide(ad, action)}
@@ -316,7 +348,7 @@ export default function AdminAds() {
       )}
 
       {editing ? (
-        <Editor ad={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />
+        <Editor ad={editing === "new" ? undefined : editing} interests={interests} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />
       ) : null}
       {preview ? (
         <div className="adm-modal" onClick={() => setPreview(null)}>

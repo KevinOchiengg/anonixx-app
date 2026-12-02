@@ -278,21 +278,25 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     const out: Item[] = [];
     let aIdx = 0;
     let lIdx = 0;
+    let adDue = false;
     posts.forEach((post, i) => {
       out.push({ kind: "post", post, first: i === 0 });
       const n = i + 1;
       const next = posts[i + 1];
-      // Ads (and promos) only sit between calm posts: never next to mature or hookup posts.
-      const calm = [post, next].every((p) => !p || (p.sensitivity !== "mature" && p.kind !== "hookup"));
+      if (n % FEED_AD_EVERY === 0) adDue = true;
+      // Ads (and promos) only sit between calm posts: never next to mature, hookup or vulnerable ones.
+      // A due ad waits for the next calm gap instead of being dropped.
+      const calm = [post, next].every((p) => !p || (p.sensitivity !== "mature" && p.kind !== "hookup" && p.category !== "vulnerable"));
       if (!calm) return;
       if (n % LIVE_EVERY === 0 && lives.length > 0 && lIdx < lives.length * 3) {
         const l = lives[lIdx % lives.length];
         lIdx++;
         out.push({ kind: "live", key: `live-${l.id}-${n}`, live: l });
       }
-      if (n % FEED_AD_EVERY === 0 && ads.length > 0) {
+      if (adDue && ads.length > 0) {
         const a = ads[aIdx % ads.length];
         aIdx++;
+        adDue = false;
         out.push({ kind: "promo", key: `ad-${a.id}-${n}`, ad: a });
       } else if (ads.length === 0 && ADSENSE_ON && n % AD_EVERY === 0) {
         out.push({ kind: "ad", key: `adsense-${i}` });
