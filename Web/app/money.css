@@ -85,3 +85,4 @@
 .cx-method .grow { display: grid; gap: 2px; }
 .cx-method small { color: var(--muted); font-size: 12px; }
 .cx-method .pay-logos { margin-top: 0; }
+.form .adp-phone { margin: 4px auto 14px; }

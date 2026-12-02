@@ -3,7 +3,7 @@
  * or rejected here too. Same as Web/app/admin/ads. */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput,
+  ActivityIndicator, Image, KeyboardAvoidingView, Linking, Modal, Platform, ScrollView, StyleSheet, Text, TextInput,
   TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -183,6 +183,11 @@ function AdCard({ ad, busy, onPreview, onEdit, onToggle, onDelete, onDecide }) {
           <Text style={[s.state, { color: TONE[state], backgroundColor: `${TONE[state]}22` }]}>{LABEL[state]}</Text>
         </View>
         <Text style={s.cap} numberOfLines={2}>{ad.title}</Text>
+        {/^https?:\/\//.test(ad.link_url || '') ? (
+          <Text style={s.link} numberOfLines={1} onPress={() => Linking.openURL(ad.link_url).catch(() => {})}>
+            {ad.link_url.replace(/^https?:\/\/(www\.)?/, '')}
+          </Text>
+        ) : null}
         <Text style={s.meta} numberOfLines={1}>
           {(ad.platforms?.length ? ad.platforms : ['web', 'app']).map((p) => (p === 'web' ? 'Website' : 'App')).join(' · ')}
           {' · '}{ad.countries?.length ? ad.countries.join(', ') : 'Everywhere'}{ad.adult ? ' · 18+' : ''}
@@ -333,6 +338,7 @@ const s = StyleSheet.create({
   state: { fontSize: rf(10.5), fontWeight: '800', paddingHorizontal: rp(8), paddingVertical: rp(2), borderRadius: 999, overflow: 'hidden' },
   cap: { color: T.text, fontSize: FONT.sm, lineHeight: rf(18) },
   meta: { color: T.textMuted, fontSize: rf(11.5) },
+  link: { color: T.primary, fontSize: rf(12), fontWeight: '700' },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: rp(6) },
   statBox: { paddingHorizontal: rp(8), paddingVertical: rp(5), borderRadius: rp(8), backgroundColor: T.surfaceAlt, minWidth: rs(56) },
   statNum: { color: T.text, fontSize: FONT.sm, fontWeight: '800' },

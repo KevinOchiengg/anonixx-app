@@ -112,7 +112,7 @@ export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topIn
       <View style={st.rail}>
         <TouchableOpacity onPress={() => open(ad)} activeOpacity={0.8} accessibilityLabel={`Open ${name}`}>
           <View style={[st.avatar, { width: avatarSize, height: avatarSize, borderRadius: avatarSize / 2 }]}>
-            {ad.advertiser_avatar || ad.advertiser_id ? (
+            {ad.advertiser_avatar || ad.ad_type !== 'house' ? (
               <AuthorAvatar uri={ad.advertiser_avatar} seed={ad.advertiser_id || ad.id} name={name} gender={ad.advertiser_gender} />
             ) : (
               <Image source={LOGO} style={StyleSheet.absoluteFill} />

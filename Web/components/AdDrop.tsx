@@ -130,7 +130,7 @@ export default function AdDrop({ ad, index, isActive, muted, onToggleMute, onHid
 
       <div className="rail">
         <button type="button" onClick={open} aria-label={`Open ${name}`} className="r-ava">
-          <AuthorAvatar src={ad.advertiser_avatar || (ad.advertiser_id ? null : "/icon.png")} seed={ad.advertiser_id || ad.id} name={name} gender={ad.advertiser_gender} size={44} />
+          <AuthorAvatar src={ad.advertiser_avatar || (ad.ad_type === "house" ? "/icon.png" : null)} seed={ad.advertiser_id || ad.id} name={name} gender={ad.advertiser_gender} size={44} />
         </button>
         <button type="button" onClick={like} aria-label="Like" aria-pressed={!!ad.liked} className={`r-act r-like${ad.liked ? " liked on" : ""}`}>
           <Heart filled={!!ad.liked} />{compact(ad.likes_count || 0)}

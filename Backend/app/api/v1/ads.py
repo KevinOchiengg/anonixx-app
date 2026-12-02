@@ -44,18 +44,46 @@ DEFAULT_CTA      = "Check it out"
 
 # Member ads ("campaigns"): paid per view from a budget held up front.
 COINS_PER_1000   = 50
+BUSINESS_PER_1000 = 80                 # business ads: outside link, more review
 MIN_BUDGET       = 50
 MIN_ACCOUNT_DAYS = 7
 MEMBER_CTAS      = {"Link Up", "Visit my Room", "See more"}
+BUSINESS_CTAS    = {"Shop now", "Learn more", "Visit site", "Order now", "Book now"}
+# Shorteners hide where a link goes; the rest are common scam hosts.
+BLOCKED_HOSTS    = {
+    "bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "buff.ly", "cutt.ly", "rb.gy", "shorturl.at",
+    "tiny.cc", "rebrand.ly", "s.id", "v.gd", "linktr.ee", "grabify.link", "iplogger.org", "wa.me", "t.me",
+}
+# Affiliate short links that are known shops (Jumia's JForce links) are fine.
+ALLOWED_SHORT    = {"jmia.io", "jforce.jumia.co.ke"}
 GENDERS          = {"male", "female", "nonbinary"}
 
 
-def views_for(coins: int) -> int:
-    return coins * 1000 // COINS_PER_1000
+def views_for(coins: int, rate: int = COINS_PER_1000) -> int:
+    return coins * 1000 // rate
 
 
-def coins_for(views: int) -> int:
-    return -(-views * COINS_PER_1000 // 1000)
+def coins_for(views: int, rate: int = COINS_PER_1000) -> int:
+    return -(-views * rate // 1000)
+
+
+def _rate(ad: dict) -> int:
+    return ad.get("rate") or COINS_PER_1000
+
+
+def _business_link(url: Optional[str]) -> str:
+    from urllib.parse import urlparse
+    url = (url or "").strip()
+    try:
+        u = urlparse(url)
+    except ValueError:
+        u = None
+    host = (u.hostname or "").lower().removeprefix("www.") if u else ""
+    if not u or u.scheme != "https" or "." not in host or u.username or u.password or len(url) > 500:
+        raise HTTPException(status_code=400, detail="Use a full https:// link to your site.")
+    if host not in ALLOWED_SHORT and any(host == b or host.endswith("." + b) for b in BLOCKED_HOSTS):
+        raise HTTPException(status_code=400, detail="Link straight to your site, not a short link or chat.")
+    return url
 
 
 def _iso(v):
@@ -298,7 +326,8 @@ async def _for_feed(db, ads: list, viewer: Optional[str]) -> list:
         {"_id": {"$in": [ObjectId(t) for t in thread_ids]}}, {"thread_count": 1})}
 
     # A member's ad shows the member's own name and picture.
-    members = [ObjectId(a["created_by"]) for a in ads if a.get("ad_type") == "sponsored" and ObjectId.is_valid(a.get("created_by") or "")]
+    members = [ObjectId(a["created_by"]) for a in ads if a.get("ad_type") == "sponsored" and a.get("target_type") != "business"
+               and ObjectId.is_valid(a.get("created_by") or "")]
     people = {str(u["_id"]): u async for u in db["users"].find(
         {"_id": {"$in": members}}, {"anonymous_name": 1, "avatar_url": 1, "gender": 1})} if members else {}
 
@@ -574,7 +603,7 @@ async def delete_admin_ad(ad_id: str, admin_id: str = Depends(require_super_admi
     refund = 0
     if ad.get("ad_type") == "sponsored" and ad.get("created_by") and ad.get("status") in ("approved", "pending_review"):
         paid = ad.get("budget_coins") or ad.get("coins_paid") or 0
-        refund = max(0, paid - coins_for(ad.get("views_billed") or 0)) if ad.get("views_cap") else paid
+        refund = max(0, paid - coins_for(ad.get("views_billed") or 0, _rate(ad))) if ad.get("views_cap") else paid
         if refund:
             await credit_coins(db=db, user_id=ad["created_by"], amount=refund, reason="feed_ad_refund",
                                description="Ad removed by Anonixx, unused budget", meta={"ad_id": ad_id})
@@ -588,7 +617,10 @@ async def delete_admin_ad(ad_id: str, admin_id: str = Depends(require_super_admi
 # ==================== MEMBER ADS ====================
 
 class CampaignBody(BaseModel):
-    target_type:  str                                  # "drop" | "room"
+    target_type:  str                                  # "drop" | "room" | "business"
+    link_url:     Optional[str] = None                 # business: their https site
+    advertiser_name:   Optional[str] = Field(None, max_length=40)
+    advertiser_avatar: Optional[str] = None
     drop_id:      Optional[str] = None
     title:        str = Field(..., max_length=900)
     media_url:    Optional[str] = None
@@ -631,6 +663,7 @@ async def campaign_rules(current_user_id: str = Depends(get_current_user_id), db
     except HTTPException as e:
         reason = e.detail.get("message") if isinstance(e.detail, dict) else str(e.detail)
     return {"coins_per_1000": COINS_PER_1000, "min_budget": MIN_BUDGET, "ctas": sorted(MEMBER_CTAS),
+            "business_per_1000": BUSINESS_PER_1000, "business_ctas": sorted(BUSINESS_CTAS),
             "can_advertise": reason is None, "reason": reason}
 
 
@@ -642,7 +675,8 @@ async def create_campaign(data: CampaignBody, current_user_id: str = Depends(get
     title = data.title.strip()
     if not title:
         raise HTTPException(status_code=400, detail="Write what your ad says.")
-    if data.cta not in MEMBER_CTAS:
+    business = data.target_type == "business"
+    if data.cta not in (BUSINESS_CTAS if business else MEMBER_CTAS):
         raise HTTPException(status_code=400, detail="Pick one of the buttons.")
     if data.media_type not in AD_MEDIA_TYPES:
         raise HTTPException(status_code=400, detail="That media type isn't supported.")
@@ -665,12 +699,23 @@ async def create_campaign(data: CampaignBody, current_user_id: str = Depends(get
     elif data.target_type == "room":
         link_url = f"anonixx://room/{current_user_id}"
         media_url, media_type, cover_url = data.media_url, data.media_type, data.cover_url
+    elif business:
+        brand = (data.advertiser_name or "").strip()
+        if not brand:
+            raise HTTPException(status_code=400, detail="Add your business name.")
+        if contains_contact_info(brand):
+            raise HTTPException(status_code=400, detail="Your business name can't carry a number or handle.")
+        if not data.media_url:
+            raise HTTPException(status_code=400, detail="Add a photo or video of what you're selling.")
+        link_url = _business_link(data.link_url)
+        media_url, media_type, cover_url = data.media_url, data.media_type, data.cover_url
     else:
         raise HTTPException(status_code=400, detail="Promote a drop or your Room.")
 
+    rate = BUSINESS_PER_1000 if business else COINS_PER_1000
     try:
         await debit_coins(db=db, user_id=current_user_id, amount=data.budget_coins, reason="feed_ad",
-                          description=f"Ad budget, about {views_for(data.budget_coins):,} views", meta={})
+                          description=f"Ad budget, about {views_for(data.budget_coins, rate):,} views", meta={})
     except ValueError as e:
         if "Insufficient" in str(e):
             raise HTTPException(status_code=402, detail={"code": "coins_short", "cost": data.budget_coins,
@@ -685,9 +730,11 @@ async def create_campaign(data: CampaignBody, current_user_id: str = Depends(get
         "countries": sorted({c.strip() for c in data.countries if c.strip()})[:50],
         "genders": sorted({g for g in data.genders if g in GENDERS}),
         "age_min": data.age_min, "age_max": data.age_max, "platforms": [],
-        "coins_paid": data.budget_coins, "budget_coins": data.budget_coins,
-        "views_cap": views_for(data.budget_coins), "views_billed": 0,
-        "day_cap": views_for(data.daily_coins) if data.daily_coins else None, "paused_until": None,
+        "coins_paid": data.budget_coins, "budget_coins": data.budget_coins, "rate": rate,
+        "views_cap": views_for(data.budget_coins, rate), "views_billed": 0,
+        "day_cap": views_for(data.daily_coins, rate) if data.daily_coins else None, "paused_until": None,
+        "advertiser_name": data.advertiser_name.strip() if business else None,
+        "advertiser_avatar": data.advertiser_avatar if business else None,
         "expires_at": None, "starts_at": None, "active": True,
     }
     res = await db["feed_ads"].insert_one(doc)
@@ -696,7 +743,7 @@ async def create_campaign(data: CampaignBody, current_user_id: str = Depends(get
 
 
 def _mine(ad: dict, st: dict) -> dict:
-    spent = coins_for(ad.get("views_billed") or 0)
+    spent = coins_for(ad.get("views_billed") or 0, _rate(ad))
     return {
         **format_ad(ad),
         "target_type": ad.get("target_type"), "drop_id": ad.get("drop_id"),
@@ -742,7 +789,7 @@ async def stop_my_ad(ad_id: str, current_user_id: str = Depends(get_current_user
     if not ad:
         raise HTTPException(status_code=404, detail="This ad has already ended.")
     budget = ad.get("budget_coins") or 0
-    refund = max(0, budget - coins_for(ad.get("views_billed") or 0)) if ad.get("views_cap") else 0
+    refund = max(0, budget - coins_for(ad.get("views_billed") or 0, _rate(ad))) if ad.get("views_cap") else 0
     if refund:
         await credit_coins(db=db, user_id=current_user_id, amount=refund, reason="feed_ad_refund",
                            description="Ad stopped, unused budget", meta={"ad_id": ad_id})

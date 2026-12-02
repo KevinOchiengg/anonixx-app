@@ -1,5 +1,5 @@
 "use client";
-// Promote a drop or your Room, step by step: what, the ad, who sees it, budget, review and pay.
+// Promote a drop, your Room or a business, step by step: what, the ad, who sees it, budget, review and pay.
 // Paid per view from a budget held up front (backend ads.py /ads/campaigns).
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -8,10 +8,16 @@ import { useAuth } from "@/lib/auth";
 import useDraft from "@/lib/useDraft";
 import { uploadFile, type UploadKind } from "@/lib/upload";
 import AppShell from "./AppShell";
+import AdPreview from "./admin/AdPreview";
 import "@/app/money.css";
 
 type MyDrop = { id: string; confession: string | null; media_type?: string | null };
-type Rules = { coins_per_1000: number; min_budget: number; ctas: string[]; can_advertise: boolean; reason: string | null };
+type Rules = {
+  coins_per_1000: number; business_per_1000?: number; min_budget: number; ctas: string[]; business_ctas?: string[];
+  can_advertise: boolean; reason: string | null;
+};
+type Target = "drop" | "room" | "business";
+const FIRST_CTA: Record<Target, string> = { drop: "Link Up", room: "Visit my Room", business: "Shop now" };
 
 const STEPS = ["Promote", "Your ad", "Audience", "Budget", "Review"] as const;
 const BUDGETS = [50, 100, 250, 500, 1000];
@@ -22,12 +28,16 @@ function Inner() {
   const [rules, setRules] = useState<Rules | null>(null);
   const [drops, setDrops] = useState<MyDrop[] | null>(null);
   const [step, setStep] = useState(0);
-  const [target, setTarget] = useState<"drop" | "room">("drop");
+  const [target, setTarget] = useState<Target>("drop");
   const [dropId, setDropId] = useState("");
   const [title, setTitle, clearTitle] = useDraft("ad:title", "");
   const [cta, setCta] = useState("Link Up");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
+  const [brand, setBrand] = useState("");
+  const [site, setSite] = useState("");
+  const [logo, setLogo] = useState<File | null>(null);
+  const [logoUrl, setLogoUrl] = useState("");
   const [countries, setCountries] = useState("");
   const [genders, setGenders] = useState<string[]>([]);
   const [ageMin, setAgeMin] = useState("");
@@ -49,15 +59,26 @@ function Inner() {
     setPreview(u);
     return () => URL.revokeObjectURL(u);
   }, [file]);
+  useEffect(() => {
+    if (!logo) { setLogoUrl(""); return; }
+    const u = URL.createObjectURL(logo);
+    setLogoUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [logo]);
 
-  const rate = rules?.coins_per_1000 ?? 50;
+  const business = target === "business";
+  const rate = (business ? rules?.business_per_1000 : rules?.coins_per_1000) ?? (business ? 80 : 50);
+  const ctas = (business ? rules?.business_ctas : rules?.ctas) || (business ? ["Shop now", "Learn more", "Visit site"] : ["Link Up", "See more", "Visit my Room"]);
+  const pick = (t: Target) => { setTarget(t); setCta(FIRST_CTA[t]); };
   const views = Math.floor((budget * 1000) / rate);
   const balance = user?.coin_balance ?? 0;
 
   function check(): string {
     if (step === 0 && target === "drop" && !dropId) return "Pick the drop you want to promote.";
+    if (step === 0 && business && !brand.trim()) return "Add your business name.";
+    if (step === 0 && business && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(site.trim())) return "Use a full https:// link to your site.";
     if (step === 1 && !title.trim()) return "Write what your ad says.";
-    if (step === 1 && target === "room" && !file) return "Add a photo or video for your Room ad.";
+    if (step === 1 && target !== "drop" && !file) return "Add a photo or video for your ad.";
     if (step === 2 && ageMin && ageMax && Number(ageMin) > Number(ageMax)) return "The youngest age has to be under the oldest.";
     if (step === 3 && budget < (rules?.min_budget ?? 50)) return `The smallest budget is ${rules?.min_budget ?? 50} coins.`;
     return "";
@@ -78,12 +99,14 @@ function Inner() {
         media_type = file.type === "image/gif" ? "gif" : file.type.startsWith("video/") ? "video" : "image";
         media_url = await uploadFile(file, (media_type === "video" ? "video" : "image") as UploadKind);
       }
+      const advertiser_avatar = business && logo ? await uploadFile(logo, "image") : null;
       await api("/ads/campaigns", {
         body: {
           target_type: target, drop_id: target === "drop" ? dropId : null, title: title.trim(), cta, media_url, media_type,
           countries: countries.split(",").map((c) => c.trim()).filter(Boolean), genders,
           age_min: ageMin ? Number(ageMin) : null, age_max: ageMax ? Number(ageMax) : null,
           budget_coins: budget, daily_coins: daily ? Number(daily) : null,
+          ...(business ? { advertiser_name: brand.trim(), advertiser_avatar, link_url: site.trim() } : {}),
         },
       });
       clearTitle();
@@ -120,8 +143,9 @@ function Inner() {
         <>
           <h3>What do you want to promote?</h3>
           <div className="chips">
-            <button type="button" className={target === "drop" ? "on" : ""} onClick={() => { setTarget("drop"); setCta("Link Up"); }}>A drop</button>
-            <button type="button" className={target === "room" ? "on" : ""} onClick={() => { setTarget("room"); setCta("Visit my Room"); }}>My Room</button>
+            <button type="button" className={target === "drop" ? "on" : ""} onClick={() => pick("drop")}>A drop</button>
+            <button type="button" className={target === "room" ? "on" : ""} onClick={() => pick("room")}>My Room</button>
+            <button type="button" className={business ? "on" : ""} onClick={() => pick("business")}>A business</button>
           </div>
           {target === "drop" ? (
             <label className="field">Your drop
@@ -130,6 +154,19 @@ function Inner() {
                 {(drops || []).map((d) => <option key={d.id} value={d.id}>{(d.confession || "Drop with media").slice(0, 60)}</option>)}
               </select>
             </label>
+          ) : business ? (
+            <>
+              <p className="muted small">Sell a product, shop or service. Your ad shows your business, never your account.</p>
+              <label className="field">Business name
+                <input value={brand} maxLength={40} onChange={(e) => setBrand(e.target.value)} placeholder="e.g. Velvet Store" />
+              </label>
+              <label className="field">Website link
+                <input value={site} inputMode="url" onChange={(e) => setSite(e.target.value)} placeholder="https://" />
+              </label>
+              <label className="field">Logo (optional)
+                <input type="file" accept="image/*" onChange={(e) => setLogo(e.target.files?.[0] || null)} />
+              </label>
+            </>
           ) : <p className="muted small">People who tap your ad land in your Room.</p>}
         </>
       ) : null}
@@ -150,7 +187,7 @@ function Inner() {
           {preview && file?.type.startsWith("video/") ? <video className="preview" src={preview} controls muted /> : null}
           <div className="field">Button
             <div className="chips">
-              {(rules?.ctas || ["Link Up", "See more", "Visit my Room"]).map((c) => <button type="button" key={c} className={c === cta ? "on" : ""} onClick={() => setCta(c)}>{c}</button>)}
+              {ctas.map((c) => <button type="button" key={c} className={c === cta ? "on" : ""} onClick={() => setCta(c)}>{c}</button>)}
             </div>
           </div>
         </>
@@ -195,8 +232,15 @@ function Inner() {
       {step === 4 ? (
         <>
           <h3>Review</h3>
+          {business || preview ? (
+            <AdPreview ad={{
+              title, cta, media_url: preview || null,
+              media_type: file?.type.startsWith("video/") ? "video" : "image",
+              advertiser_name: business ? brand : user?.anonymous_name, advertiser_avatar: business ? logoUrl || null : user?.avatar_url,
+            }} />
+          ) : null}
           <dl className="ad-review">
-            <dt>Promoting</dt><dd>{target === "room" ? "Your Room" : (selected?.confession || "Your drop").slice(0, 80)}</dd>
+            <dt>Promoting</dt><dd>{business ? `${brand.trim()} · ${site.trim()}` : target === "room" ? "Your Room" : (selected?.confession || "Your drop").slice(0, 80)}</dd>
             <dt>Says</dt><dd style={{ whiteSpace: "pre-line" }}>{title}</dd>
             <dt>Button</dt><dd>{cta}</dd>
             <dt>Audience</dt><dd>{[genders.length ? genders.map((g) => GENDERS.find((x) => x.id === g)?.label).join(", ") : "Everyone", ageMin || ageMax ? `${ageMin || 18}–${ageMax || "any"}` : "", countries || "everywhere"].filter(Boolean).join(" · ")}</dd>

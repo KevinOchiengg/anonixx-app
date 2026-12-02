@@ -1,4 +1,4 @@
-/** Promote a drop or your Room, step by step: what, the ad, who sees it, budget, review and pay.
+/** Promote a drop, your Room or a business, step by step: what, the ad, who sees it, budget, review and pay.
  * Paid per view from a budget held up front (backend ads.py /ads/campaigns). Same as Web CreateAdPage. */
 import React, { useEffect, useState } from 'react';
 import {
@@ -16,10 +16,12 @@ import { API_BASE_URL } from '../../config/api';
 import { uploadToR2 } from '../../utils/upload';
 import T from '../../utils/theme';
 import useDraft from '../../hooks/useDraft';
+import AdPreview from '../../components/admin/AdPreview';
 
 const STEPS = ['Promote', 'Your ad', 'Audience', 'Budget', 'Review'];
 const BUDGETS = [50, 100, 250, 500, 1000];
 const GENDERS = [{ id: 'female', label: 'Women' }, { id: 'male', label: 'Men' }, { id: 'nonbinary', label: 'Non-binary' }];
+const FIRST_CTA = { drop: 'Link Up', room: 'Visit my Room', business: 'Shop now' };
 
 async function call(path, opts = {}) {
   const token = await AsyncStorage.getItem('token');
@@ -46,6 +48,7 @@ const Chip = ({ on, label, onPress }) => (
 export default function CreateAdScreen({ navigation }) {
   const { showToast } = useToast();
   const balance = useSelector((st) => st.coins?.balance ?? 0);
+  const me = useSelector((st) => st.auth?.user);
   const [rules, setRules] = useState(null);
   const [drops, setDrops] = useState(null);
   const [step, setStep] = useState(0);
@@ -54,6 +57,9 @@ export default function CreateAdScreen({ navigation }) {
   const [title, setTitle, clearTitle] = useDraft('ad:title', '');
   const [cta, setCta] = useState('Link Up');
   const [media, setMedia] = useState(null);
+  const [brand, setBrand] = useState('');
+  const [site, setSite] = useState('');
+  const [logo, setLogo] = useState(null);
   const [countries, setCountries] = useState('');
   const [genders, setGenders] = useState([]);
   const [ageMin, setAgeMin] = useState('');
@@ -68,20 +74,28 @@ export default function CreateAdScreen({ navigation }) {
     call('/ads/my-drops').then((r) => setDrops(r.drops || [])).catch(() => setDrops([]));
   }, []);
 
-  const rate = rules?.coins_per_1000 ?? 50;
+  const business = target === 'business';
+  const rate = (business ? rules?.business_per_1000 : rules?.coins_per_1000) ?? (business ? 80 : 50);
+  const ctas = (business ? rules?.business_ctas : rules?.ctas) || (business ? ['Shop now', 'Learn more', 'Visit site'] : ['Link Up', 'See more', 'Visit my Room']);
+  const choose = (t) => { setTarget(t); setCta(FIRST_CTA[t]); };
   const views = Math.floor((budget * 1000) / rate);
 
-  const pick = async () => {
+  const pick = async (logoOnly = false) => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) return;
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], quality: 0.85 });
-    if (!r.canceled && r.assets?.[0]) setMedia(r.assets[0]);
+    const r = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: logoOnly ? ['images'] : ['images', 'videos'], quality: 0.85,
+      ...(logoOnly ? { allowsEditing: true, aspect: [1, 1] } : {}),
+    });
+    if (!r.canceled && r.assets?.[0]) (logoOnly ? setLogo : setMedia)(r.assets[0]);
   };
 
   const problem = () => {
     if (step === 0 && target === 'drop' && !dropId) return 'Pick the drop you want to promote.';
+    if (step === 0 && business && !brand.trim()) return 'Add your business name.';
+    if (step === 0 && business && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(site.trim())) return 'Use a full https:// link to your site.';
     if (step === 1 && !title.trim()) return 'Write what your ad says.';
-    if (step === 1 && target === 'room' && !media) return 'Add a photo or video for your Room ad.';
+    if (step === 1 && target !== 'drop' && !media) return 'Add a photo or video for your ad.';
     if (step === 2 && ageMin && ageMax && Number(ageMin) > Number(ageMax)) return 'The youngest age has to be under the oldest.';
     return '';
   };
@@ -101,6 +115,7 @@ export default function CreateAdScreen({ navigation }) {
         media_type = media.type === 'video' ? 'video' : 'image';
         media_url = await uploadToR2(media.uri, media_type, media_type === 'video' ? 'video/mp4' : 'image/jpeg');
       }
+      const advertiser_avatar = business && logo ? await uploadToR2(logo.uri, 'image', 'image/jpeg') : null;
       await call('/ads/campaigns', {
         method: 'POST',
         body: JSON.stringify({
@@ -108,6 +123,7 @@ export default function CreateAdScreen({ navigation }) {
           countries: countries.split(',').map((c) => c.trim()).filter(Boolean), genders,
           age_min: ageMin ? Number(ageMin) : null, age_max: ageMax ? Number(ageMax) : null,
           budget_coins: budget, daily_coins: daily ? Number(daily) : null,
+          ...(business ? { advertiser_name: brand.trim(), advertiser_avatar, link_url: site.trim() } : {}),
         }),
       });
       clearTitle();
@@ -157,8 +173,9 @@ export default function CreateAdScreen({ navigation }) {
             <>
               <Text style={s.h}>What do you want to promote?</Text>
               <View style={s.chips}>
-                <Chip on={target === 'drop'} label="A drop" onPress={() => { setTarget('drop'); setCta('Link Up'); }} />
-                <Chip on={target === 'room'} label="My Room" onPress={() => { setTarget('room'); setCta('Visit my Room'); }} />
+                <Chip on={target === 'drop'} label="A drop" onPress={() => choose('drop')} />
+                <Chip on={target === 'room'} label="My Room" onPress={() => choose('room')} />
+                <Chip on={business} label="A business" onPress={() => choose('business')} />
               </View>
               {target === 'drop' ? (
                 drops === null ? <ActivityIndicator color={T.primary} /> : drops.length === 0 ? (
@@ -168,6 +185,18 @@ export default function CreateAdScreen({ navigation }) {
                     <Text style={s.optionText} numberOfLines={2}>{d.confession || 'Drop with media'}</Text>
                   </TouchableOpacity>
                 ))
+              ) : business ? (
+                <>
+                  <Text style={s.muted}>Sell a product, shop or service. Your ad shows your business, never your account.</Text>
+                  <Text style={s.label}>Business name</Text>
+                  <TextInput style={s.input} value={brand} onChangeText={setBrand} maxLength={40} placeholder="e.g. Velvet Store" placeholderTextColor={T.textMuted} />
+                  <Text style={s.label}>Website link</Text>
+                  <TextInput style={s.input} value={site} onChangeText={setSite} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://" placeholderTextColor={T.textMuted} />
+                  <TouchableOpacity style={s.logoBtn} onPress={() => pick(true)} activeOpacity={0.85}>
+                    {logo ? <Image source={{ uri: logo.uri }} style={s.logo} /> : <View style={[s.logo, s.logoEmpty]} />}
+                    <Text style={s.ghostText}>{logo ? 'Change logo' : 'Add a logo (optional)'}</Text>
+                  </TouchableOpacity>
+                </>
               ) : <Text style={s.muted}>People who tap your ad land in your Room.</Text>}
             </>
           ) : null}
@@ -177,13 +206,13 @@ export default function CreateAdScreen({ navigation }) {
               <Text style={s.h}>Your ad</Text>
               <TextInput style={[s.input, { minHeight: rs(110) }]} value={title} onChangeText={setTitle} maxLength={900} multiline textAlignVertical="top"
                 placeholder="What it says (first line shows in bold)" placeholderTextColor={T.textMuted} />
-              <TouchableOpacity style={s.ghostBtn} onPress={pick} activeOpacity={0.85}>
+              <TouchableOpacity style={s.ghostBtn} onPress={() => pick()} activeOpacity={0.85}>
                 <Text style={s.ghostText}>{media ? `${media.type === 'video' ? 'Video' : 'Photo'} picked · change` : target === 'drop' ? "Add a photo or video (or use the drop's)" : 'Add a photo or video'}</Text>
               </TouchableOpacity>
               {media && media.type !== 'video' ? <Image source={{ uri: media.uri }} style={s.preview} /> : null}
               <Text style={s.label}>Button</Text>
               <View style={s.chips}>
-                {(rules?.ctas || ['Link Up', 'See more', 'Visit my Room']).map((c) => <Chip key={c} on={cta === c} label={c} onPress={() => setCta(c)} />)}
+                {ctas.map((c) => <Chip key={c} on={cta === c} label={c} onPress={() => setCta(c)} />)}
               </View>
             </>
           ) : null}
@@ -223,8 +252,14 @@ export default function CreateAdScreen({ navigation }) {
           {step === 4 ? (
             <>
               <Text style={s.h}>Review</Text>
+              {business || media ? (
+                <AdPreview ad={{
+                  title, cta, media_url: media?.uri, media_type: media?.type === 'video' ? 'video' : 'image',
+                  advertiser_name: business ? brand : me?.anonymous_name, advertiser_avatar: business ? logo?.uri : me?.avatar_url,
+                }} />
+              ) : null}
               {[
-                ['Promoting', target === 'room' ? 'Your Room' : (selected?.confession || 'Your drop').slice(0, 80)],
+                ['Promoting', business ? `${brand.trim()} · ${site.trim()}` : target === 'room' ? 'Your Room' : (selected?.confession || 'Your drop').slice(0, 80)],
                 ['Says', title],
                 ['Button', cta],
                 ['Audience', [genders.length ? genders.map((g) => GENDERS.find((x) => x.id === g)?.label).join(', ') : 'Everyone', ageMin || ageMax ? `${ageMin || 18}–${ageMax || 'any'}` : '', countries || 'everywhere'].filter(Boolean).join(' · ')],
@@ -281,6 +316,9 @@ const s = StyleSheet.create({
   ghostBtn: { paddingVertical: rp(12), borderRadius: RADIUS.md, borderWidth: 1, borderColor: T.border, alignItems: 'center' },
   ghostText: { color: T.text, fontSize: FONT.sm, fontWeight: '700' },
   preview: { width: '100%', height: rs(200), borderRadius: RADIUS.md },
+  logoBtn: { flexDirection: 'row', alignItems: 'center', gap: rp(12), paddingVertical: rp(6) },
+  logo: { width: rs(48), height: rs(48), borderRadius: rs(24) },
+  logoEmpty: { borderWidth: 1, borderStyle: 'dashed', borderColor: T.border },
   est: { color: T.text, fontSize: rf(18), fontWeight: '800' },
   reviewRow: { flexDirection: 'row', gap: rp(12), paddingVertical: rp(8), borderBottomWidth: 1, borderBottomColor: T.border },
   reviewKey: { width: rs(90), color: T.textSecondary, fontSize: FONT.sm },

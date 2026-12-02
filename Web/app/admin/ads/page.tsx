@@ -194,6 +194,9 @@ function AdCard({ ad, busy, onPreview, onEdit, onToggle, onDelete, onDecide }: {
           <Badge tone={TONE[state]}>{LABEL[state]}</Badge>
         </div>
         <p className="adc-cap">{ad.title}</p>
+        {/^https?:\/\//.test(ad.link_url) ? (
+          <a className="adc-link" href={ad.link_url} target="_blank" rel="noopener noreferrer">{ad.link_url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60)}</a>
+        ) : null}
         <div className="adc-chips">
           {(ad.platforms?.length ? ad.platforms : ["web", "app"]).map((p) => <span key={p}>{p === "web" ? "Website" : "App"}</span>)}
           {ad.countries?.length ? <span>{ad.countries.join(", ")}</span> : <span>Everywhere</span>}

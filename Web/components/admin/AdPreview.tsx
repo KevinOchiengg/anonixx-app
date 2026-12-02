@@ -4,6 +4,7 @@
 import { ChevronRight, Heart, MessageSquareMore, Share } from "lucide-react";
 import { splitHook } from "@/lib/captionHook";
 import { compact } from "@/lib/api";
+import "@/app/adpreview.css";
 
 export type PreviewAd = {
   title: string;
