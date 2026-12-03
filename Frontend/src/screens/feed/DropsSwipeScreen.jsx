@@ -37,7 +37,6 @@ import { ActionBtn, AnimatedActionBtn, RAIL_TINTS, RailIcon } from '../../compon
 import { HeartBursts, useDoubleTapLike } from '../../components/feed/DoubleTapLike';
 import { useAuth } from '../../context/AuthContext';
 import { API_BASE_URL } from '../../config/api';
-import { saveDropVideo } from '../../utils/saveVideo';
 import { apiFetch } from '../admin/adminShared';
 import { knockIn, linkedChat } from '../../utils/knock';
 import { getDeviceId } from '../../utils/deviceId';
@@ -1922,16 +1921,6 @@ export default function DropsSwipeScreen({ navigation, route }) {
         onCopyLink={async (p) => {
           if (!isAuthenticated) { askToSignIn(); return; }
           try { await Clipboard.setStringAsync(dropLink(p)); showToast({ type: 'success', message: 'Link copied.' }); } catch {}
-        }}
-        onDownload={async (p) => {
-          if (!isAuthenticated) { askToSignIn(); return; }
-          showToast({ type: 'info', message: 'Getting your video ready…', duration: 2500 });
-          try {
-            await saveDropVideo(p.id);
-            showToast({ type: 'success', message: 'Saved to your gallery.', duration: 4000 });
-          } catch (e) {
-            showToast({ type: 'error', message: e.message || "Couldn't save this video.", duration: 4000 });
-          }
         }}
         onClear={() => setClearMode(true)}
         onNotInterested={handleNotInterested}

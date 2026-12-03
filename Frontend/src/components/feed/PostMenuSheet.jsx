@@ -1,9 +1,9 @@
 /** Long-press menu for a feed post: speed (videos), clear display, more like this, save, share,
- * copy link, download (videos), not interested, and Report or block on other people's posts. */
+ * copy link, not interested, and Report or block on other people's posts. */
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bookmark, Download, EyeOff, Flag, Gauge, Link2, Maximize, Share2, Sparkles, X } from 'lucide-react-native';
+import { Bookmark, EyeOff, Flag, Gauge, Link2, Maximize, Share2, Sparkles, X } from 'lucide-react-native';
 import { THEME } from '../../utils/theme';
 
 const SPEEDS = [0.5, 1, 1.5, 2];
@@ -22,12 +22,11 @@ function Row({ icon, label, danger, onPress }) {
 }
 
 export default function PostMenuSheet({
-  menu, saved, onClose, onSave, onShare, onCopyLink, onDownload, onClear, onNotInterested, onReport, onMoreLike,
+  menu, saved, onClose, onSave, onShare, onCopyLink, onClear, onNotInterested, onReport, onMoreLike,
 }) {
   const insets = useSafeAreaInsets();
   const post = menu?.post;
   const others = !!post && !post.is_own_post && !post.is_admin_drop;
-  const canDownload = !!onDownload && post?.media_type === 'video' && !post?.paywall;
   // Run the action after the sheet closes, so a following sheet or dialog can open.
   const pick = (fn) => () => { onClose(); setTimeout(fn, 250); };
 
@@ -69,9 +68,6 @@ export default function PostMenuSheet({
           />
           <Row icon={<Share2 size={20} color={THEME.primary} />} label="Share" onPress={pick(() => onShare(post))} />
           <Row icon={<Link2 size={20} color={THEME.primary} />} label="Copy link" onPress={() => { onCopyLink(post); onClose(); }} />
-          {canDownload && (
-            <Row icon={<Download size={20} color={THEME.primary} />} label="Download" onPress={pick(() => onDownload(post))} />
-          )}
           <Row icon={<Maximize size={20} color={THEME.primary} />} label="Clear display" onPress={() => { onClear(); onClose(); }} />
           {onMoreLike && (
             <Row icon={<Sparkles size={20} color={THEME.primary} />} label="More like this" onPress={pick(() => onMoreLike(post))} />

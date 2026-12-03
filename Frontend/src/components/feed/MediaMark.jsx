@@ -1,4 +1,4 @@
-/** The Anonixx mark at the bottom right of photo and video drops (downloads carry the same one). */
+/** The Anonixx mark at the bottom right of photo and video drops. */
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
 
