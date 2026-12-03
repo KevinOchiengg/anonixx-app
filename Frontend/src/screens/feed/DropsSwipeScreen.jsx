@@ -19,7 +19,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
 import {
-  Bookmark, Eye, Heart, Link2, Lock, LockOpen, MapPin, Menu, MessageCircle, MessageSquareMore, Pause, Pencil, Play, Search, Share2, ShieldCheck, VolumeX, Music,
+  Bookmark, Eye, Heart, Link2, Lock, LockOpen, MapPin, Menu, MessageCircle, MessageSquareMore, Pause, Pencil, Play, Pointer, Search, Share2, ShieldCheck, VolumeX, Music,
 } from 'lucide-react-native';
 
 import { CommentBottomSheet } from '../../components/feed/CommentBottomSheet';
@@ -116,33 +116,54 @@ const LOCATION_SCOPE_LABELS = {
   country: 'Country', county: 'Region', sub_county: 'Area', estate: 'Nearby',
 };
 
-// First-run hint, shown once (AsyncStorage) just under the header, then
-// fades itself out — same wording as the web feed.
+// First-run hint: a hand swiping up over the first drop, until the viewer swipes once.
 const COACH_KEY = 'anonixx.coach.v1';
-const CoachHint = ({ top }) => {
+const SwipeHint = ({ ready, swiped }) => {
   const [show, setShow] = useState(false);
   const fade = useRef(new Animated.Value(0)).current;
+  const move = useRef(new Animated.Value(0)).current;
+
   useEffect(() => {
-    let t1; let t2; let alive = true;
+    if (!ready) return undefined;
+    let alive = true;
+    let t;
     AsyncStorage.getItem(COACH_KEY).then((seen) => {
-      if (seen || !alive) return;
-      t1 = setTimeout(() => {
-        setShow(true);
-        Animated.timing(fade, { toValue: 1, duration: 350, useNativeDriver: true }).start();
-        t2 = setTimeout(() => {
-          Animated.timing(fade, { toValue: 0, duration: 350, useNativeDriver: true }).start(() => setShow(false));
-          AsyncStorage.setItem(COACH_KEY, '1').catch(() => {});
-        }, 6000);
-      }, 1200);
+      if (!seen && alive) t = setTimeout(() => setShow(true), 1200);
     }).catch(() => {});
-    return () => { alive = false; clearTimeout(t1); clearTimeout(t2); };
-  }, [fade]);
+    return () => { alive = false; clearTimeout(t); };
+  }, [ready]);
+
+  useEffect(() => {
+    if (!show) return undefined;
+    Animated.timing(fade, { toValue: 1, duration: 300, useNativeDriver: true }).start();
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(move, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
+      Animated.delay(350),
+      Animated.timing(move, { toValue: 0, duration: 0, useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [show, fade, move]);
+
+  useEffect(() => {
+    if (!swiped || !show) return;
+    AsyncStorage.setItem(COACH_KEY, '1').catch(() => {});
+    Animated.timing(fade, { toValue: 0, duration: 250, useNativeDriver: true }).start(() => setShow(false));
+  }, [swiped, show, fade]);
+
   if (!show) return null;
+  const handY = move.interpolate({ inputRange: [0, 1], outputRange: [rs(46), rs(-46)] });
+  const handOpacity = move.interpolate({ inputRange: [0, 0.15, 0.8, 1], outputRange: [0, 1, 1, 0] });
+  const trail = move.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0, 1] });
   return (
-    <Animated.View pointerEvents="none" style={[sw.coach, { top, opacity: fade }]}>
-      <Text style={sw.coachText}>Swipe up for the next one</Text>
-      <View style={sw.coachDot} />
-      <Text style={sw.coachText}>Double-tap to like</Text>
+    <Animated.View pointerEvents="none" style={[sw.hint, { opacity: fade }]} accessibilityLiveRegion="polite">
+      <View style={sw.hintTrack}>
+        <Animated.View style={[sw.hintTrail, { opacity: handOpacity, transform: [{ scaleY: trail }] }]} />
+        <Animated.View style={{ opacity: handOpacity, transform: [{ translateY: handY }] }}>
+          <Pointer size={rs(44)} color="#fff" strokeWidth={1.8} />
+        </Animated.View>
+      </View>
+      <Text style={sw.hintText}>Swipe up for more drops</Text>
     </Animated.View>
   );
 };
@@ -1882,7 +1903,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
         </View>
       </View>
 
-      <CoachHint top={headerHeight + rp(10)} />
+      <SwipeHint ready={data.length > 1} swiped={activeIndex > 0} />
       <HeadsUp
         visible={headsUp && !isAuthenticated}
         onJoin={() => { setHeadsUp(false); openSignUp(navigation); }}
@@ -2102,13 +2123,19 @@ const sw = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.07)',
     shadowColor: '#000', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.35, shadowRadius: 16, elevation: 24,
   },
-  coach: {
-    position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: rs(10),
-    paddingHorizontal: rs(16), paddingVertical: rs(9), borderRadius: 999, zIndex: 40,
-    backgroundColor: 'rgba(21,25,36,0.92)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
+  hint: {
+    ...StyleSheet.absoluteFillObject, zIndex: 40, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(7,10,17,0.45)',
   },
-  coachText: { color: '#fff', fontSize: rf(12.5), fontWeight: '600' },
-  coachDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: THEME.primary },
+  hintTrack: { height: rs(150), width: rs(64), alignItems: 'center', justifyContent: 'center' },
+  hintTrail: {
+    position: 'absolute', top: rs(8), bottom: rs(48), width: rs(4), borderRadius: rs(2),
+    backgroundColor: 'rgba(255,255,255,0.35)', transformOrigin: 'bottom',
+  },
+  hintText: {
+    marginTop: rp(10), color: '#fff', fontSize: rf(15), fontWeight: '700',
+    textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6,
+  },
   headerLogo: { fontFamily: 'PlayfairDisplay-Italic', fontSize: rf(19), color: THEME.primary, letterSpacing: 0.3 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: rp(10) },
   headerBtn: {

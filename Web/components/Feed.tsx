@@ -17,7 +17,7 @@ import { useRouter } from "next/navigation";
 import { useKnock } from "./KnockPay";
 import AuthorSheet from "./AuthorSheet";
 import ReportSheet from "./ReportSheet";
-import { Eye, SatelliteDish } from "lucide-react";
+import { Eye, Pointer, SatelliteDish } from "lucide-react";
 import AdDrop from "./AdDrop";
 import { SignupForm } from "./AuthForms";
 
@@ -454,23 +454,19 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     return () => window.removeEventListener("online", back);
   }, [loadFailed, first, tryAgain]);
 
+  const hintReady = items.length > 1;
   useEffect(() => {
+    if (!hintReady) return;
     try { if (localStorage.getItem("anonixx.coach.v1")) return; } catch { return; }
     const show = window.setTimeout(() => setCoach(true), 1200);
     return () => window.clearTimeout(show);
-  }, []);
+  }, [hintReady]);
 
   useEffect(() => {
-    if (!coach) return;
-    const el = scroller.current;
-    const done = () => {
-      setCoach(false);
-      try { localStorage.setItem("anonixx.coach.v1", "1"); } catch { /* ignore */ }
-    };
-    const t = window.setTimeout(done, 6000);
-    el?.addEventListener("scroll", done, { once: true });
-    return () => { window.clearTimeout(t); el?.removeEventListener("scroll", done); };
-  }, [coach]);
+    if (!coach || active === 0) return;
+    setCoach(false);
+    try { localStorage.setItem("anonixx.coach.v1", "1"); } catch { /* ignore */ }
+  }, [coach, active]);
 
   const step = useCallback((dir: 1 | -1) => {
     const el = scroller.current;
@@ -702,7 +698,12 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
         </div>
 
         {waiting ? <span className="vp-buffer feed-wait" role="status" aria-label="Loading" /> : null}
-        {coach ? <div className="coach" role="status"><span>Swipe up for the next one</span><i /><span>Double-tap to like</span></div> : null}
+        {coach ? (
+          <div className="swipe-hint" role="status">
+            <span className="sh-track"><i /><Pointer /></span>
+            <span>Swipe up for more drops</span>
+          </div>
+        ) : null}
         <BottomNav />
         <AdultWelcome
           open={joinPrompt}

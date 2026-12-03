@@ -251,16 +251,30 @@
 .author .byline time::before { content: "· "; }
 
 .phone { position: relative; }
-.coach {
-  position: absolute; z-index: 40; left: 50%; top: calc(var(--top-h) + 14px); transform: translateX(-50%);
-  display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-radius: 999px; max-width: calc(100% - 32px);
-  background: rgba(21, 25, 36, 0.92); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-  font-size: 12.5px; font-weight: 600; color: var(--fg); white-space: nowrap; pointer-events: none;
-  animation: coachin 0.4s ease-out;
+.swipe-hint {
+  position: absolute; inset: 0; z-index: 40; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  background: rgba(7, 10, 17, 0.45); color: #fff; animation: shin 0.3s ease-out;
 }
-.coach i { width: 4px; height: 4px; border-radius: 50%; background: var(--rose); flex: none; }
-@keyframes coachin { from { opacity: 0; transform: translate(-50%, 8px); } }
-@media (max-width: 380px) { .coach span:last-child, .coach i { display: none; } }
+.swipe-hint > span:last-child { font-size: 15px; font-weight: 700; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); }
+.sh-track { position: relative; display: flex; align-items: center; justify-content: center; width: 64px; height: 150px; }
+.sh-track svg { width: 44px; height: 44px; stroke-width: 1.8; animation: shhand 1.45s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+.sh-track i {
+  position: absolute; top: 8px; bottom: 48px; width: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.35);
+  transform-origin: bottom; animation: shtrail 1.45s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+@keyframes shin { from { opacity: 0; } }
+@keyframes shhand {
+  0% { transform: translateY(46px); opacity: 0; }
+  11%, 60% { opacity: 1; }
+  76%, 100% { transform: translateY(-46px); opacity: 0; }
+}
+@keyframes shtrail {
+  0%, 11% { transform: scaleY(0); opacity: 0; }
+  20%, 60% { opacity: 1; }
+  76%, 100% { transform: scaleY(1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .sh-track svg { animation: none; } .sh-track i { display: none; } }
 
 /* ---------- signature rail: one frosted capsule, avatar on top, coral glow on like ---------- */
 .rail, .hasnav .rail {
