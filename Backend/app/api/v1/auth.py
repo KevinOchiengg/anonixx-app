@@ -145,14 +145,12 @@ async def generate_unique_anonymous_name(db, attempts: int = 12) -> str:
 
 
 async def _check_chosen_name(db, chosen_name: str) -> None:
-    """Format, profanity, reserved-word and uniqueness checks for a public anonymous name."""
+    """Format, reserved-word and uniqueness checks for a public anonymous name."""
     if not _ANON_NAME_RE.match(chosen_name):
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            detail="Username must be 3–30 characters — letters, numbers, spaces, dots, hyphens, underscores or emoji only",
+            detail=ANON_NAME_HINT,
         )
-    if _contains_profanity(chosen_name):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="That username isn't allowed. Try something else.")
     if chosen_name.lower() in RESERVED_ANON_NAMES:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="That username isn't allowed. Try something else.")
     name_clash = await db["users"].find_one({
@@ -545,31 +543,24 @@ def _premium_running(user: dict) -> bool:
 
 
 # ─── Anonymous name helpers ───────────────────────────────────
-# Letters, numbers, . - _ and emoji (including joiners, so flags and skin tones work).
+# 3-30 characters with at least one letter. Letters, numbers and emoji (with joiners, so flags
+# and skin tones work); - and _ only between them, never doubled; single spaces between words.
 _ANON_CHARS = (
-    r'[a-zA-Z0-9._\-'
+    r'[a-zA-Z0-9'
     r'\U0001F300-\U0001FAFF'   # symbols & pictographs (incl. extended-A)
     r'\U00002600-\U000027BF'   # misc symbols & dingbats
     r'\U0001F1E6-\U0001F1FF'   # regional indicators (flag emoji)
     r'\U0000FE0F\U0000200D'    # variation selector-16 + zero-width joiner
     r']'
 )
-# Single spaces allowed between parts ("Sweet Spot"); total length 3-30.
-_ANON_NAME_RE = re.compile(rf'^(?=.{{3,30}}$){_ANON_CHARS}+(?: {_ANON_CHARS}+)*$')
+_ANON_WORD = rf'{_ANON_CHARS}+(?:[_\-]{_ANON_CHARS}+)*'
+_ANON_NAME_RE = re.compile(rf'^(?=.{{3,30}}$)(?=.*[a-zA-Z]){_ANON_WORD}(?: {_ANON_WORD})*$')
+ANON_NAME_HINT = "3–30 characters with at least one letter. Dashes and underscores only between letters or numbers."
 
 # Reserved for official Anonixx-posted drops (see drops.py's ADMIN_DROP_NAME)
 # — no regular user may claim it as their anonymous_name.
 RESERVED_ANON_NAMES = {"anonixx"}
 
-_PROFANITY_BLOCKLIST = {
-    "nigger","nigga","faggot","chink","spic","kike","retard",
-    "cunt","whore","bitch","slut","rape","penis","vagina","porn",
-    "sex","naked","nude","ass","fuck","shit","damn","cock","dick",
-}
-
-def _contains_profanity(name: str) -> bool:
-    lower = name.lower()
-    return any(word in lower for word in _PROFANITY_BLOCKLIST)
 
 NAME_CHANGE_COOLDOWN_DAYS = 30
 
@@ -589,11 +580,9 @@ async def check_anonymous_name(
         return {
             "available": False,
             "reason":    "invalid",
-            "message":   "3–30 chars · letters, numbers, spaces, dots, hyphens or emoji",
+            "message":   ANON_NAME_HINT,
         }
 
-    if _contains_profanity(name):
-        return {"available": False, "reason": "profanity", "message": "That name isn't allowed"}
 
     if name.lower() in RESERVED_ANON_NAMES:
         return {"available": False, "reason": "reserved", "message": "That name isn't allowed"}
@@ -643,12 +632,10 @@ async def update_profile(
         update["email"] = new_email
 
     # ── Anonymous name ────────────────────────────────────────
-    if data.anonymous_name is not None:
+    if data.anonymous_name is not None and data.anonymous_name.strip() != user.get("anonymous_name"):
         aname = data.anonymous_name.strip()
         if not _ANON_NAME_RE.match(aname):
-            raise HTTPException(400, detail="Name must be 3–30 chars. Letters, numbers, spaces, dots, hyphens or emoji.")
-        if _contains_profanity(aname):
-            raise HTTPException(400, detail="That name isn't allowed. Try something else.")
+            raise HTTPException(400, detail=ANON_NAME_HINT)
         if aname.lower() in RESERVED_ANON_NAMES:
             raise HTTPException(400, detail="That name isn't allowed. Try something else.")
 

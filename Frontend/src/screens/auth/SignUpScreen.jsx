@@ -157,7 +157,7 @@ export default function SignUpScreen({ navigation, route }) {
 
     if (!username)                              e.username = 'Pick a name';
     else if (username.length < 3)               e.username = 'At least 3 characters';
-    else if (!ANONYMOUS_NAME_RE.test(username)) e.username = 'Letters, numbers, spaces, dots, hyphens, underscores or emoji only';
+    else if (!ANONYMOUS_NAME_RE.test(username)) e.username = ANONYMOUS_NAME_HINT;
 
     if (!email)                                 e.email = 'Email is required';
     else if (!EMAIL_REGEX.test(email))          e.email = 'Enter a valid email address';
@@ -229,7 +229,7 @@ export default function SignUpScreen({ navigation, route }) {
         showToast({ type: 'error', title: 'Username taken', message: 'Try a different username.' });
         setErrors((prev) => ({ ...prev, username: 'Already taken' }));
       } else if (lower.includes('username')) {
-        // Format/profanity rejections also mention "username" — surface the
+        // Format rejections also mention "username" — surface the
         // backend's actual reason instead of always claiming it's taken.
         showToast({ type: 'error', title: 'Invalid username', message: msg });
         setErrors((prev) => ({ ...prev, username: msg }));

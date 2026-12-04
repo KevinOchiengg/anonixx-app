@@ -25,8 +25,10 @@ function nextPath(): string {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Mirrors Frontend/src/utils/anonymousName.js (and the backend's _ANON_NAME_RE).
-const NAME_CHARS = `[a-zA-Z0-9._\\-\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}]`;
-const NAME_RE = new RegExp(`^(?=.{3,30}$)${NAME_CHARS}+(?: ${NAME_CHARS}+)*$`, "u");
+const NAME_CHARS = `[a-zA-Z0-9\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}]`;
+const NAME_WORD = `${NAME_CHARS}+(?:[_\\-]${NAME_CHARS}+)*`;
+const NAME_RE = new RegExp(`^(?=.{3,30}$)(?=.*[a-zA-Z])${NAME_WORD}(?: ${NAME_WORD})*$`, "u");
+const NAME_HINT = "3–30 characters with at least one letter. Dashes and underscores only between letters or numbers.";
 
 const GENDERS = [
   { id: "male", label: "Male", symbol: "♂" },
@@ -114,7 +116,7 @@ function GoogleFinish({ hold, refCode, onBack }: { hold: GoogleHold; refCode: st
     setError("");
     const errs: Record<string, string> = {};
     const name = username.trim();
-    if (name && !NAME_RE.test(name)) errs.username = "Letters, numbers, spaces, dots, hyphens, underscores or emoji, 3–30 characters.";
+    if (name && !NAME_RE.test(name)) errs.username = NAME_HINT;
     if (!gender) errs.gender = "Pick one";
     setErrors(errs);
     if (Object.keys(errs).length) return;
@@ -238,7 +240,7 @@ export function SignupForm({ embedded = false }: { embedded?: boolean } = {}) {
     const errs: Record<string, string> = {};
     const name = username.trim();
     const em = email.trim();
-    if (name && !NAME_RE.test(name)) errs.username = "Letters, numbers, spaces, dots, hyphens, underscores or emoji, 3–30 characters.";
+    if (name && !NAME_RE.test(name)) errs.username = NAME_HINT;
     if (!em) errs.email = "Email is required";
     else if (!EMAIL_RE.test(em)) errs.email = "Enter a valid email address";
     if (!password) errs.password = "Password is required";

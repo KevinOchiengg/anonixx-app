@@ -1,4 +1,4 @@
-/** Anonymous name format (same as the backend): letters, numbers, . - _ and emoji. */
+/** Anonymous name format (same as the backend): 3–30 characters with a letter; - and _ only between letters, numbers or emoji. */
 const codePointRange = (start, end) =>
   String.fromCodePoint(start) + '-' + String.fromCodePoint(end);
 
@@ -14,11 +14,12 @@ const EMOJI_RANGES = [
 // (flags, skin-tone modifiers, family emoji) to render as one glyph.
 const JOINERS = String.fromCodePoint(0xfe0f) + String.fromCodePoint(0x200d);
 
-const CHARS = `[a-zA-Z0-9._\\-${EMOJI_RANGES}${JOINERS}]`;
+const CHARS = `[a-zA-Z0-9${EMOJI_RANGES}${JOINERS}]`;
+const WORD = `${CHARS}+(?:[_\\-]${CHARS}+)*`;
 
-// Single spaces allowed between parts ("Sweet Spot"); total length 3-30.
+// Single spaces between words ("Sweet Spot"); total length 3-30; at least one letter.
 export const ANONYMOUS_NAME_RE = new RegExp(
-  `^(?=.{3,30}$)${CHARS}+(?: ${CHARS}+)*$`,
+  `^(?=.{3,30}$)(?=.*[a-zA-Z])${WORD}(?: ${WORD})*$`,
   'u'
 );
 
@@ -26,4 +27,4 @@ export const ANONYMOUS_NAME_RE = new RegExp(
 export const normalizeNameSpaces = (v) => v.replace(/ {2,}/g, ' ');
 
 export const ANONYMOUS_NAME_HINT =
-  'Letters, numbers, spaces, dots, hyphens, underscores or emoji, 3–30 characters.';
+  '3–30 characters with at least one letter. Dashes and underscores only between letters or numbers.';
