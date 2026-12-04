@@ -70,10 +70,14 @@ async def refresh_comment_text(db, backfill: int = 300) -> None:
         await _fold_comments(db, did)
 
 
+_ffmpeg_gate = asyncio.Semaphore(1)   # one ffmpeg at a time keeps memory flat
+
+
 async def _transcribe(src: str) -> str:
     from app.utils.audio_extract import extract_audio, ExtractError
     try:
-        audio, _ = await extract_audio(src, 0.0, 300.0)
+        async with _ffmpeg_gate:
+            audio, _ = await extract_audio(src, 0.0, 300.0, channels=1, bitrate="32k")
     except ExtractError:
         return ""
     async with httpx.AsyncClient(timeout=120.0) as c:

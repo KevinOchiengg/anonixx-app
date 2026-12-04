@@ -16,6 +16,15 @@ MAX_AUDIO_BYTES = 10 * 1024 * 1024
 MAX_VIDEO_BYTES = 50 * 1024 * 1024
 
 
+def _too_big(file: UploadFile, limit: int) -> bool:
+    if file.size is not None:
+        return file.size > limit
+    file.file.seek(0, 2)
+    size = file.file.tell()
+    file.file.seek(0)
+    return size > limit
+
+
 # ── Signed upload (direct-to-R2 from the frontend) ───────────────────────────
 
 class _SignRequest(BaseModel):
@@ -94,12 +103,11 @@ async def upload_image(
     if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="File must be an image.")
 
-    contents = await file.read()
-    if len(contents) > MAX_IMAGE_BYTES:
+    if _too_big(file, MAX_IMAGE_BYTES):
         raise HTTPException(status_code=400, detail="File too large. Max 5MB.")
 
     try:
-        url = await run_in_threadpool(r2_storage.upload_bytes, contents, "image", file.content_type)
+        url = await run_in_threadpool(r2_storage.upload_file, file.file, "image", file.content_type)
         return {"url": url, "resource_type": "image"}
     except Exception as e:
         logger.error(f"Image upload failed: {e}", exc_info=True)
@@ -112,12 +120,11 @@ async def upload_audio(
     current_user_id: str = Depends(get_current_user_id),
 ):
     r2_storage.require_configured()
-    contents = await file.read()
-    if len(contents) > MAX_AUDIO_BYTES:
+    if _too_big(file, MAX_AUDIO_BYTES):
         raise HTTPException(status_code=400, detail="File too large. Max 10MB.")
 
     try:
-        url = await run_in_threadpool(r2_storage.upload_bytes, contents, "audio", file.content_type or "audio/m4a")
+        url = await run_in_threadpool(r2_storage.upload_file, file.file, "audio", file.content_type or "audio/m4a")
         return {"url": url, "resource_type": "audio"}
     except Exception as e:
         logger.error(f"Audio upload failed: {e}", exc_info=True)
@@ -130,12 +137,11 @@ async def upload_video(
     current_user_id: str = Depends(get_current_user_id),
 ):
     r2_storage.require_configured()
-    contents = await file.read()
-    if len(contents) > MAX_VIDEO_BYTES:
+    if _too_big(file, MAX_VIDEO_BYTES):
         raise HTTPException(status_code=400, detail="File too large. Max 50MB.")
 
     try:
-        url = await run_in_threadpool(r2_storage.upload_bytes, contents, "video", file.content_type or "video/mp4")
+        url = await run_in_threadpool(r2_storage.upload_file, file.file, "video", file.content_type or "video/mp4")
         return {"url": url, "resource_type": "video"}
     except Exception as e:
         logger.error(f"Video upload failed: {e}", exc_info=True)

@@ -23,7 +23,9 @@ def _ffmpeg() -> str:
         raise ExtractError("Audio extraction isn't available on the server.") from e
 
 
-async def extract_audio(src: str, start: float = 0.0, end: Optional[float] = None) -> tuple[bytes, float]:
+async def extract_audio(
+    src: str, start: float = 0.0, end: Optional[float] = None, channels: int = 2, bitrate: str = "128k",
+) -> tuple[bytes, float]:
     """Returns (m4a bytes, length in seconds) for src between start and end."""
     start = max(0.0, start)
     length = MAX_SECONDS if end is None else min(MAX_SECONDS, end - start)
@@ -33,9 +35,9 @@ async def extract_audio(src: str, start: float = 0.0, end: Optional[float] = Non
     os.close(fd)
     try:
         proc = await asyncio.create_subprocess_exec(
-            _ffmpeg(), "-hide_banner", "-nostdin", "-y",
+            _ffmpeg(), "-hide_banner", "-nostdin", "-y", "-threads", "1",
             "-ss", f"{start:.2f}", "-i", src, "-t", f"{length:.2f}",
-            "-vn", "-map", "0:a:0", "-ac", "2", "-c:a", "aac", "-b:a", "128k",
+            "-vn", "-map", "0:a:0", "-ac", str(channels), "-c:a", "aac", "-b:a", bitrate,
             "-movflags", "+faststart", out,
             stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
         )
