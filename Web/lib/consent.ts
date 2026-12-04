@@ -40,3 +40,6 @@ export function statsConsented(): boolean {
   const cc = viewerCountry();
   return !cc || !OPT_IN.has(cc);
 }
+
+/** Ads follow the same rule: only after Accept in opt-in regions. */
+export const adsConsented = statsConsented;

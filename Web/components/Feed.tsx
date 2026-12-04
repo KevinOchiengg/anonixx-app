@@ -40,6 +40,7 @@ type AuthedFeed = {
 };
 
 const AD_EVERY = 6;
+const FIRST_AD = 8;
 const FEED_AD_EVERY = 9;
 const LIVE_EVERY = 5;
 const ADSENSE_ON = Boolean(process.env.NEXT_PUBLIC_ADSENSE_CLIENT && process.env.NEXT_PUBLIC_ADSENSE_SLOT);
@@ -298,7 +299,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
         aIdx++;
         adDue = false;
         out.push({ kind: "promo", key: `ad-${a.id}-${n}`, ad: a });
-      } else if (ads.length === 0 && ADSENSE_ON && n % AD_EVERY === 0) {
+      } else if (ads.length === 0 && ADSENSE_ON && n >= FIRST_AD && (n - FIRST_AD) % AD_EVERY === 0) {
         out.push({ kind: "ad", key: `adsense-${i}` });
       }
     });

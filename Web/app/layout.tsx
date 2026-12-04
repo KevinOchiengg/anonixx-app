@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import { Fraunces } from "next/font/google";
 import "./globals.css";
 import "./app.css";
@@ -22,11 +21,10 @@ import OfflineBar from "@/components/OfflineBar";
 import ServerDown from "@/components/ServerDown";
 import VisitTracker from "@/components/VisitTracker";
 import CookieBanner from "@/components/CookieBanner";
+import AdsScript from "@/components/AdsScript";
 import ScrollMemory from "@/components/ScrollMemory";
 import IncomingCall from "@/components/IncomingCall";
 import KeyboardViewport from "@/components/KeyboardViewport";
-
-const ADSENSE = process.env.NEXT_PUBLIC_ADSENSE_CLIENT;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -78,14 +76,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <CookieBanner />
         <ScrollMemory />
         <KeyboardViewport />
-        {ADSENSE ? (
-          <Script
-            async
-            strategy="afterInteractive"
-            crossOrigin="anonymous"
-            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE}`}
-          />
-        ) : null}
+        <AdsScript />
       </body>
     </html>
   );

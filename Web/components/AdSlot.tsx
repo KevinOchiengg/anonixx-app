@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import Link from "next/link";
+import { useAdsAllowed } from "./AdsScript";
 
 const CLIENT = process.env.NEXT_PUBLIC_ADSENSE_CLIENT;
 const SLOT = process.env.NEXT_PUBLIC_ADSENSE_SLOT;
@@ -12,19 +13,21 @@ declare global {
 // AdSense when configured; otherwise an Anonixx promo so the slot is never empty.
 export default function AdSlot({ index }: { index: number }) {
   const pushed = useRef(false);
+  const allowed = useAdsAllowed();
+  const live = Boolean(CLIENT && SLOT) && allowed;
 
   useEffect(() => {
-    if (!CLIENT || !SLOT || pushed.current) return;
+    if (!live || pushed.current) return;
     pushed.current = true;
     try {
       (window.adsbygoogle = window.adsbygoogle || []).push({});
     } catch { /* blocked or not loaded yet */ }
-  }, []);
+  }, [live]);
 
   return (
     <section className={`slide g${index % 6}`} aria-label="Advertisement" data-idx={index} style={{ padding: 24 }}>
       <div className="ad-label">Ad</div>
-      {CLIENT && SLOT ? (
+      {live ? (
         <div className="ad-box">
           <ins
             className="adsbygoogle"

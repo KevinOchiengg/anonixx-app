@@ -8,7 +8,13 @@ export default function CookieBanner() {
   const path = usePathname();
   const [open, setOpen] = useState(false);
 
-  useEffect(() => { setOpen(getConsent() === null); }, []);
+  useEffect(() => {
+    if (getConsent() !== null) return;
+    const show = () => setOpen(true);
+    const t = window.setTimeout(show, 20000);
+    document.addEventListener("scroll", show, { capture: true, once: true, passive: true });
+    return () => { window.clearTimeout(t); document.removeEventListener("scroll", show, { capture: true }); };
+  }, []);
 
   if (!open || path?.startsWith("/admin")) return null;
 
@@ -17,7 +23,7 @@ export default function CookieBanner() {
   return (
     <div className="cookie-bar" role="dialog" aria-label="Cookies">
       <p>
-        Cookies keep you signed in and show us what people come here for. Never your name.{" "}
+        We use cookies to keep you signed in and to improve Anonixx.{" "}
         <Link href="/privacy">Privacy</Link>
       </p>
       <div className="cookie-actions">
