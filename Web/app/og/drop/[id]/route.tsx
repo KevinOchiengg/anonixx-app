@@ -1,6 +1,6 @@
-import { fetchPublicDrop, teaser } from "@/lib/api";
+import { fetchPublicDrop, teaser, type Post } from "@/lib/api";
 import sharp from "sharp";
-import { BLUR, blurredDropCard, ogCard } from "@/lib/ogCard";
+import { BLUR, blurredDropCard, ogCard, oneAtATime } from "@/lib/ogCard";
 
 // A drop's card never changes, so each one is built once a week at most (sharp is the site's heaviest work).
 export const revalidate = 604800;
@@ -8,12 +8,18 @@ export const revalidate = 604800;
 export async function generateStaticParams() { return []; }
 
 const FETCH_TIMEOUT_MS = 5000;
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
 async function fetchImage(url: string): Promise<Buffer | null> {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     if (!res.ok || !res.headers.get("content-type")?.startsWith("image/")) return null;
-    return Buffer.from(await res.arrayBuffer());
+    if (Number(res.headers.get("content-length") || 0) > MAX_IMAGE_BYTES) {
+      await res.body?.cancel();
+      return null;
+    }
+    const buf = Buffer.from(await res.arrayBuffer());
+    return buf.length > MAX_IMAGE_BYTES ? null : buf;
   } catch {
     return null;
   }
@@ -32,9 +38,10 @@ async function asJpeg(res: Response): Promise<Response> {
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const drop = await fetchPublicDrop(id);
-  if (!drop || drop.restricted) return asJpeg(ogCard(null));
+  return oneAtATime(() => (drop && !drop.restricted ? render(drop.post) : asJpeg(ogCard(null))));
+}
 
-  const { post } = drop;
+async function render(post: Post): Promise<Response> {
   const media = post.card_image_url || post.cover_url || post.image_url || post.images?.[0];
   const image = media ? await fetchImage(media) : null;
   if (image) return asJpeg(await blurredDropCard(image, BLUR.media));

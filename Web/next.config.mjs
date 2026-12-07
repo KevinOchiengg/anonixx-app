@@ -10,6 +10,7 @@ const MEDIA_HOST = process.env.NEXT_PUBLIC_MEDIA_HOST;
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  cacheMaxMemorySize: 16 * 1024 * 1024,
   // Admin pages merged into others; old links (alerts, bookmarks) still land.
   async redirects() {
     return [

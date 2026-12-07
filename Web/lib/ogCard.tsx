@@ -6,6 +6,18 @@ export const OG_SIZE = { width: 1200, height: 630 };
 
 export const BLUR = { media: 16, text: 15 } as const;
 
+// One card at a time with no libvips cache: bots fetch many cards at once and each render holds large buffers.
+sharp.concurrency(1);
+sharp.cache(false);
+const MAX_INPUT_PIXELS = 40_000_000;
+
+let queue: Promise<unknown> = Promise.resolve();
+export function oneAtATime<T>(task: () => Promise<T>): Promise<T> {
+  const run = queue.then(task, task);
+  queue = run.catch(() => undefined);
+  return run;
+}
+
 export function ogCard(quote: string | null) {
   return new ImageResponse(
     (
@@ -36,7 +48,7 @@ export function ogCard(quote: string | null) {
 }
 
 async function blurred(source: Buffer, sigma: number): Promise<string> {
-  const png = await sharp(source)
+  const png = await sharp(source, { limitInputPixels: MAX_INPUT_PIXELS, failOn: "none" })
     .resize(OG_SIZE.width, OG_SIZE.height, { fit: "cover" })
     .blur(sigma)
     .modulate({ brightness: 0.75 })
