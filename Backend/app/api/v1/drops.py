@@ -2153,6 +2153,20 @@ async def batch_format_drops(drops: list, current_user_id: Optional[str], db) ->
     return formatted
 
 
+STAT_FIELDS = ("likes_count", "saves_count", "thread_count", "views_count")
+MAX_STAT_IDS = 20
+
+
+@router.get("/stats")
+async def drop_stats(ids: str = Query(..., max_length=600), db = Depends(get_database)):
+    """Current counts for the drops on screen, so likes, saves, comments and views stay live."""
+    oids = [ObjectId(i) for i in list(dict.fromkeys(ids.split(",")))[:MAX_STAT_IDS] if ObjectId.is_valid(i)]
+    if not oids:
+        return {"stats": {}}
+    rows = await db["drops"].find({"_id": {"$in": oids}}, {f: 1 for f in STAT_FIELDS}).to_list(len(oids))
+    return {"stats": {str(r["_id"]): {f: r.get(f) or 0 for f in STAT_FIELDS} for r in rows}}
+
+
 @router.get("/feed")
 async def get_drops_feed(
     session_posts: int = Query(0, ge=0),

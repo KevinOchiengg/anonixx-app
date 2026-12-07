@@ -166,8 +166,8 @@ export default function AdminPosts() {
         },
       });
       setEditing(null);
-      // From the feed's pencil: back to the drop once it's saved.
-      if (only && window.history.length > 1) { window.history.back(); return; }
+      // From the feed's pencil: back on that drop, in the same queue.
+      if (only) { router.replace(`/drop/${editing.id}`); return; }
       await load();
     } catch (e) { setError((e as Error).message); } finally { setBusy(null); }
   }

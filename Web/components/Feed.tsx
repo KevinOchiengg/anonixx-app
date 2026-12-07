@@ -46,6 +46,11 @@ const LIVE_EVERY = 5;
 const ADSENSE_ON = Boolean(process.env.NEXT_PUBLIC_ADSENSE_CLIENT && process.env.NEXT_PUBLIC_ADSENSE_SLOT);
 const LOCATION_LABELS: Record<string, string> = { country: "Country", county: "Region", sub_county: "Area", estate: "Nearby" };
 const LOAD_AHEAD = 4;
+// Counts for the drop on screen (and the next two) refresh on arrival and while it stays up.
+const STATS_EVERY_MS = 15000;
+const STATS_AHEAD = 3;
+const TOUCH_GRACE_MS = 5000;   // the viewer's own like/save/comment wins over a refresh this long
+type Stats = Pick<Post, "likes_count" | "saves_count" | "thread_count" | "views_count">;
 const CACHE_KEY = "anonixx.feed.cache.v1";
 // A guest who's been here before gets their own first page (nothing they've seen twice).
 const RETURNING_KEY = "anonixx.feed.returning";
@@ -575,10 +580,36 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     toastTimer.current = window.setTimeout(() => setToast(null), ms);
   }, []);
 
+  const touched = useRef<Record<string, number>>({});
   const patch = useCallback((id: string, p: Partial<Post>) => {
+    touched.current[id] = Date.now();
     setPosts((prev) => prev.map((x) => (x.id === id ? { ...x, ...p } : x)));
     setCommentsFor((c) => (c && c.id === id ? { ...c, ...p } : c));
   }, []);
+
+  const statsIds = items.slice(active, active + STATS_AHEAD).flatMap((it) => (it.kind === "post" ? [it.post.id] : [])).join(",");
+  useEffect(() => {
+    if (!statsIds) return;
+    let live = true;
+    const pull = () => {
+      if (document.visibilityState !== "visible") return;
+      api<{ stats: Record<string, Stats> }>(`/drops/stats?ids=${statsIds}`)
+        .then(({ stats }) => {
+          if (!live) return;
+          const now = Date.now();
+          setPosts((prev) => prev.map((p) => {
+            const s = stats[p.id];
+            if (!s || now - (touched.current[p.id] || 0) < TOUCH_GRACE_MS) return p;
+            const changed = (Object.keys(s) as (keyof Stats)[]).some((k) => (p[k] ?? 0) !== s[k]);
+            return changed ? { ...p, ...s } : p;
+          }));
+        })
+        .catch(() => {});
+    };
+    pull();
+    const timer = window.setInterval(pull, STATS_EVERY_MS);
+    return () => { live = false; window.clearInterval(timer); };
+  }, [statsIds]);
 
   const share = useCallback(async (post: Post) => {
     if (!user) { setGate("Sign in to share"); return; }

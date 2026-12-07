@@ -2,7 +2,7 @@
  * promoted lives and ads mixed in. */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Animated, Dimensions, Easing, FlatList, Image, Linking,
+  ActivityIndicator, Animated, DeviceEventEmitter, Dimensions, Easing, FlatList, Image, Linking,
   ScrollView, Share, StatusBar, StyleSheet, Text, TouchableOpacity,
   View, useWindowDimensions,
 } from 'react-native';
@@ -105,6 +105,9 @@ const sharePost = async (p) => {
 };
 
 const FEED_AD_FREQUENCY = 9;
+const STATS_EVERY_MS = 15000;
+const STATS_AHEAD = 3;
+const TOUCH_GRACE_MS = 5000;   // the viewer's own like/save/comment wins over a refresh this long
 const calmForAds = (p) => !p || (p.sensitivity !== 'mature' && p.kind !== 'hookup' && p.category !== 'vulnerable');
 const LIVE_FREQUENCY = 5;
 
@@ -1265,6 +1268,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
   // Latest like / save state for the handlers, so a tap never acts on a stale copy.
   const likeMapRef = useRef(likeMap);
   likeMapRef.current = likeMap;
+  const touchedRef = useRef({});   // when the viewer last liked, saved or commented on each drop
   const [saveMap, setSaveMap] = useState({});
   const saveMapRef = useRef(saveMap);
   saveMapRef.current = saveMap;
@@ -1458,6 +1462,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
       navigation.navigate('AuthNav', { screen: 'Login' });
       return;
     }
+    touchedRef.current[postId] = Date.now();
     const current = likeMapRef.current[postId] || { liked: false, count: 0 };
     const newLiked = !current.liked;
     const nextState = { liked: newLiked, count: Math.max(0, current.count + (newLiked ? 1 : -1)) };
@@ -1528,6 +1533,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
       navigation.navigate('AuthNav', { screen: 'Login' });
       return;
     }
+    touchedRef.current[postId] = Date.now();
     const wasSaved = saveMapRef.current[postId];
     saveMapRef.current = { ...saveMapRef.current, [postId]: !wasSaved };
     setSaveMap((prev) => ({ ...prev, [postId]: !wasSaved }));
@@ -1686,6 +1692,55 @@ export default function DropsSwipeScreen({ navigation, route }) {
     if (n > 1 && (n - 1) % GUEST_SIGNUP_EVERY === 0) setHeadsUp(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIndex, isAuthenticated, screenFocused]);
+
+  // Counts for the drop on screen (and the next two) refresh on arrival and every STATS_EVERY_MS
+  // while it stays up, so likes, saves, comments and views never wait for the next feed load.
+  const statsIds = data.slice(activeIndex, activeIndex + STATS_AHEAD)
+    .filter((p) => p?.id && !p.__ad && !p.__live).map((p) => p.id).join(',');
+  useEffect(() => {
+    if (!statsIds || !screenFocused) return undefined;
+    let live = true;
+    const pull = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/v1/drops/stats?ids=${statsIds}`);
+        const { stats } = await res.json();
+        if (!live || !stats) return;
+        const now = Date.now();
+        const fresh = Object.entries(stats).filter(([id]) => now - (touchedRef.current[id] || 0) > TOUCH_GRACE_MS);
+        if (!fresh.length) return;
+        const apply = (prev, pick) => {
+          let next = prev;
+          fresh.forEach(([id, s]) => {
+            const v = pick(prev[id], s);
+            if (v !== undefined && JSON.stringify(v) !== JSON.stringify(prev[id])) next = { ...next, [id]: v };
+          });
+          return next;
+        };
+        setLikeMap((prev) => apply(prev, (cur, s) => ({ liked: cur?.liked || false, count: s.likes_count })));
+        setSaveCounts((prev) => apply(prev, (_, s) => s.saves_count));
+        setCommentCounts((prev) => apply(prev, (_, s) => s.thread_count));
+        setPosts((prev) => (fresh.some(([id, s]) => prev.find((p) => p.id === id)?.views_count !== s.views_count)
+          ? prev.map((p) => (stats[p.id] ? { ...p, views_count: stats[p.id].views_count } : p))
+          : prev));
+      } catch { /* keep what's shown */ }
+    };
+    pull();
+    const timer = setInterval(pull, STATS_EVERY_MS);
+    return () => { live = false; clearInterval(timer); };
+  }, [statsIds, screenFocused]);
+
+  // An admin edit of a drop in this feed: swap in the saved version where it sits.
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener('drop:updated', async (id) => {
+      try {
+        const token = await AsyncStorage.getItem('token');
+        const res = await fetch(`${API_BASE_URL}/api/v1/drops/single/${id}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+        const { post } = await res.json();
+        if (post) setPosts((prev) => prev.map((p) => (p.id === id ? post : p)));
+      } catch { /* the next load brings it */ }
+    });
+    return () => sub.remove();
+  }, []);
 
   // ── Our own pan drives slide changes so a swipe snaps instantly (native paging always glides).
   // A flick or a drag past SNAP_DRAG moves one slide.
@@ -1947,6 +2002,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
         onCountChange={(count) => {
           if (commentSheet.adId) patchAd(commentSheet.adId, { comments_count: count });
           else if (commentSheet.postId) {
+            touchedRef.current[commentSheet.postId] = Date.now();
             setCommentCounts((prev) => ({ ...prev, [commentSheet.postId]: count }));
           }
         }}

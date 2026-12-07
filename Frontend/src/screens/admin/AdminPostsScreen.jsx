@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, FlatList, TextInput, TouchableOpacity, ActivityIndicator, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, FlatList, TextInput, TouchableOpacity, ActivityIndicator, ScrollView, StyleSheet, DeviceEventEmitter } from 'react-native';
 import { Alert } from '../../utils/confirm';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Search } from 'lucide-react-native';
@@ -348,6 +348,7 @@ export default function AdminPostsScreen({ navigation, route }) {
         ...('mature' in data ? { mature: data.mature } : {}),
       } : p)));
       setEditing(null);
+      DeviceEventEmitter.emit('drop:updated', editing.id);
       showToast({ type: 'success', message: 'Drop updated.' });
       // From the feed's pencil: straight back to the drop.
       if (only) navigation.goBack();
