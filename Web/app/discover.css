@@ -93,6 +93,16 @@
 .dc-read.maybe button { color: var(--fg); background: var(--surface); border-color: var(--line); padding: 4px 10px; }
 
 /* All tab (components/search/AllSearch.tsx) */
+.as-tabs { display: flex; gap: 4px; margin: 0 14px 10px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+.as-tabs::-webkit-scrollbar { display: none; }
+.as-tab { flex: none; padding: 9px 12px; font: inherit; font-size: 14px; font-weight: 700; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.as-tab.on { color: var(--fg); border-bottom-color: var(--rose); }
+.as-filters { margin: 0 14px 8px; }
+.as-sep { flex: none; width: 1px; align-self: stretch; margin: 4px 2px; background: var(--line); }
+.as-dym, .as-note { margin: 2px 14px 8px; font-size: 13px; color: var(--muted); }
+.as-dym button { padding: 0; font: inherit; font-weight: 800; font-style: italic; color: var(--rose); background: none; border: 0; cursor: pointer; }
+.as-related { margin: 0 14px 8px; }
+.as-related .facet svg { color: var(--faint); }
 .as-save { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 2px 14px 10px; }
 .as-save .pill { display: inline-flex; align-items: center; gap: 6px; }
 .as-save .err { color: var(--rose); }

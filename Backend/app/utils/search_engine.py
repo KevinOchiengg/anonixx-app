@@ -18,7 +18,8 @@ from bson import ObjectId
 
 from app.config import settings
 from app.utils import search_lexicon as lex
-from app.utils import taste
+from app.utils import ranker, taste
+from app.utils.search_safety import shareable
 
 log = logging.getLogger(__name__)
 
@@ -37,6 +38,10 @@ MEDIA = {
 }
 KINDS = {"hookup": {"kind": "hookup"}, "confession": {"kind": {"$ne": "hookup"}}}
 SINCE_DAYS = {"today": 1, "week": 7, "month": 30}
+LENGTHS = {"short": (0, 30), "medium": (30, 180), "long": (180, None)}
+SORTS = {"newest": "created_at", "views": "views_count", "likes": "likes_count"}
+TRENDING_WORDS = {"trending", "trend", "viral", "popular", "hot"}
+TRENDING_DAYS = 14
 
 # Starter slang and synonyms. Admins add more in the dashboard (search_synonyms).
 SEED_SYNONYMS = [
@@ -111,6 +116,7 @@ async def _vocab(db) -> list:
         for w in [row["term"], *row.get("expands", [])]:
             words.update(x for x in w.lower().split() if len(x) >= 4)
     words.update(lex.TOPIC_LABELS[t].lower() for t in lex.TOPIC_LABELS)
+    words.update(lex.place_words())
     _vocab_cache.update(at=time.monotonic(), words=sorted(words))
     return _vocab_cache["words"]
 
@@ -154,12 +160,14 @@ _AGE = re.compile(r"^(\d{2})(s|yo|yrs?)?$")
 
 
 def who(q: str) -> dict:
-    """Hookup details in a search ("woman 30 Kenya", "Location: Kenya Age: 30 Gender: woman").
-    Returns {filters, rest}: Mongo filters on the poster's gender, age and place, and the words
-    left to match as text. No filters when the search names nobody."""
+    """People and places in a search ("woman 30 Kenya", "Tz", "dar heartbreak").
+    Returns {filters, place, rest}: hookup filters on the poster's gender and age, the place named
+    (ranked first, never a hard filter) and the words left to match as text."""
     parsed = lex.parse(q)
-    words = parsed["keyword"].split()
     gender, country, county = parsed.get("gender"), parsed.get("country"), parsed.get("county")
+    place = {"country": country, "county": county} if (country or county) else None
+    used = set((parsed.get("place_text") or "").split()) | set((parsed.get("gender_text") or "").split())
+    words = lex.normalize(q).split()
     age = None
     rest = []
     for w in words:
@@ -167,21 +175,19 @@ def who(q: str) -> dict:
         if m and age is None and 18 <= int(m.group(1)) <= 99:
             n = int(m.group(1))
             age = (n, n + 9) if m.group(2) == "s" else (max(18, n - 2), n + 2)
-        elif w not in _WHO_LABELS:
+        elif w not in _WHO_LABELS and w not in used:
             rest.append(w)
-    named = bool(gender or country or county) or ("age" in words and age)
-    if not named:
-        return {"filters": [], "rest": q}
-    filters: list = [{"kind": "hookup"}]
-    if gender:
-        filters.append({"hookup.gender": gender})
-    if age:
-        filters.append({"hookup.age": {"$gte": age[0], "$lte": age[1]}})
-    if county:
-        filters.append({"location_detail.county": {"$regex": f"^{re.escape(county)}$", "$options": "i"}})
-    elif country:
-        filters.append({"location_detail.country": {"$regex": f"^{re.escape(country)}$", "$options": "i"}})
-    return {"filters": filters, "rest": " ".join(rest)}
+    use_age = age and (gender or place or "age" in words)
+    filters: list = []
+    if gender or use_age:
+        filters.append({"kind": "hookup"})
+        if gender:
+            filters.append({"hookup.gender": gender})
+        if use_age:
+            filters.append({"hookup.age": {"$gte": age[0], "$lte": age[1]}})
+    if not (filters or place):
+        return {"filters": [], "place": None, "rest": q}
+    return {"filters": filters, "place": place, "rest": " ".join(rest)}
 
 
 _AI_SCHEMA = {
@@ -310,8 +316,12 @@ def arrange(ranked: list) -> list:
     return out + held
 
 
-def filters(kind: Optional[str], media: Optional[str], since: Optional[str], topic: Optional[str], now: datetime) -> list:
+def filters(kind: Optional[str], media: Optional[str], since: Optional[str], topic: Optional[str], now: datetime,
+            length: Optional[str] = None) -> list:
     conds = []
+    if length in LENGTHS:
+        lo, hi = LENGTHS[length]
+        conds.append({"media_type": "video", "duration_seconds": {"$gte": lo, **({"$lt": hi} if hi else {})}})   # saved on first view
     if kind in KINDS:
         conds.append(KINDS[kind])
     if media in MEDIA:
@@ -362,6 +372,32 @@ async def _topic_hits(db, conds: list, topics: list) -> dict:
     return {str(d["_id"]): (d, 0.7) for d in docs}
 
 
+async def _place_hits(db, conds: list, place: dict) -> dict:
+    """Drops posted from or set in the place (0.9), and drops that mention it (0.75)."""
+    country, county = place.get("country"), place.get("county")
+    terms = lex.place_terms(country, county)
+    out: dict = {}
+    if terms:
+        rx = {"$regex": r"\b(?:" + "|".join(re.escape(t) for t in terms) + r")\b", "$options": "i"}
+        docs = await db["drops"].find({"$and": conds + [{"$or": [{"confession": rx}, {"transcript": rx}]}]}) \
+            .sort("created_at", -1).limit(POOL).to_list(POOL)
+        out = {str(d["_id"]): (d, 0.75) for d in docs}
+    exact = {"$regex": f"^{re.escape(county or country)}$", "$options": "i"}
+    there = [{"location_detail.county": exact}] if county else [{"location_detail.country": exact}, {"feed_country": country}]
+    docs = await db["drops"].find({"$and": conds + [{"$or": there}]}).sort("created_at", -1).limit(POOL).to_list(POOL)
+    out.update({str(d["_id"]): (d, 0.9) for d in docs})
+    return out
+
+
+async def _trending_pool(db, conds: list, now: datetime) -> dict:
+    """Recent drops people engage with most, for "trending" and for empty searches."""
+    since = {"created_at": {"$gte": now - timedelta(days=TRENDING_DAYS)}}
+    docs = await db["drops"].find({"$and": conds + [since]}).sort("likes_count", -1).limit(POOL).to_list(POOL)
+    if len(docs) < PAGE:
+        docs = await db["drops"].find({"$and": conds}).sort("likes_count", -1).limit(POOL).to_list(POOL)
+    return {str(d["_id"]): (d, 0.3) for d in docs}
+
+
 async def _affinity(db, conds: list, q: str) -> dict:
     rows = await db["search_affinity"].find({"q": q, "viewers": {"$gte": 2}}).sort("score", -1).limit(60).to_list(60)
     if not rows:
@@ -392,18 +428,60 @@ def _rrf(*rankings: list, k: int = 60) -> dict:
     return out
 
 
-async def search(db, conds: list, q: str, viewer_key: Optional[str], arm: str = "a") -> list:
+def _unique_media(docs: list) -> list:
+    seen: set = set()
+    out = []
+    for d in docs:
+        mk = _media_key(d)
+        if mk and mk in seen:
+            continue
+        if mk:
+            seen.add(mk)
+        out.append(d)
+    return out
+
+
+def _sorted(docs: list, sort: Optional[str]) -> list:
+    field = SORTS[sort]
+    if field == "created_at":
+        floor = datetime.min.replace(tzinfo=timezone.utc)
+        return sorted(docs, key=lambda d: _aware(d.get(field)) or floor, reverse=True)
+    return sorted(docs, key=lambda d: d.get(field) or 0, reverse=True)
+
+
+async def _rank(db, pool: dict, viewer_key: Optional[str], arm: str, now: datetime, aff: dict, fused: dict, sort: Optional[str]) -> list:
+    viewer_taste = await taste.load(db, viewer_key) if viewer_key else {}
+    half_life = 30 if arm == "b" else 14
+    ranked = []
+    for did, (d, rel) in pool.items():
+        relevance = rel + 0.6 * (aff.get(did, (None, 0.0))[1]) + (30 * fused.get(did, 0.0) if fused else 0.0)
+        mult, new = freshness(d, now, half_life)
+        watched = 1 + 0.6 * ranker.quality(d)   # how much of it viewers actually watch
+        ranked.append((relevance * engagement(d) * mult * watched + new + personal(d, viewer_taste), d))
+    ranked.sort(key=lambda x: -x[0])
+    docs = [d for _, d in ranked]
+    return _unique_media(_sorted(docs, sort)) if sort in SORTS else arrange(docs)
+
+
+async def search(db, conds: list, q: str, viewer_key: Optional[str], arm: str = "a", sort: Optional[str] = None) -> list:
     """Ranked drops for q within conds (eligibility and filters already in conds)."""
     now = _now()
     key = norm(q)
-    person = who(q) if key else {"filters": []}
-    if person["filters"]:
+    person = who(q) if key else {"filters": [], "place": None}
+    place = person.get("place")
+    if person["filters"] or place:
         conds = conds + person["filters"]
         key = norm(person["rest"])
-    if not key:
-        docs = await db["drops"].find({"$and": conds}).sort("created_at", -1).limit(POOL).to_list(POOL)
-        pool = {str(d["_id"]): (d, 0.3) for d in docs}
-        text, aff, mean = pool, {}, {}
+    aff, mean = {}, {}
+    if not key or key in TRENDING_WORDS:
+        if place:
+            text = await _place_hits(db, conds, place)
+        elif key:
+            text = await _trending_pool(db, conds, now)
+        else:
+            docs = await db["drops"].find({"$and": conds}).sort("created_at", -1).limit(POOL).to_list(POOL)
+            text = {str(d["_id"]): (d, 0.3) for d in docs}
+        pool = text
     else:
         u = await understand(db, key)
         words = key.split()
@@ -415,6 +493,10 @@ async def search(db, conds: list, q: str, viewer_key: Optional[str], arm: str = 
                 text[did] = (text[did][0], max(text[did][1], hit[1]) + 0.2)
             else:
                 text[did] = hit
+        if place:
+            # the place and the words: drops with both first, then either
+            for did, (d, rel) in (await _place_hits(db, conds, place)).items():
+                text[did] = (text[did][0], text[did][1] + rel) if did in text else (d, rel * 0.5)
         aff = await _affinity(db, conds, norm(q))
         mean = await _meaning(db, conds, key)
         pool = {**mean, **aff, **text}
@@ -422,15 +504,90 @@ async def search(db, conds: list, q: str, viewer_key: Optional[str], arm: str = 
         sorted(text, key=lambda i: -text[i][1]),
         sorted(mean, key=lambda i: -mean[i][1]),
     ) if mean else {}
-    viewer_taste = await taste.load(db, viewer_key) if viewer_key else {}
-    half_life = 30 if arm == "b" else 14
-    ranked = []
-    for did, (d, rel) in pool.items():
-        relevance = rel + 0.6 * (aff.get(did, (None, 0.0))[1]) + (30 * fused.get(did, 0.0) if fused else 0.0)
-        mult, new = freshness(d, now, half_life)
-        ranked.append((relevance * engagement(d) * mult + new + personal(d, viewer_taste), d))
-    ranked.sort(key=lambda x: -x[0])
-    return arrange([d for _, d in ranked])
+    return await _rank(db, pool, viewer_key, arm, now, aff, fused, sort)
+
+
+async def fallback(db, conds: list, q: str, viewer_key: Optional[str], arm: str = "a", sort: Optional[str] = None) -> list:
+    """Nothing matched: the same people with age then gender let go, drops on the same topics,
+    else what's trending. Never an empty page."""
+    now = _now()
+    person = who(q)
+    filters = person["filters"]
+    for loosened in ([f for f in filters if "hookup.age" not in f], [{"kind": "hookup"}] if filters else []):
+        if not loosened or loosened == filters:
+            continue
+        docs = await db["drops"].find({"$and": conds + loosened}).sort("created_at", -1).limit(POOL).to_list(POOL)
+        if docs:
+            pool = {str(d["_id"]): (d, 0.3) for d in docs}
+            if person["place"]:
+                for did, (d, rel) in (await _place_hits(db, conds + loosened, person["place"])).items():
+                    pool[did] = (d, rel)
+            return await _rank(db, pool, viewer_key, arm, now, {}, {}, sort)
+    u = await understand(db, norm(person["rest"]) or norm(q))
+    pool = await _topic_hits(db, conds, u["topics"]) or await _trending_pool(db, conds, now)
+    return await _rank(db, pool, viewer_key, arm, now, {}, {}, sort)
+
+
+_UNDERSTOOD = {w for ws in (*lex.GENDER_WORDS.values(), *lex.FRESH_WORDS.values(), lex.NEAR_WORDS, lex.STORY_WORDS, lex.STOP)
+               for phrase in ws for w in phrase.split()} | _WHO_LABELS
+
+
+async def correction(db, q: str) -> Optional[str]:
+    """The search with misspelt words fixed, or None when nothing looks misspelt."""
+    vocab = await _vocab(db)
+    known = set(vocab) | _UNDERSTOOD
+    words = norm(q).split()
+    fixed = []
+    for w in words:
+        close = get_close_matches(w, vocab, n=1, cutoff=0.8) if len(w) >= 4 and w not in known and w not in STOPWORDS else []
+        fixed.append(close[0] if close else w)
+    return " ".join(fixed) if fixed != words else None
+
+
+TYPING_GAP = timedelta(minutes=2)
+
+
+async def _finished_searches(db, match: dict, cap: int = 20000) -> list:
+    """(query, viewer) for searches people finished: one followed within TYPING_GAP by a longer
+    search from the same viewer that starts with it was still being typed."""
+    rows = await db["search_events"].find({"type": "search", "viewer_key": {"$ne": None}, **match}, {"q": 1, "viewer_key": 1, "at": 1}) \
+        .sort([("viewer_key", 1), ("at", 1)]).limit(cap).to_list(cap)
+    out = []
+    for i, r in enumerate(rows):
+        nxt = rows[i + 1] if i + 1 < len(rows) else None
+        typing = (nxt and nxt["viewer_key"] == r["viewer_key"] and nxt["q"] != r["q"] and (nxt["q"] or "").startswith(r["q"] or "")
+                  and _aware(nxt["at"]) - _aware(r["at"]) <= TYPING_GAP)
+        if r.get("q") and not typing:
+            out.append((r["q"], r["viewer_key"]))
+    return out
+
+
+def _top_by_people(pairs: list, min_people: int, limit: int, skip=lambda q: False) -> list:
+    people: dict = {}
+    for q, v in pairs:
+        people.setdefault(q, set()).add(v)
+    ranked = sorted((q for q, vs in people.items() if len(vs) >= min_people), key=lambda q: -len(people[q]))
+    ranked = [q for q in ranked if not any(o != q and o.startswith(q) for o in ranked)]   # "les" when "lesbians" is there
+    return [q for q in ranked if shareable(q) and not skip(q)][:limit]
+
+
+async def popular_searches(db, prefix: str = "", limit: int = 6, days: int = 14) -> list:
+    """What several people searched lately, safe to show anyone."""
+    match: dict = {"at": {"$gte": _now() - timedelta(days=days)}, "n": {"$gt": 0}}
+    if prefix:
+        match["q"] = {"$regex": "^" + re.escape(prefix)}
+    return _top_by_people(await _finished_searches(db, match), 3, limit)
+
+
+async def related_searches(db, q: str, limit: int = 6) -> list:
+    """Other searches made by the people who searched this one."""
+    key = norm(q)
+    since = _now() - timedelta(days=30)
+    viewers = [v for v in await db["search_events"].distinct("viewer_key", {"type": "search", "q": key, "at": {"$gte": since}}) if v][:500]
+    if not viewers:
+        return []
+    pairs = await _finished_searches(db, {"viewer_key": {"$in": viewers}, "n": {"$gt": 0}, "at": {"$gte": since}})
+    return _top_by_people(pairs, 2, limit, skip=lambda r: r == key or key.startswith(r))
 
 
 async def similar(db, conds: list, drop: dict, limit: int = PAGE) -> list:

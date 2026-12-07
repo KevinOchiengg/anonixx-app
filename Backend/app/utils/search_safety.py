@@ -23,6 +23,7 @@ _SOFT = {
     "kijana mdogo", "form one", "form two", "form three", "form four", "primary school", "high school",
     "forced", "force", "unconscious", "passed out", "asleep", "sleeping", "kulazimishwa", "daughter", "son",
     "niece", "nephew", "stepdaughter", "stepson", "sister", "brother", "mum", "mom", "dad",
+    "small boy", "small girl", "leak", "leaks",
 }
 _SEXUAL = {
     "sex", "sexy", "porn", "porno", "nude", "nudes", "naked", "fuck", "fucking", "horny", "hookup", "hook up",
@@ -77,3 +78,22 @@ async def flag(db, query: str, term: str, viewer_key: Optional[str]) -> None:
         })
     except Exception:
         pass
+
+
+_DIGITS = re.compile(r"\d{4,}")
+
+
+_NEVER_SHOWN = {"young", "virgin", "small", "little", "student", "students", "schoolgirl", "girl", "boy"}
+_GUARDED = {w for term in _HARD | _SOFT for w in term.split() if len(w) >= 4}
+
+
+def shareable(query: str) -> bool:
+    """A search safe to show other people (trending, related): allowed, not explicit, no numbers,
+    nothing about age or youth, and no word that is the start of a blocked one ("tee")."""
+    text = fold(query)
+    if len(text) < 3 or blocked(query) or _SEXUAL_RX.search(text) or _SOFT_RX.search(text) or _DIGITS.search(query or ""):
+        return False
+    for w in text.split():
+        if w in _NEVER_SHOWN or any(g != w and g.startswith(w) for g in _GUARDED):
+            return False
+    return True

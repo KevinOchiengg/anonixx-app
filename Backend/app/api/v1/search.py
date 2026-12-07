@@ -46,6 +46,8 @@ async def search(
     media: Optional[str] = Query(None),         # video | audio | photo | text
     since: Optional[str] = Query(None),         # today | week | month
     topic: Optional[str] = Query(None),
+    sort: Optional[str] = Query(None),          # newest | views | likes (default: most relevant)
+    length: Optional[str] = Query(None),        # short | medium | long (videos)
     cursor: Optional[str] = Query(None),
     x_content_mode: Optional[str] = Header(None, alias="X-Content-Mode"),
     current_user_id: Optional[str] = Depends(get_optional_user_id),
@@ -63,8 +65,9 @@ async def search(
     now = _now()
     skip = int(cursor) if cursor and cursor.isdigit() else 0
 
-    # Hookup details ("woman 30 Kenya") are read directly, never rewritten by the AI step.
-    ai = await se.ai_understand(db, query) if query and not skip and not se.who(query)["filters"] else None
+    # People and places ("woman 30 Kenya", "Tz") are read directly, never rewritten by the AI step.
+    named = se.who(query) if query else {"filters": [], "place": None}
+    ai = await se.ai_understand(db, query) if query and not skip and not (named["filters"] or named["place"]) else None
     if ai:
         kind = kind or (ai["kind"] if ai["kind"] != "any" else None)
         media = media or (ai["media_type"] if ai["media_type"] != "any" else None)
@@ -75,19 +78,26 @@ async def search(
         kind = kind or u["kind"]
         since = since or u["since"]
 
-    if not query and not (kind or media or since or topic):
+    if not query and not (kind or media or since or topic or length or sort):
         return {"results": [], "has_more": False, "cursor": None, "query_id": None}
 
-    conds = eligible(ctx, now) + se.filters(kind, media, since, topic, now)
+    conds = eligible(ctx, now) + se.filters(kind, media, since, topic, now, length)
     arm = se.variant(viewer)
-    ranked = await se.search(db, conds, query, viewer, arm)
+    ranked = await se.search(db, conds, query, viewer, arm, sort)
+    exact = len(ranked)
+    is_fallback = bool(query) and not ranked
+    if is_fallback:
+        ranked = await se.fallback(db, conds, query, viewer, arm, sort)
+        if not ranked and length:
+            ranked = await se.fallback(db, eligible(ctx, now) + se.filters(kind, media, since, topic, now), query, viewer, arm, sort)
     page = ranked[skip:skip + se.PAGE]
     has_more = len(ranked) > skip + se.PAGE
+    first = not skip and bool(q.strip())
 
     query_id = None
-    if not skip and q.strip():
+    if first and len(se.norm(q)) >= 2:
         res = await db["search_events"].insert_one({
-            "type": "search", "q": se.norm(q), "viewer_key": viewer, "n": len(ranked), "arm": arm,
+            "type": "search", "q": se.norm(q), "viewer_key": viewer, "n": exact, "arm": arm,
             "filters": {"kind": kind, "media": media, "since": since, "topic": topic}, "at": now,
         })
         query_id = str(res.inserted_id)
@@ -96,7 +106,10 @@ async def search(
         "has_more": has_more,
         "cursor": str(skip + se.PAGE) if has_more else None,
         "query_id": query_id,
-        "filters": {"kind": kind, "media": media, "since": since, "topic": topic},
+        "filters": {"kind": kind, "media": media, "since": since, "topic": topic, "sort": sort, "length": length},
+        "fallback": is_fallback,
+        "did_you_mean": await se.correction(db, q) if first and exact < se.PAGE // 2 else None,
+        "related": await se.related_searches(db, q) if first else [],
     }
 
 
@@ -131,19 +144,7 @@ async def tap(
 async def suggest(q: str = Query("", max_length=60), db=Depends(get_database)):
     """Popular searches (several people, last 14 days) and topics that start with what's typed."""
     key = se.norm(q)
-    since = _now() - timedelta(days=14)
-    match: dict = {"type": "search", "at": {"$gte": since}, "n": {"$gt": 0}}
-    if key:
-        match["q"] = {"$regex": "^" + re.escape(key)}
-    rows = await db["search_events"].aggregate([
-        {"$match": match},
-        {"$group": {"_id": "$q", "viewers": {"$addToSet": "$viewer_key"}}},
-        {"$project": {"n": {"$size": "$viewers"}}},
-        {"$match": {"n": {"$gte": 3}}},
-        {"$sort": {"n": -1}},
-        {"$limit": 6},
-    ]).to_list(6)
-    popular = [r["_id"] for r in rows if not blocked(r["_id"])]
+    popular = await se.popular_searches(db, key)
     topics = [
         {"id": t, "label": lex.TOPIC_LABELS[t]} for t in (*lex.MOODS, *lex.STORY_TOPICS)
         if not key or lex.TOPIC_LABELS[t].lower().startswith(key)

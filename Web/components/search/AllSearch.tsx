@@ -6,30 +6,41 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AudioLines, Bell, BellRing, Flame, Image as ImageIcon, Play, Type } from "lucide-react";
+import { AudioLines, Bell, BellRing, Flame, Image as ImageIcon, Play, Search, Type } from "lucide-react";
 import { api, compact, type Post } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { hookupTags } from "@/lib/linkup";
 
-type Res = { results: Post[]; has_more: boolean; cursor: string | null; query_id: string | null };
-type Chip = { key: "kind" | "media" | "since"; value: string; label: string };
+type Res = {
+  results: Post[]; has_more: boolean; cursor: string | null; query_id: string | null;
+  fallback?: boolean; did_you_mean?: string | null; related?: string[];
+};
+type Tab = { label: string; kind?: string; media?: string };
+type Meta = { fallback: boolean; didYouMean: string | null; related: string[] };
 
-const CHIPS: Chip[] = [
-  { key: "kind", value: "hookup", label: "Hookups" },
-  { key: "kind", value: "confession", label: "Confessions" },
-  { key: "media", value: "video", label: "Videos" },
-  { key: "media", value: "audio", label: "Audio" },
-  { key: "media", value: "photo", label: "Photos" },
-  { key: "since", value: "today", label: "Today" },
-  { key: "since", value: "week", label: "This week" },
+const TABS: Tab[] = [
+  { label: "Top" },
+  { label: "Videos", media: "video" },
+  { label: "Photos", media: "photo" },
+  { label: "Audio", media: "audio" },
+  { label: "Confessions", kind: "confession" },
+  { label: "Hookups", kind: "hookup" },
 ];
+const SORTS: [string, string][] = [["", "Relevant"], ["newest", "Newest"], ["views", "Most viewed"], ["likes", "Most liked"]];
+const DATES: [string, string][] = [["", "Any time"], ["today", "Today"], ["week", "This week"], ["month", "This month"]];
+const LENGTHS: [string, string][] = [["", "Any length"], ["short", "Under 30s"], ["medium", "30s–3 min"], ["long", "Over 3 min"]];
+const NO_META: Meta = { fallback: false, didYouMean: null, related: [] };
 export const SEARCH_QUEUE_KEY = "anonixx.search.queue";
 
 export default function AllSearch({ query, likeId, onPick, onTrack }: { query: string; likeId: string | null; onPick: (q: string) => void; onTrack: (n: number) => void }) {
   const { user } = useAuth();
   const router = useRouter();
   const [q, setQ] = useState(query.trim());
-  const [sel, setSel] = useState<Record<string, string>>({});
+  const [tab, setTab] = useState(0);
+  const [sort, setSort] = useState("");
+  const [since, setSince] = useState("");
+  const [length, setLength] = useState("");
+  const [meta, setMeta] = useState<Meta>(NO_META);
   const [items, setItems] = useState<Post[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [queryId, setQueryId] = useState<string | null>(null);
@@ -52,14 +63,20 @@ export default function AllSearch({ query, likeId, onPick, onTrack }: { query: s
       .catch(() => {});
   }, []);
 
+  const current = TABS[tab];
+  const videos = current.media === "video";
   const params = new URLSearchParams();
   if (q) params.set("q", q);
-  Object.entries(sel).forEach(([k, v]) => params.set(k, v));
+  if (current.kind) params.set("kind", current.kind);
+  if (current.media) params.set("media", current.media);
+  if (sort) params.set("sort", sort);
+  if (since) params.set("since", since);
+  if (videos && length) params.set("length", length);
   const url = likeId ? `/search/similar/${likeId}` : params.toString() ? `/search?${params}` : null;
 
   useEffect(() => {
     setSaved("");
-    if (!url) { setItems([]); setCursor(null); setQueryId(null); return; }
+    if (!url) { setItems([]); setCursor(null); setQueryId(null); setMeta(NO_META); return; }
     const mine = ++seq.current;
     setLoading(true);
     setFailed(false);
@@ -69,7 +86,8 @@ export default function AllSearch({ query, likeId, onPick, onTrack }: { query: s
         setItems(r.results);
         setCursor(r.cursor ?? null);
         setQueryId(r.query_id ?? null);
-        track.current(r.results.length);
+        setMeta({ fallback: Boolean(r.fallback), didYouMean: r.did_you_mean ?? null, related: r.related ?? [] });
+        track.current(r.fallback ? 0 : r.results.length);
       })
       .catch(() => { if (mine === seq.current) { setItems([]); setFailed(true); } })
       .finally(() => { if (mine === seq.current) setLoading(false); });
@@ -89,15 +107,6 @@ export default function AllSearch({ query, likeId, onPick, onTrack }: { query: s
     }
   }
 
-  function toggle(c: Chip) {
-    setSel((cur) => {
-      const next = { ...cur };
-      if (next[c.key] === c.value) delete next[c.key];
-      else next[c.key] = c.value;
-      return next;
-    });
-  }
-
   function open(post: Post, position: number) {
     if (queryId) api("/search/tap", { body: { query_id: queryId, drop_id: post.id, position, action: "open" } }).catch(() => {});
     try { sessionStorage.setItem(SEARCH_QUEUE_KEY, JSON.stringify({ posts: items, startId: post.id })); } catch { /* storage blocked */ }
@@ -107,12 +116,16 @@ export default function AllSearch({ query, likeId, onPick, onTrack }: { query: s
   async function save() {
     setSaved("busy");
     try {
-      await api("/search/saved", { body: { q, kind: sel.kind || null, media: sel.media || null, topic: null } });
+      await api("/search/saved", { body: { q, kind: current.kind || null, media: current.media || null, topic: null } });
       setSaved("done");
     } catch { setSaved("error"); }
   }
 
-  const searching = Boolean(q || Object.keys(sel).length);
+  const searching = Boolean(q || tab || sort || since);
+  const options = (list: [string, string][], value: string, set: (v: string) => void) =>
+    list.map(([v, l]) => (
+      <button key={l} type="button" className={`facet${value === v ? " on" : ""}`} aria-pressed={value === v} onClick={() => set(v)}>{l}</button>
+    ));
 
   return (
     <>
@@ -120,11 +133,26 @@ export default function AllSearch({ query, likeId, onPick, onTrack }: { query: s
         <div className="sp-section"><span>More like this</span><Link href="/search">Back to search</Link></div>
       ) : searching ? (
         <>
-          <div className="sp-facets dc-chips" aria-label="Filters">
-            {CHIPS.map((c) => (
-              <button key={c.key + c.value} type="button" className={`facet${sel[c.key] === c.value ? " on" : ""}`} aria-pressed={sel[c.key] === c.value} onClick={() => toggle(c)}>{c.label}</button>
+          <div className="as-tabs" role="tablist" aria-label="Result type">
+            {TABS.map((t, i) => (
+              <button key={t.label} type="button" role="tab" aria-selected={tab === i} className={`as-tab${tab === i ? " on" : ""}`} onClick={() => setTab(i)}>{t.label}</button>
             ))}
           </div>
+          <div className="sp-facets dc-chips as-filters" aria-label="Sort and filter">
+            {options(SORTS, sort, setSort)}
+            <span className="as-sep" aria-hidden />
+            {options(DATES, since, setSince)}
+            {videos ? <><span className="as-sep" aria-hidden />{options(LENGTHS, length, setLength)}</> : null}
+          </div>
+          {meta.didYouMean ? (
+            <p className="as-dym">Did you mean <button type="button" onClick={() => onPick(meta.didYouMean!)}>{meta.didYouMean}</button>?</p>
+          ) : null}
+          {meta.fallback && items.length ? <p className="as-note">No exact matches. Here&apos;s what&apos;s close.</p> : null}
+          {meta.related.length ? (
+            <div className="sp-facets dc-chips as-related" aria-label="Related searches">
+              {meta.related.map((r) => <button key={r} type="button" className="facet" onClick={() => onPick(r)}><Search size={12} strokeWidth={2} aria-hidden />{r}</button>)}
+            </div>
+          ) : null}
           <div className="as-save">
             {user ? (
               <button type="button" className="pill" disabled={saved === "busy" || saved === "done"} onClick={save}>

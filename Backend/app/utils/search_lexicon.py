@@ -90,6 +90,22 @@ TOWNS = {
     "joburg": ("South Africa", "Gauteng"), "cape town": ("South Africa", "Western Cape"),
     "london": ("United Kingdom", "London"), "dubai": ("United Arab Emirates", "Dubai"),
 }
+# Codes, slang and demonyms people type for a country (full names come from utils/countries.py).
+PLACE_ALIASES = {
+    "tz": "Tanzania", "tza": "Tanzania", "tanzanian": "Tanzania", "bongo": "Tanzania", "bongoland": "Tanzania",
+    "kenyan": "Kenya", "kenyans": "Kenya", "ug": "Uganda", "ugandan": "Uganda", "rw": "Rwanda", "rwandan": "Rwanda",
+    "naija": "Nigeria", "nigerian": "Nigeria", "gh": "Ghana", "ghanaian": "Ghana", "mzansi": "South Africa",
+    "rsa": "South Africa", "south african": "South Africa", "ethiopian": "Ethiopia", "zambian": "Zambia",
+    "zim": "Zimbabwe", "zimbabwean": "Zimbabwe", "uk": "United Kingdom", "britain": "United Kingdom",
+    "british": "United Kingdom", "england": "United Kingdom", "usa": "United States", "america": "United States",
+    "american": "United States", "uae": "United Arab Emirates", "emirates": "United Arab Emirates",
+}
+
+
+def country_of(phrase: str) -> Optional[str]:
+    return known_country(phrase) or PLACE_ALIASES.get(phrase)
+
+
 _COUNTY_KEYS = {c.lower(): c for c in KENYA_COUNTIES} | {c.lower().replace("-", " "): c for c in KENYA_COUNTIES}
 
 # Glue words dropped from the leftover keyword.
@@ -188,18 +204,18 @@ def parse(query: str) -> dict:
         if not out["county"] and (ph in _COUNTY_KEYS or ph in TOWNS):
             country, county = ("Kenya", _COUNTY_KEYS[ph]) if ph in _COUNTY_KEYS else TOWNS[ph]
             if take(i, j):
-                out["country"], out["county"] = country, county
+                out["country"], out["county"], out["place_text"] = country, county, ph
                 out["chips"].append({"kind": "place", "value": county, "label": county})
             continue
-        if not out["country"] and known_country(ph):
+        if not out["country"] and country_of(ph):
             if take(i, j):
-                out["country"] = known_country(ph)
+                out["country"], out["place_text"] = country_of(ph), ph
                 out["chips"].append({"kind": "country", "value": out["country"], "label": out["country"]})
             continue
         if not out["gender"]:
             g = next((g for g, ws in GENDER_WORDS.items() if ph in ws), None)
             if g and take(i, j):
-                out["gender"] = g
+                out["gender"], out["gender_text"] = g, ph
                 out["chips"].append({"kind": "gender", "value": g, "label": "Women" if g == "woman" else "Men"})
                 continue
         if not out["fresh"]:
@@ -378,7 +394,26 @@ def place_from_area(area: str) -> Optional[dict]:
         if ph in _COUNTY_KEYS:
             return {"country": "Kenya", "county": _COUNTY_KEYS[ph], "sub_county": None, "estate": None}
     for _, _, ph in _phrases(text):
-        c = known_country(ph)
+        c = country_of(ph)
         if c:
             return {"country": c, "county": None, "sub_county": None, "estate": None}
     return None
+
+
+def place_terms(country: Optional[str], county: Optional[str] = None) -> list:
+    """Words a post uses for a place: its name, slang and codes, and its towns (longest first)."""
+    if county:
+        names = {county.lower()} | {t for t, (_, k) in TOWNS.items() if k == county}
+    else:
+        names = {(country or "").lower()} | {a for a, c in PLACE_ALIASES.items() if c == country}
+        names |= {t for t, (c, _) in TOWNS.items() if c == country}
+        if country == "Kenya":
+            names |= set(_COUNTY_KEYS)
+    return sorted((n for n in names if n), key=len, reverse=True)
+
+
+def place_words() -> set:
+    """Single place words, for spelling fixes."""
+    words = {w for name in (*_COUNTY_KEYS, *TOWNS, *(c.lower() for c in _COUNTRY_NAMES)) for w in name.split()}
+    words |= {a for a in PLACE_ALIASES if " " not in a and len(a) >= 4}
+    return {w for w in words if len(w) >= 4}

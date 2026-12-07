@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, FlatList, StyleSheet, ScrollView, Image, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AudioLines, Bell, BellRing, Flame, Image as ImageIcon, Play, Type } from 'lucide-react-native';
+import { AudioLines, Bell, BellRing, Flame, Image as ImageIcon, Play, Search, Type } from 'lucide-react-native';
 import { stripMarks } from '../../utils/captionMarks';
 import { API_BASE_URL } from '../../config/api';
 import { getDeviceId } from '../../utils/deviceId';
@@ -17,11 +17,18 @@ const hookupFacts = (h) => (h ? [
   h.gender && h.gender !== 'other' ? `Gender: ${h.gender}` : null,
 ].filter(Boolean) : []);
 
-const CHIPS = [
-  ['kind', 'hookup', 'Hookups'], ['kind', 'confession', 'Confessions'],
-  ['media', 'video', 'Videos'], ['media', 'audio', 'Audio'], ['media', 'photo', 'Photos'],
-  ['since', 'today', 'Today'], ['since', 'week', 'This week'],
+const TABS = [
+  { label: 'Top' },
+  { label: 'Videos', media: 'video' },
+  { label: 'Photos', media: 'photo' },
+  { label: 'Audio', media: 'audio' },
+  { label: 'Confessions', kind: 'confession' },
+  { label: 'Hookups', kind: 'hookup' },
 ];
+const SORTS = [['', 'Relevant'], ['newest', 'Newest'], ['views', 'Most viewed'], ['likes', 'Most liked']];
+const DATES = [['', 'Any time'], ['today', 'Today'], ['week', 'This week'], ['month', 'This month']];
+const LENGTHS = [['', 'Any length'], ['short', 'Under 30s'], ['medium', '30s–3 min'], ['long', 'Over 3 min']];
+const NO_META = { fallback: false, didYouMean: null, related: [] };
 
 async function call(path, body) {
   const [token, device] = await Promise.all([AsyncStorage.getItem('token'), getDeviceId().catch(() => '')]);
@@ -41,7 +48,11 @@ async function call(path, body) {
 
 export default function AllSearch({ query, signedIn, navigation, header, likeId, onClearLike, onPick }) {
   const [q, setQ] = useState(query.trim());
-  const [sel, setSel] = useState({});
+  const [tab, setTab] = useState(0);
+  const [sort, setSort] = useState('');
+  const [since, setSince] = useState('');
+  const [length, setLength] = useState('');
+  const [meta, setMeta] = useState(NO_META);
   const [items, setItems] = useState([]);
   const [cursor, setCursor] = useState(null);
   const [queryId, setQueryId] = useState(null);
@@ -60,16 +71,22 @@ export default function AllSearch({ query, signedIn, navigation, header, likeId,
     call('/search/suggest').then((r) => { setPopular(r.popular || []); }).catch(() => {});
   }, []);
 
+  const current = TABS[tab];
+  const videos = current.media === 'video';
   const params = new URLSearchParams();
   if (q) params.set('q', q);
-  Object.entries(sel).forEach(([k, v]) => params.set(k, v));
+  if (current.kind) params.set('kind', current.kind);
+  if (current.media) params.set('media', current.media);
+  if (sort) params.set('sort', sort);
+  if (since) params.set('since', since);
+  if (videos && length) params.set('length', length);
   const qs = params.toString();
   const path = likeId ? `/search/similar/${encodeURIComponent(likeId)}` : qs ? `/search?${qs}` : null;
   const searching = !!path;
 
   useEffect(() => {
     setSaved('');
-    if (!path) { setItems([]); setCursor(null); setQueryId(null); return; }
+    if (!path) { setItems([]); setCursor(null); setQueryId(null); setMeta(NO_META); return; }
     const mine = ++seq.current;
     setLoading(true);
     setFailed(false);
@@ -79,6 +96,7 @@ export default function AllSearch({ query, signedIn, navigation, header, likeId,
         setItems(r.results || []);
         setCursor(r.cursor || null);
         setQueryId(r.query_id || null);
+        setMeta({ fallback: !!r.fallback, didYouMean: r.did_you_mean || null, related: r.related || [] });
       })
       .catch(() => { if (mine === seq.current) { setItems([]); setFailed(true); } })
       .finally(() => { if (mine === seq.current) setLoading(false); });
@@ -98,13 +116,6 @@ export default function AllSearch({ query, signedIn, navigation, header, likeId,
     }
   };
 
-  const toggle = (key, value) => setSel((cur) => {
-    const next = { ...cur };
-    if (next[key] === value) delete next[key];
-    else next[key] = value;
-    return next;
-  });
-
   const open = (post, position) => {
     if (queryId) call('/search/tap', { query_id: queryId, drop_id: post.id, position, action: 'open' }).catch(() => {});
     navigation.navigate('Main', { screen: 'Feed', params: { screen: 'FeedSwipe', params: { dropId: post.id, queue: items } } });
@@ -113,7 +124,7 @@ export default function AllSearch({ query, signedIn, navigation, header, likeId,
   const save = async () => {
     setSaved('busy');
     try {
-      await call('/search/saved', { q, kind: sel.kind || null, media: sel.media || null, topic: null });
+      await call('/search/saved', { q, kind: current.kind || null, media: current.media || null, topic: null });
       setSaved('done');
     } catch { setSaved('error'); }
   };
@@ -129,9 +140,32 @@ export default function AllSearch({ query, signedIn, navigation, header, likeId,
         </View>
       ) : searching ? (
         <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
-            {CHIPS.map(([k, v, l]) => <Chip key={k + v} label={l} on={sel[k] === v} onPress={() => toggle(k, v)} />)}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tabs} accessibilityRole="tablist">
+            {TABS.map((t, i) => (
+              <TouchableOpacity key={t.label} onPress={() => setTab(i)} style={[s.tab, tab === i && s.tabOn]} activeOpacity={0.8}
+                accessibilityRole="tab" accessibilityState={{ selected: tab === i }}>
+                <Text style={[s.tabText, tab === i && s.tabTextOn]}>{t.label}</Text>
+              </TouchableOpacity>
+            ))}
           </ScrollView>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+            {SORTS.map(([v, l]) => <Chip key={l} label={l} on={sort === v} onPress={() => setSort(v)} />)}
+            <View style={s.sep} />
+            {DATES.map(([v, l]) => <Chip key={l} label={l} on={since === v} onPress={() => setSince(v)} />)}
+            {videos && <View style={s.sep} />}
+            {videos && LENGTHS.map(([v, l]) => <Chip key={l} label={l} on={length === v} onPress={() => setLength(v)} />)}
+          </ScrollView>
+          {!!meta.didYouMean && (
+            <Text style={s.note}>Did you mean{' '}
+              <Text style={s.dym} onPress={() => onPick?.(meta.didYouMean)}>{meta.didYouMean}</Text>?
+            </Text>
+          )}
+          {meta.fallback && items.length > 0 && <Text style={s.note}>No exact matches. Here's what's close.</Text>}
+          {meta.related.length > 0 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+              {meta.related.map((r) => <Chip key={r} label={r} icon={<Search size={rs(12)} color={T.textMuted} />} onPress={() => onPick?.(r)} />)}
+            </ScrollView>
+          )}
           {signedIn && (
             <TouchableOpacity style={s.save} onPress={save} disabled={saved === 'busy' || saved === 'done'} activeOpacity={0.85}>
               {saved === 'done' ? <BellRing size={rs(15)} color={T.primary} /> : <Bell size={rs(15)} color={T.primary} />}
@@ -177,9 +211,10 @@ export default function AllSearch({ query, signedIn, navigation, header, likeId,
   );
 }
 
-function Chip({ label, on, onPress }) {
+function Chip({ label, on, onPress, icon }) {
   return (
-    <TouchableOpacity style={[s.chip, on && s.chipOn]} onPress={onPress} activeOpacity={0.8} accessibilityState={{ selected: !!on }}>
+    <TouchableOpacity style={[s.chip, on && s.chipOn, !!icon && s.chipIcon]} onPress={onPress} activeOpacity={0.8} accessibilityState={{ selected: !!on }}>
+      {icon}
       <Text style={[s.chipText, on && s.chipTextOn]}>{label}</Text>
     </TouchableOpacity>
   );
@@ -226,6 +261,14 @@ const s = StyleSheet.create({
   chipOn: { borderColor: T.primary, backgroundColor: T.primaryDim },
   chipText: { color: T.textSecondary, fontSize: rf(12), fontWeight: '700' },
   chipTextOn: { color: T.text },
+  chipIcon: { flexDirection: 'row', alignItems: 'center', gap: rs(5) },
+  tabs: { gap: rs(4), paddingHorizontal: rs(14), borderBottomWidth: 1, borderBottomColor: T.border },
+  tab: { paddingHorizontal: rs(12), paddingVertical: rs(9), borderBottomWidth: 2, borderBottomColor: 'transparent', marginBottom: -1 },
+  tabOn: { borderBottomColor: T.primary },
+  tabText: { color: T.textSecondary, fontSize: rf(14), fontWeight: '700' },
+  tabTextOn: { color: T.text },
+  sep: { width: 1, alignSelf: 'stretch', marginVertical: rs(4), backgroundColor: T.border },
+  dym: { color: T.primary, fontWeight: '800', fontStyle: 'italic' },
   save: { flexDirection: 'row', alignItems: 'center', gap: rs(6), alignSelf: 'flex-start', marginHorizontal: rs(14), marginVertical: rs(6), paddingHorizontal: rs(12), paddingVertical: rs(8), borderRadius: rs(999), borderWidth: 1, borderColor: T.primaryBorder, backgroundColor: T.primaryTint },
   saveText: { color: T.text, fontSize: rf(13), fontWeight: '700' },
   section: { color: T.textSecondary, fontSize: rf(12), fontWeight: '800', marginHorizontal: rs(14), marginTop: rs(10) },
