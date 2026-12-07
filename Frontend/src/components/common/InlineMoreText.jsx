@@ -2,7 +2,7 @@
  * ("less" when open). What fits is measured from a hidden full layout. Same as Web Slide.tsx. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { splitHook } from '../../utils/captionHook';
+import { captionHook } from '../../utils/captionHook';
 import { hasMarks, parseMarks, sliceSegs } from '../../utils/captionMarks';
 import Marks from './Marks';
 
@@ -21,10 +21,10 @@ function trimTo(text, len) {
   return tidy(text.slice(0, cut));
 }
 
-export default function InlineMoreText({ text, style, moreStyle, hookStyle, lines = 5, expanded = false, marked = false }) {
+export default function InlineMoreText({ text, style, moreStyle, hookStyle, lines = 3, expanded = false, marked = false }) {
   // Admin captions with *bold* / _italic_ use exactly that formatting instead of the automatic hook.
   const segs = useMemo(() => (marked && hasMarks(text) ? parseMarks(text) : null), [marked, text]);
-  const parts = useMemo(() => (hookStyle && !segs ? splitHook(text) : null), [hookStyle, text, segs]);
+  const parts = useMemo(() => (hookStyle && !segs ? captionHook(text) : null), [hookStyle, text, segs]);
   // undefined = measuring, null = fits, { hook, rest, budget } = cut
   const [short, setShort] = useState(undefined);
   useEffect(() => { setShort(undefined); }, [text]);

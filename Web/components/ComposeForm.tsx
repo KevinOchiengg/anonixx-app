@@ -131,7 +131,7 @@ function Inner() {
             maxLength={MAX}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Say what you can't say out loud."
+            placeholder="Start with the line you'd never say out loud."
             aria-label="Your confession"
             autoFocus
           />

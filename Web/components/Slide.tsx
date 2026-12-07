@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { splitHook } from "@/lib/captionHook";
+import { captionHook } from "@/lib/captionHook";
 import { appendSegs, hasMarks, Marks, parseMarks, plainOf, sliceSegs } from "@/lib/captionMarks";
 import { api, API_URL, compact, getDeviceId, getToken, type Post, type Sound } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -19,7 +19,7 @@ import Sheet from "./Sheet";
 import { DROP_FONTS_HREF, dropFontStyle } from "@/lib/dropFonts";
 import ConfessionCard from "./ConfessionCard";
 import { CATEGORIES, categoryOf } from "@/lib/confession";
-import { Bookmark as LBookmark, Sparkles, EyeOff, Flag as LFlag, Gauge, Heart as HeartFill, Link2 as LLink2, Lock, Maximize, Pencil, Share2 } from "lucide-react";
+import { Bookmark as LBookmark, Sparkles, EyeOff, Flag as LFlag, Gauge, Heart as HeartFill, Link2 as LLink2, Lock, Maximize, MessageCircle, Pencil, PenLine, Share2 } from "lucide-react";
 import KnockLabel from "./KnockLabel";
 import { askConfirm } from "@/lib/confirm";
 
@@ -51,7 +51,7 @@ type Props = {
 const SPEEDS = [0.5, 1, 1.5, 2];
 
 // Lines a cut caption shows in all, the headline included; the last ends in "… more".
-const CAPTION_LINES = 5;
+const CAPTION_LINES = 3;
 
 // Cuts text to `len` characters, ending on a whole word when one is close and
 // dropping trailing punctuation (an "…" follows).
@@ -184,13 +184,13 @@ export default function Slide({
   const chosen = post.sound && !audioSrc && !mature ? post.sound : null;
   const ambient = chosen || (textSlide && !mature ? pickSound(sounds, post) : null);
   const muteClip = Boolean(chosen?.mute_original);
-  // Caption: a serif hook (up to two lines) and body, five lines in all, the last ending in "… more".
+  // Caption: a serif hook (up to two lines) and body, three lines in all, the last ending in "… more".
   // What fits is measured from a hidden copy before paint.
   const textRef = useRef<HTMLElement>(null);
   const measureRef = useRef<HTMLParagraphElement>(null);
   // Admin captions with *bold* / _italic_ use exactly that formatting instead of the automatic hook.
   const segs = useMemo(() => (post.is_admin_drop && hasMarks(post.content) ? parseMarks(post.content) : null), [post.is_admin_drop, post.content]);
-  const parts = useMemo(() => (hasMedia && !segs ? splitHook(post.content) : null), [hasMedia, post.content, segs]);
+  const parts = useMemo(() => (hasMedia && !segs ? captionHook(post.content) : null), [hasMedia, post.content, segs]);
   type Cut = { hook: string; rest: string };
   const hookClass = parts?.inline ? "cap-hook inline" : "cap-hook";
   const [short, setShort] = useState<Cut | null | undefined>(undefined);  // undefined = not measured yet, null = fits
@@ -350,6 +350,12 @@ export default function Slide({
     </button>
   );
   const voted = post.poll ? post.poll.voted_option !== null : false;
+  // One action under a media caption when there's no Knock: reply to a confession, or post your own.
+  const capCta = hasMedia && !post.poll && !canLinkUp && !post.is_own_post
+    ? post.is_admin_drop
+      ? { label: "Add yours", Icon: PenLine, go: () => (user ? router.push("/compose") : onGate("Sign in to post")) }
+      : { label: "Reply anonymously", Icon: MessageCircle, go: () => onComments(post) }
+    : null;
 
   const left = post.kind === "hookup" ? timeLeft(post.live_until) : null;
   const tags = hookupTags(post.hookup);
@@ -528,6 +534,11 @@ export default function Slide({
           <button className="read-full" onClick={() => setFullText(true)}>Read full confession</button>
         ) : null}
         {card ? null : liveChips}
+        {capCta ? (
+          <button type="button" className="cap-cta" onClick={(e) => { e.stopPropagation(); capCta.go(); }}>
+            <capCta.Icon aria-hidden />{capCta.label}
+          </button>
+        ) : null}
         {canLinkUp && !hasMedia && !card ? linkBtn : null}
 
         {post.poll ? (

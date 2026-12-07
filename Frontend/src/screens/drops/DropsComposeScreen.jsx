@@ -943,7 +943,7 @@ export default function DropsComposeScreen({ navigation, route }) {
                   style={s.plainInput}
                   value={text}
                   onChangeText={setText}
-                  placeholder="Say what you can't say out loud."
+                  placeholder="Start with the line you'd never say out loud."
                   placeholderTextColor={T.textMute}
                   maxLength={bodyMax}
                   multiline
