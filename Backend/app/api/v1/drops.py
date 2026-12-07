@@ -26,7 +26,7 @@ from app.services.confession_writer import MONEY as CLARITY_MONEY
 from app.utils.content_mode import classify_sensitivity, mature_allowed, apply_content_mode, socials_safe
 from app.utils.fingerprint import fingerprint_hash
 from app.utils.feed_mix import fetch_mixed, keep_rhythm, reslot, not_promoted, fetch_promoted, splice_promoted
-from app.utils import taste
+from app.utils import ranker, taste
 from app.tasks import scheduled_publisher
 from app.utils import stream
 from app.utils.countries import country_from_header, known_country
@@ -1206,8 +1206,14 @@ async def watch_drop(
 ):
     """How long a drop stayed on screen: a quick skip, a long look or a full watch."""
     action = taste.watch_action(max(0, body.ms), body.duration)
+    viewer_key = _viewer_key(current_user_id, x_device_id)
     if action:
-        await taste.record_id(db, _viewer_key(current_user_id, x_device_id), drop_id, action)
+        await taste.record_id(db, viewer_key, drop_id, action)
+    if ObjectId.is_valid(drop_id):
+        try:
+            await ranker.record_watch(db, ObjectId(drop_id), viewer_key, body.ms, action, body.duration)
+        except Exception as e:
+            log.warning("watch stats skipped: %s", e)
     return {"ok": True}
 
 
@@ -1870,17 +1876,34 @@ def _decode_for_you(cursor: str) -> dict:
         raise HTTPException(status_code=400, detail="Bad cursor.")
 
 
-async def _fetch_for_you(db, query: dict, limit: int, cursor: Optional[str], country, viewer_taste: dict):
+async def _mixed(db, query: dict, limit: int, cursor: Optional[str], country, viewer_taste: dict, ranked: bool):
+    """One page of the mixed feed; ranked reads OVERFETCH times as many and keeps the best."""
+    if not ranked:
+        return await fetch_mixed(db, query, limit, cursor, country)
+    rows, nxt, more = await fetch_mixed(db, query, limit * ranker.OVERFETCH, cursor, country)
+    return ranker.top(rows, limit, viewer_taste), nxt, more
+
+
+async def _fetch_for_you(db, query: dict, limit: int, cursor: Optional[str], country, viewer_taste: dict, ranked: bool = False):
+    fresh_state = lambda keys: {"k": keys, "t": None, "e": None, "td": False, "ed": False}
     if cursor and cursor.startswith(FOR_YOU_PREFIX):
         st = _decode_for_you(cursor)
+        if ranked:
+            keys = taste.pick_keys(viewer_taste)
+            if keys != st["k"]:   # taste moved during the visit: follow it
+                st = fresh_state(keys)
     elif cursor:
-        # a plain cursor (the visit began with no taste yet): carry on as before
-        return await fetch_mixed(db, query, limit, cursor, country)
+        keys = taste.pick_keys(viewer_taste) if ranked else []
+        if not keys:
+            # a plain cursor (the visit began with no taste yet): carry on as before
+            return await _mixed(db, query, limit, cursor, country, viewer_taste, ranked)
+        st = fresh_state(keys)
     else:
-        st = {"k": taste.pick_keys(viewer_taste), "t": None, "e": None, "td": False, "ed": False}
+        st = fresh_state(taste.pick_keys(viewer_taste))
     match = taste.keys_filter(st["k"])
     if not match:
-        return await fetch_mixed(db, query, limit, cursor, country)
+        plain = None if cursor and cursor.startswith(FOR_YOU_PREFIX) else cursor
+        return await _mixed(db, query, limit, plain, country, viewer_taste, ranked)
 
     t_query = {"$and": [query, match]}
     e_query = {"$and": [query, {"$nor": [match]}]}
@@ -1891,7 +1914,7 @@ async def _fetch_for_you(db, query: dict, limit: int, cursor: Optional[str], cou
     async def pull(which: str, n: int) -> list:
         if n <= 0 or done[which]:
             return []
-        rows, cur[which], more = await fetch_mixed(db, queries[which], n, cur[which], country)
+        rows, cur[which], more = await _mixed(db, queries[which], n, cur[which], country, viewer_taste, ranked)
         done[which] = not more
         return rows
 
@@ -2225,6 +2248,7 @@ async def get_drops_feed(
     # Never the same drop twice: drops this viewer has already seen (any visit) are skipped.
     # Once every drop has been seen, the feed carries on with the ones seen longest ago.
     viewer_key = _viewer_key(current_user_id, x_device_id)
+    ranked = ranker.enabled(viewer_key)
     recycling = bool(cursor and cursor.startswith(RECYCLE_PREFIX))
     viewer_taste, seen = await asyncio.gather(
         taste.load(db, viewer_key),
@@ -2235,7 +2259,7 @@ async def get_drops_feed(
     else:
         fresh_query = {"$and": [stream_query, {"_id": {"$nin": seen}}]} if seen else stream_query
         page, next_cursor, page_has_more = await _fetch_for_you(
-            db, fresh_query, drops_to_load, cursor, viewer_country, viewer_taste,
+            db, fresh_query, drops_to_load, cursor, viewer_country, viewer_taste, ranked,
         )
         if not page_has_more and seen:
             if page:
@@ -2243,7 +2267,8 @@ async def get_drops_feed(
             else:
                 page, next_cursor, page_has_more = await _recycled_page(db, viewer_key, stream_query, drops_to_load, RECYCLE_PREFIX)
 
-    drops = keep_rhythm(reslot(page, _weighted_shuffle_drops(page, user_affinities, viewer_taste)), session_posts)
+    ordered = page if ranked and not recycling else reslot(page, _weighted_shuffle_drops(page, user_affinities, viewer_taste))
+    drops = keep_rhythm(ordered, session_posts)
     if not cursor:
         drops = splice_promoted(drops, await fetch_promoted(db, pool_query, now))
     formatted_drops = await batch_format_drops(drops, current_user_id, db)

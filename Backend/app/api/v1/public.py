@@ -10,7 +10,7 @@ from app.database import get_database
 from app.api.v1.drops import (
     batch_format_drops, live_filter, _viewer_key, _none_list, _seen_drop_ids, _fetch_for_you, _recycled_page, RECYCLE_PREFIX,
 )
-from app.utils import taste
+from app.utils import ranker, taste
 from app.utils.content_mode import SAFE_FILTER
 from app.utils.feed_mix import fetch_mixed, not_promoted, fetch_promoted, splice_promoted, fetch_showcase, splice_showcase
 from app.tasks import scheduled_publisher
@@ -55,6 +55,7 @@ async def public_feed(
     # A guest with a device id gets the same feed as a member: nothing they've seen comes back,
     # and it leans toward what they watch (drops.py, utils/taste.py).
     viewer_key = _viewer_key(None, x_device_id)
+    ranked = ranker.enabled(viewer_key)
     recycling = bool(cursor and cursor.startswith(RECYCLE_PREFIX))
     viewer_taste, seen = await asyncio.gather(
         taste.load(db, viewer_key),
@@ -64,7 +65,7 @@ async def public_feed(
         page, next_cursor, has_more = await _recycled_page(db, viewer_key, stream, limit, cursor)
     else:
         fresh = {"$and": [stream, {"_id": {"$nin": seen}}]} if seen else stream
-        page, next_cursor, has_more = await _fetch_for_you(db, fresh, limit, cursor, country, viewer_taste)
+        page, next_cursor, has_more = await _fetch_for_you(db, fresh, limit, cursor, country, viewer_taste, ranked)
         if not has_more and seen:
             if page:
                 next_cursor, has_more = RECYCLE_PREFIX, True

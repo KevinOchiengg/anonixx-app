@@ -792,3 +792,27 @@ async def my_scopes(admin_id: str = Depends(require_admin), db=Depends(get_datab
     sup = is_super_admin_user(u or {})
     return {"role": "super_admin" if sup else (u or {}).get("admin_role") or "admin",
             "scopes": sorted(admin_scopes(u or {})), "roles": {k: sorted(v) for k, v in ADMIN_ROLES.items()}}
+
+
+@router.get("/admin/feed-ab", summary="New feed ranker vs the old one: watch time and return days (super admin)")
+async def feed_ab(
+    days: int = Query(7, ge=1, le=90),
+    admin_id: str = Depends(require_super_admin),
+    db=Depends(get_database),
+):
+    since = (_now() - timedelta(days=days)).strftime("%Y-%m-%d")
+    rows = await db["feed_ab"].aggregate([
+        {"$match": {"day": {"$gte": since}}},
+        {"$group": {"_id": {"b": "$b", "v": "$v"}, "ms": {"$sum": "$ms"}, "n": {"$sum": "$n"}, "days": {"$sum": 1}}},
+        {"$group": {"_id": "$_id.b", "viewers": {"$sum": 1}, "ms": {"$sum": "$ms"}, "views": {"$sum": "$n"}, "viewer_days": {"$sum": "$days"}}},
+    ]).to_list(None)
+    groups = {}
+    for r in rows:
+        vd = r["viewer_days"] or 1
+        groups["new" if r["_id"] == 1 else "old"] = {
+            "viewers": r["viewers"],
+            "minutes_per_viewer_day": round(r["ms"] / 60000 / vd, 2),
+            "drops_per_viewer_day": round(r["views"] / vd, 1),
+            "active_days_per_viewer": round(vd / r["viewers"], 2),
+        }
+    return {"days": days, "groups": groups}

@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     DEBUG: bool = True
     API_V1_PREFIX: str = "/api/v1"
+    FEED_RANKER: str = "ab"   # "off", "ab" (half of viewers) or "on"; see utils/ranker.py
 
     # CLOUDFLARE R2 — S3-compatible object storage, no content-policy scanning.
     R2_ACCOUNT_ID: str = ""
