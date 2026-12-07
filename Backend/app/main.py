@@ -76,7 +76,7 @@ async def _ensure_indexes():
         await db["drop_views"].create_index(
             [("drop_id", 1), ("user_id", 1)], unique=True, background=True
         )
-        # One user's views/reactions/likes, for the admin Taste panel.
+        # One viewer's views, newest first (what they've already seen).
         await db["drop_views"].create_index([("user_id", 1), ("viewed_at", -1)], background=True)
         await db["drop_views"].create_index([("viewed_at", -1)], background=True)
         from app.utils.ranker import ensure_indexes as ranker_indexes
