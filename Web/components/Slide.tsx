@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { splitHook } from "@/lib/captionHook";
 import { appendSegs, hasMarks, Marks, parseMarks, plainOf, sliceSegs } from "@/lib/captionMarks";
-import { api, API_URL, compact, getDeviceId, getToken, type Post, type Sound } from "@/lib/api";
+import { api, API_URL, compact, getDeviceId, getToken, type Post } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useRouter } from "next/navigation";
 import AuthorAvatar from "./AuthorAvatar";
@@ -29,7 +29,6 @@ type Props = {
   active: boolean;
   near: boolean;
   muted: boolean;
-  sounds?: Sound[];
   headline?: boolean;
   onToggleMute: () => void;
   onGate: (message: string) => void;
@@ -68,10 +67,6 @@ function hash(id: string) {
   return h;
 }
 
-function pickSound(sounds: Sound[] | undefined, post: Post): Sound | null {
-  if (!sounds?.length) return null;
-  return sounds[hash(post.id) % sounds.length];
-}
 
 
 const LONG_PRESS_MS = 450;
@@ -80,7 +75,7 @@ const LONG_PRESS_SLOP = 10;
 const GUEST_PREVIEW_SECONDS = 9;
 
 export default function Slide({
-  post, index, active, near, muted, sounds, headline,
+  post, index, active, near, muted, headline,
   onToggleMute, onGate, onShare, onPatch, onComments, onLinkUp, onProfile, onReport, onToast,
   speed, onSpeed, clear, onClear, onCopyLink, onNotInterested,
 }: Props) {
@@ -180,9 +175,9 @@ export default function Slide({
   // Text-only confessions (not polls) get the confession card: category, headline, facts, one action.
   const card = textSlide && !post.poll;
   const category = categoryOf(post);
-  // A track picked in the Post Studio wins; text slides otherwise get one from the library.
+  // The drop's track: picked by the poster, or matched to its words when it was posted.
   const chosen = post.sound && !audioSrc && !mature ? post.sound : null;
-  const ambient = chosen || (textSlide && !mature ? pickSound(sounds, post) : null);
+  const ambient = chosen;
   const muteClip = Boolean(chosen?.mute_original);
   // Caption: a serif hook (up to two lines) and body, three lines in all, the last ending in "… more".
   // What fits is measured from a hidden copy before paint.

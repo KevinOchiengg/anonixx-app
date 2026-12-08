@@ -20,6 +20,7 @@ import {
 } from 'lucide-react-native';
 import * as VideoThumbnails from 'expo-video-thumbnails';
 import { useAudioPlayer } from 'expo-audio';
+import SoundPick, { NO_CHOICE, soundFields } from '../../components/drops/SoundPick';
 import VideoEditorModal from '../../components/compose/VideoEditorModal';
 import { defaultEdit, isMeaningful, withoutEmptyText } from '../../utils/videoEdit';
 import { streamEnabled, uploadToStream, queueDrop, STREAM_DIRECT_MAX_BYTES } from '../../utils/streamVideo';
@@ -315,6 +316,9 @@ export default function DropsComposeScreen({ navigation, route }) {
   // ── Spotlight (admin) — a track over the post, pin/boost, publish later ──
   const [sounds, setSounds] = useState([]);
   const [soundId, setSoundId] = useState('');
+  const [soundTouched, setSoundTouched] = useState(false);
+  const [suggested, setSuggested] = useState([]);
+  const [userSound, setUserSound] = useState(NO_CHOICE);
   const [muteOriginal, setMuteOriginal] = useState(false);
   const [hearingId, setHearingId] = useState('');
   const [promo, setPromo] = useState('');            // '' | 'pin' | 'boost'
@@ -569,6 +573,30 @@ export default function DropsComposeScreen({ navigation, route }) {
   }, [activeSheet, sounds.length]);
   useEffect(() => { if (activeSheet !== 'spotlight' && activeSheet !== 'sound' && hearingId) { soundPlayer.pause(); setHearingId(''); } }, [activeSheet]);
 
+  // Admins: the track that fits the words is pre-selected (until they pick one) with two alternatives.
+  const soundTouchedRef = useRef(soundTouched);
+  soundTouchedRef.current = soundTouched;
+  useEffect(() => {
+    const body = text.trim();
+    if (!isAdmin || format === 'voice' || body.length < 12) return undefined;
+    const t = setTimeout(async () => {
+      try {
+        const token = await AsyncStorage.getItem('token');
+        const res = await fetch(`${API_BASE_URL}/api/v1/sounds/match`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          body: JSON.stringify({ text: body, kind: 'confession' }),
+        });
+        if (!res.ok) return;
+        const { sounds: fits } = await res.json();
+        setSuggested(fits || []);
+        if (!soundTouchedRef.current) setSoundId(fits?.[0]?.id || '');
+      } catch { /* keep the current pick */ }
+    }, 900);
+    return () => clearTimeout(t);
+  }, [text, isAdmin, format]);
+  const pickSound = useCallback((id) => { setSoundTouched(true); setSoundId(id); }, []);
+
   const hear = useCallback((snd) => {
     if (hearingId === snd.id) { soundPlayer.pause(); setHearingId(''); return; }
     soundPlayer.replace({ uri: snd.url });
@@ -690,7 +718,9 @@ export default function DropsComposeScreen({ navigation, route }) {
               } : {})),
         ...(coverUrl ? { cover_url: coverUrl } : {}),
         // Spotlight (admin only; the server ignores these from anyone else)
-        ...(soundId && format !== 'voice' ? { sound_id: soundId, ...(isAdmin ? { sound_mute_original: isVideo && muteOriginal } : {}) } : {}),
+        ...(isAdmin
+          ? (soundId && format !== 'voice' ? { sound_id: soundId, sound_auto: !soundTouched, sound_mute_original: isVideo && muteOriginal } : {})
+          : soundFields(userSound)),
         ...(isSuperAdmin && promo ? { promo_kind: promo, promo_hours: promoHours } : {}),
         // Link back to the feed post that inspired this drop, if any.
         ...(inspiredByPostId ? { inspired_by_post_id: inspiredByPostId } : {}),
@@ -949,6 +979,9 @@ export default function DropsComposeScreen({ navigation, route }) {
                   multiline
                   textAlignVertical="top"
                 />
+                <View style={s.plainSound}>
+                  <SoundPick text={text} kind="confession" value={userSound} onChange={setUserSound} />
+                </View>
               </View>
             ) : (
             <DropCardRenderer
@@ -1336,12 +1369,20 @@ export default function DropsComposeScreen({ navigation, route }) {
           <Text style={s.sectionSubLabel}>Make it stop the scroll.</Text>
 
           <Text style={s.spotLabel}>Sound</Text>
+          {suggested.length > 1 && (
+            <View style={s.spotChips}>
+              <Text style={s.spotHint}>Fits these words</Text>
+              {suggested.map((snd) => (
+                <SpotChip key={snd.id} label={snd.title} on={soundId === snd.id} onPress={() => pickSound(snd.id)} />
+              ))}
+            </View>
+          )}
           {sounds.length ? (
             <View style={s.spotChips}>
-              <SpotChip label="No sound" on={!soundId} onPress={() => setSoundId('')} />
+              <SpotChip label="No sound" on={!soundId} onPress={() => pickSound('')} />
               {sounds.map((snd) => (
                 <View key={snd.id} style={s.spotSoundRow}>
-                  <SpotChip label={snd.title} on={soundId === snd.id} onPress={() => setSoundId(snd.id)} />
+                  <SpotChip label={snd.title} on={soundId === snd.id} onPress={() => pickSound(snd.id)} />
                   <TouchableOpacity onPress={() => hear(snd)} hitSlop={HIT_SLOP}>
                     <Text style={s.spotListen}>{hearingId === snd.id ? 'stop' : 'listen'}</Text>
                   </TouchableOpacity>
@@ -1458,6 +1499,7 @@ const SpotChip = ({ label, on, onPress, disabled }) => (
 // ─── Styles ────────────────────────────────────────────────────
 const s = StyleSheet.create({
   plainCard: { overflow: 'hidden', borderRadius: RADIUS.lg, borderWidth: 1, borderColor: alpha(T.primary, 0.28), backgroundColor: T.surfaceDark, padding: rp(16) },
+  plainSound: { marginTop: SPACING.sm },
   plainInput: { minHeight: rs(150), color: T.text, fontFamily: 'PlayfairDisplay-Italic', fontSize: FONT.lg, lineHeight: rf(28) },
   spotLabel: { fontSize: FONT.sm, fontWeight: '800', color: T.text, marginTop: rp(14), marginBottom: rp(8) },
   spotChips: { flexDirection: 'row', flexWrap: 'wrap', gap: rp(8), marginBottom: rp(8) },

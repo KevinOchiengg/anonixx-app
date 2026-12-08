@@ -166,3 +166,6 @@
 .ps-marks button { width: 34px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-alt); color: var(--fg); font: inherit; cursor: pointer; }
 .ps-marks button:hover { border-color: var(--rose); }
 .ps-marks small { color: var(--muted); font-size: 12px; }
+.ps-suggest { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.ps-suggest .ps-btn { padding: 6px 12px; font-size: 13px; }
+.ps-btn.on { border-color: var(--rose); color: var(--rose); }

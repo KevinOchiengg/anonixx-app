@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { api, API_URL, getDeviceId, getToken, loadMoreClient, type FeedAd, type Post, type Sound } from "@/lib/api";
+import { api, API_URL, getDeviceId, getToken, loadMoreClient, type FeedAd, type Post } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import Slide from "./Slide";
 import AdSlot from "./AdSlot";
@@ -138,12 +138,10 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [first, setFirst] = useState<"idle" | "loading" | "failed">(initialPosts.length ? "idle" : "loading");
-  const [sounds, setSounds] = useState<Sound[]>([]);
 
 
   useEffect(() => {
     if (!ready) return;
-    api<{ sounds?: Sound[] }>("/sounds").then((r) => setSounds(r.sounds || [])).catch(() => {});
     livesApi.promoted().then((r) => setLives(r.lives)).catch(() => {});
   }, [ready, user]);
 
@@ -707,7 +705,6 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
                 active={active === i}
                 near={Math.abs(active - i) <= 1}
                 muted={muted}
-                sounds={sounds}
                 headline={it.first}
                 onToggleMute={() => setMuted((m) => !m)}
                 onGate={setGate}

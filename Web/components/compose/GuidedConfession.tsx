@@ -11,6 +11,7 @@ import { FRESH_FOR_WHEN, MEET_WHEN, WANTS, type DraftAnswers } from "@/lib/hooku
 import AgeGate from "../AgeGate";
 import { ConfessionPreview } from "../ConfessionCard";
 import { linkUpFacts } from "@/lib/confession";
+import SoundPick, { NO_CHOICE, soundFields, type SoundChoice } from "./SoundPick";
 
 export const GUIDED_SAVE_KEY = "anonixx.drops.guided.v1";
 // The poster's own age, remembered after their first hookup post so it's filled in next time.
@@ -87,6 +88,7 @@ function Section({ n, title, sub, done, optional, children }: { n?: number; titl
 
 export default function GuidedConfession({ onBack }: { onBack: () => void }) {
   const { user, refresh } = useAuth();
+  const [sound, setSound] = useState<SoundChoice>(NO_CHOICE);
   const router = useRouter();
   const [a, setA] = useState<Answers>(EMPTY);
   const [ready, setReady] = useState(false);
@@ -164,6 +166,7 @@ export default function GuidedConfession({ onBack }: { onBack: () => void }) {
           },
           mood_tag: "longing",
           publisher_opt_in: false,
+          ...soundFields(sound),
         },
       });
       try { localStorage.removeItem(SAVE_KEY); localStorage.setItem(MY_AGE_KEY, a.age); } catch { /* ignore */ }
@@ -259,6 +262,8 @@ export default function GuidedConfession({ onBack }: { onBack: () => void }) {
           <span className="hk-hint" style={{ justifySelf: "end" }}>{MAX - text.length}</span>
         </div>
       </Section>
+
+      <SoundPick text={text} kind="hookup" value={sound} onChange={setSound} />
 
       <p className="cc-kicker">live preview</p>
       <ConfessionPreview category="linkup" text={text} facts={previewFacts} placeholder="Your words show up here as you type." />

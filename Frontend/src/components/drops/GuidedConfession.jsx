@@ -1,5 +1,5 @@
 /** Guided hookup composer, one screen: four short sections for the card, the confession in
- * their own words, then the live preview and Drop. The server picks the sound.
+ * their own words, the sound that fits them, then the live preview and Drop.
  * Progress is saved as it changes. Posts via POST /drops (kind="hookup") with all the usual checks. */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -19,6 +19,7 @@ import { countryHeader } from '../../utils/country';
 import { fetchBalance } from '../../store/slices/coinsSlice';
 import { WANTS, MEET_WHEN, FRESH_FOR_WHEN } from '../../utils/hookupDraft';
 import AgeGate from './AgeGate';
+import SoundPick, { NO_CHOICE, soundFields } from './SoundPick';
 import { ConfessionPreview, linkUpFacts, alpha } from '../feed/ConfessionCard';
 import T from '../../utils/theme';
 import { backToMain } from '../../utils/backToMain';
@@ -153,6 +154,7 @@ export default function GuidedConfession({ navigation, onBack }) {
   const set = (patch) => setA((cur) => ({ ...cur, ...patch }));
 
   const [text, setText] = useState('');
+  const [sound, setSound] = useState(NO_CHOICE);
   const [posting, setPosting] = useState(false);
   const [ageGate, setAgeGate] = useState(false);
 
@@ -228,6 +230,7 @@ export default function GuidedConfession({ navigation, onBack }) {
         mood_tag: 'longing',
         font_style: 'classic',
         publisher_opt_in: false,
+        ...soundFields(sound),
       });
       if (res.status === 403 && isAgeGate(data)) { setAgeGate(true); return; }
       if (res.status === 402) {
@@ -244,7 +247,7 @@ export default function GuidedConfession({ navigation, onBack }) {
     } finally {
       setPosting(false);
     }
-  }, [a, text, problem, dispatch, navigation, showToast]);
+  }, [a, text, problem, sound, dispatch, navigation, showToast]);
 
   // ── Form ────────────────────────────────────────────────────
   const aboutDone = !problem;
@@ -314,6 +317,8 @@ export default function GuidedConfession({ navigation, onBack }) {
             <Text style={[s.counter, { alignSelf: 'flex-end' }]}>{MAX_CHARS - text.length}</Text>
           </View>
         </Section>
+
+        <SoundPick text={text} kind="hookup" value={sound} onChange={setSound} />
 
         {/* Live preview: the feed card as it will look, with their words as they type. */}
         <Text style={s.previewKicker}>live preview</Text>

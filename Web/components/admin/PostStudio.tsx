@@ -115,6 +115,8 @@ export default function PostStudio() {
   const [coverAt, setCoverAt] = useState<number | null>(null);
   const [sounds, setSounds] = useState<Sound[]>([]);
   const [soundId, setSoundId] = useState("");
+  const [soundTouched, setSoundTouched] = useState(false);
+  const [suggested, setSuggested] = useState<Sound[]>([]);
   const [muteOriginal, setMuteOriginal] = useState(false);
   const [hearing, setHearing] = useState(false);
   const [promo, setPromo] = useState<"" | "pin" | "boost">("");
@@ -151,6 +153,19 @@ export default function PostStudio() {
     return () => audio.current?.pause();
   }, []);
   const sound = sounds.find((s) => s.id === soundId) || null;
+  const touchedRef = useRef(soundTouched);
+  touchedRef.current = soundTouched;
+  useEffect(() => {
+    const body = text.trim();
+    if (format === "voice" || body.length < 12) return;
+    const t = window.setTimeout(() => {
+      api<{ sounds: Sound[] }>("/sounds/match", { body: { text: body, kind: "confession" } })
+        .then((r) => { setSuggested(r.sounds); if (!touchedRef.current) setSoundId(r.sounds[0]?.id || ""); })
+        .catch(() => {});
+    }, 900);
+    return () => window.clearTimeout(t);
+  }, [text, format]);
+  const pickSound = (id: string) => { audio.current?.pause(); setHearing(false); setSoundTouched(true); setSoundId(id); };
 
   function hear() {
     if (!sound) return;
@@ -355,7 +370,7 @@ export default function PostStudio() {
           sensitivity: mature ? "mature" : "general",
           ...(format === "video" && guestPreview ? { guest_preview: true } : {}),
           publisher_opt_in: share,
-          ...(sound && format !== "voice" ? { sound_id: sound.id, sound_mute_original: format === "video" && muteOriginal } : {}),
+          ...(sound && format !== "voice" ? { sound_id: sound.id, sound_auto: !soundTouched, sound_mute_original: format === "video" && muteOriginal } : {}),
           ...(isSuper && promo ? { promo_kind: promo, promo_hours: promoHours } : {}),
           ...m,
       });
@@ -707,11 +722,16 @@ export default function PostStudio() {
                 <b>Sound</b>
                 {sounds.length ? (
                   <div className="ps-spot-ctl">
-                    <select value={soundId} onChange={(e) => { audio.current?.pause(); setHearing(false); setSoundId(e.target.value); }} aria-label="Sound">
-                      <option value="">{format === "text" ? "Auto (random)" : "No sound"}</option>
+                    <select value={soundId} onChange={(e) => pickSound(e.target.value)} aria-label="Sound">
+                      <option value="">No sound</option>
                       {sounds.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
                     </select>
                     {sound ? <button type="button" className="ps-btn" onClick={hear}>{hearing ? "Stop" : "Listen"}</button> : null}
+                    {suggested.length > 1 ? (
+                      <span className="ps-suggest">Fits:{suggested.map((s) => (
+                        <button key={s.id} type="button" className={`ps-btn${s.id === soundId ? " on" : ""}`} onClick={() => pickSound(s.id)}>{s.title}</button>
+                      ))}</span>
+                    ) : null}
                     {sound && format === "video" ? (
                       <label className="ps-check-inline"><input type="checkbox" checked={muteOriginal} onChange={(e) => setMuteOriginal(e.target.checked)} /> Replace the video&apos;s own audio</label>
                     ) : null}

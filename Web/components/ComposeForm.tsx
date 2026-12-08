@@ -5,6 +5,7 @@ import { api, COST } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import AppShell from "./AppShell";
 import GuidedConfession, { GUIDED_SAVE_KEY } from "./compose/GuidedConfession";
+import SoundPick, { NO_CHOICE, soundFields, type SoundChoice } from "./compose/SoundPick";
 import { MessageSquareLock, VenusAndMars } from "lucide-react";
 
 const MAX = 900;
@@ -18,6 +19,7 @@ function Inner() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const [sound, setSound] = useState<SoundChoice>(NO_CHOICE);
   const area = useRef<HTMLTextAreaElement>(null);
   const draftReady = useRef(false);
 
@@ -62,7 +64,7 @@ function Inner() {
       await api("/drops", {
         body: {
           kind: "confession", confession: body, intent: "skeleton-in-the-closet", mood_tag: "untold",
-          sensitivity: "general", publisher_opt_in: false,
+          sensitivity: "general", publisher_opt_in: false, ...soundFields(sound),
         },
       });
       try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
@@ -138,6 +140,7 @@ function Inner() {
         </div>
       </div>
 
+      <SoundPick text={text} kind="confession" value={sound} onChange={setSound} />
       <div className={`cx-count${left <= 20 ? (left <= 0 ? " bad" : " warn") : ""}`}>{left}</div>
       {error ? <div className="err">{error}</div> : null}
 

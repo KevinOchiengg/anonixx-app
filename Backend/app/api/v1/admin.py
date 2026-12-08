@@ -9,7 +9,7 @@ from app.database import get_database
 from app.dependencies import require_admin, require_super_admin, is_super_admin_user
 from app.utils.coin_service import credit_coins
 from app.api.v1.drops import PROMO_KINDS, PROMO_HOURS, country_changes, drop_country
-from app.utils import stream
+from app.utils import sound_match, stream
 
 from app.dependencies import require_scope
 from app.utils.audit import audit
@@ -556,6 +556,7 @@ async def edit_admin_drop(
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Voice posts already have their own audio")
         if not data.sound_id:
             unset["sound"] = ""
+            extra["sound_off"] = True
         else:
             try:
                 snd = await db["sounds"].find_one({"_id": ObjectId(data.sound_id), "active": True})
@@ -563,10 +564,9 @@ async def edit_admin_drop(
                 snd = None
             if not snd:
                 raise HTTPException(status.HTTP_400_BAD_REQUEST, "That sound isn't available any more. Pick another.")
-            extra["sound"] = {
-                "id": str(snd["_id"]), "title": snd.get("title", ""), "url": snd.get("url", ""),
-                "mute_original": bool(data.sound_mute_original) and drop.get("media_type") == "video",
-            }
+            extra["sound"] = sound_match.as_drop_sound(
+                snd, auto=False, mute_original=bool(data.sound_mute_original) and drop.get("media_type") == "video")
+            extra["sound_off"] = False
 
     await db["drops"].update_one(
         {"_id": oid},

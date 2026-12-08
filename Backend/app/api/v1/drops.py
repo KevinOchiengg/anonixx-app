@@ -26,7 +26,7 @@ from app.services.confession_writer import MONEY as CLARITY_MONEY
 from app.utils.content_mode import classify_sensitivity, mature_allowed, apply_content_mode, socials_safe
 from app.utils.fingerprint import fingerprint_hash
 from app.utils.feed_mix import fetch_mixed, keep_rhythm, reslot, not_promoted, fetch_promoted, splice_promoted
-from app.utils import ranker, taste
+from app.utils import ranker, sound_match, taste
 from app.tasks import scheduled_publisher
 from app.utils import stream
 from app.utils.countries import country_from_header, known_country
@@ -226,6 +226,13 @@ def hookup_place(hookup: Optional[dict], user: Optional[dict], x_country: Option
     return {"country": country, "county": None, "sub_county": None, "estate": None} if country else None
 
 
+def sound_text(confession: Optional[str], hookup: Optional[dict]) -> str:
+    """The words a drop's sound is matched to: the confession, else the hookup's own answers."""
+    if confession and confession.strip():
+        return confession
+    return " ".join(str(v) for v in (hookup or {}).values() if isinstance(v, str))
+
+
 def clean_hookup(h: "HookupDetails") -> dict:
     if h.age < 18 or h.age > 99:
         raise HTTPException(status_code=400, detail="You must be 18 or older to post a hookup confession.")
@@ -365,9 +372,11 @@ class CreateDropRequest(BaseModel):
     preview_seconds: Optional[int] = None
     # Admin video drops: guests watch the first GUEST_PREVIEW_SECONDS, then sign up to keep watching.
     guest_preview: bool = False
-    # Admin-only extras for official drops: a track from the Sounds library
-    # played over the post, and a pin/boost that lifts it in the feed.
+    # A track from the Sounds library played over the post (picked by the poster, or matched to the
+    # words when left empty; sound_off = the poster chose none), and an admin pin/boost.
     sound_id: Optional[str] = None
+    sound_auto: bool = False                     # the composer's automatic pick, left as it was
+    sound_off: bool = False
     sound_mute_original: bool = False            # video drops: play the track instead of the clip's own audio
     promo_kind: Optional[str] = None             # "pin" | "boost"
     promo_hours: Optional[int] = None
@@ -783,18 +792,14 @@ async def create_drop(
             sound_doc = None
         if not sound_doc:
             raise HTTPException(status_code=400, detail="That sound isn't available any more. Pick another.")
-        sound = {
-            "id": str(sound_doc["_id"]),
-            "title": sound_doc.get("title", ""),
-            "url": sound_doc.get("url", ""),
-            "mute_original": bool(data.sound_mute_original) and data.media_type == "video",
-        }
-    elif kind in ("confession", "hookup") and not is_admin_drop and not data.media_url and not images_data and not poll_data:
-        # Text confessions and hookups get a track from the library, picked at random.
-        picked = await db["sounds"].aggregate([{"$match": {"active": True}}, {"$sample": {"size": 1}}]).to_list(1)
+        sound = sound_match.as_drop_sound(sound_doc, auto=bool(data.sound_auto),
+                                          mute_original=bool(data.sound_mute_original) and data.media_type == "video")
+    elif (not data.sound_off and kind in ("confession", "hookup") and not is_admin_drop
+          and not data.media_url and not images_data and not poll_data):
+        # Text confessions and hookups get the track that fits what they say.
+        picked, _ = await sound_match.best(db, sound_text(data.confession, hookup_data), kind)
         if picked:
-            sound = {"id": str(picked[0]["_id"]), "title": picked[0].get("title", ""),
-                     "url": picked[0].get("url", ""), "mute_original": False}
+            sound = sound_match.as_drop_sound(picked, auto=True)
 
     promo_until = None
     if is_admin_drop:
@@ -862,6 +867,7 @@ async def create_drop(
         "paywall": paywall_doc,
         "guest_preview": bool(data.guest_preview and is_admin_drop and data.media_type == "video"),
         "sound": sound,
+        "sound_off": bool(data.sound_off) and not sound,
         "promo_kind": data.promo_kind if promo_until else None,
         "promo_until": promo_until,
         "reaction_counts": {r: 0 for r in VALID_REACTIONS},

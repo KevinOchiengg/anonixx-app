@@ -81,6 +81,8 @@ async def _ensure_indexes():
         await db["drop_views"].create_index([("viewed_at", -1)], background=True)
         from app.utils.ranker import ensure_indexes as ranker_indexes
         await ranker_indexes(db)
+        from app.utils.sound_match import ensure_indexes as sound_match_indexes
+        await sound_match_indexes(db)
         await db["drop_reactions"].create_index([("reactor_id", 1), ("updated_at", -1)], background=True)
         await db["drops"].create_index([("liked_by", 1)], background=True)
         await db["drop_messages"].create_index(
