@@ -6,6 +6,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **NEVER use git worktrees or create isolated branches for this project.** Always work directly on the current branch (usually `main`). The developer needs to see changes in real time without merging steps. Do not use `isolation: "worktree"` when spawning agents. Make edits directly to the files in the working directory.
 
+## Working rules
+
+The founder's standing rules for every task on Anonixx. They are updated as we go.
+
+1. **Ask first.** Before every task, however small, ask any questions you have.
+2. **Flag what's missing.** Before starting, point out anything the request or instructions haven't thought about.
+3. **Industry-standard code.** Clean, conventional and maintainable.
+4. **Challenge, don't just agree.** Say honestly whether an idea makes sense, and push back when it doesn't.
+5. **Ask for data.** If more data would give a better result, ask for it.
+6. **Proven features.** Stick to ideas and features that have already succeeded in the market.
+7. **Canva-level design.** Use Canva's design techniques as the reference for every design.
+
 ## Brand
 
 Before creating anything user-facing (copy, UI, design, marketing, official drops), use the `anonixx_brand_guidelines_skill` skill (`.claude/skills/anonixx_brand_guidelines_skill/`). When the founder asks for something that breaks it, follow the request and update the guidelines.
