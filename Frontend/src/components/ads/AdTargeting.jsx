@@ -1,6 +1,6 @@
 /** Where (countries, counties/states, cities), interests and time of day for an ad, with a live
- * estimate of how many people match. Used by Create Ad and the admin ad editor.
- * Web twin: Web/components/ads/AdTargeting.tsx. Backend: ads.py /ads/places, /ads/estimate. */
+ * estimate of how many people match. Used by the Ads Manager and the admin ad editor.
+ * Web twin: Web/components/ads/AdTargeting.tsx. Backend: /places and /estimate under `base`. */
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Minus, Plus, X } from 'lucide-react-native';
@@ -54,7 +54,7 @@ function HourStepper({ label, value, onChange }) {
   );
 }
 
-export default function AdTargeting({ value, onChange, interests, extra, onEstimate, children }) {
+export default function AdTargeting({ value, onChange, interests, extra, onEstimate, children, base = '/ads' }) {
   const [q, setQ] = useState('');
   const [focused, setFocused] = useState(false);
   const [hits, setHits] = useState([]);
@@ -65,7 +65,7 @@ export default function AdTargeting({ value, onChange, interests, extra, onEstim
   useEffect(() => {
     if (!focused) return undefined;
     const t = setTimeout(() => {
-      adsCall(`/ads/places?q=${encodeURIComponent(q.trim())}`).then((r) => setHits(r.places || [])).catch(() => setHits([]));
+      adsCall(`${base}/places?q=${encodeURIComponent(q.trim())}`).then((r) => setHits(r.places || [])).catch(() => setHits([]));
     }, 250);
     return () => clearTimeout(t);
   }, [q, focused]);
@@ -73,7 +73,7 @@ export default function AdTargeting({ value, onChange, interests, extra, onEstim
   const extraKey = JSON.stringify(extra || {});
   useEffect(() => {
     const t = setTimeout(() => {
-      adsCall('/ads/estimate', { body: { countries: value.countries, places: value.places, interests: value.interests, ...(extra || {}) } })
+      adsCall(`${base}/estimate`, { body: { countries: value.countries, places: value.places, interests: value.interests, ...(extra || {}) } })
         .then((r) => { setEst(r); onEstimate?.(r); })
         .catch(() => { setEst(null); onEstimate?.(null); });
     }, 400);

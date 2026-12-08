@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
-  IcDash, IcPost, IcUsers, IcPosts, IcShield, IcRefund, IcChat, IcMegaphone, IcMusic,
+  IcDash, IcPost, IcUsers, IcPosts, IcShield, IcRefund, IcChat, IcMegaphone, IcAdvertisers, IcMusic,
   IcMenu, IcBell, IcClose, IcEye, IcTrendUp, IcCoin, IcPulse, IcBot, IcList, IcKnock, IcLive, IcCaptions, IcSearch,
 } from "./adminicons";
 import { useKeepPlace } from "./keepPlace";
@@ -45,7 +45,8 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
       { href: "/admin/moderation", label: "Moderation", icon: <IcShield />, scope: "moderation" },
       { href: "/admin/refunds", label: "Refunds", icon: <IcRefund />, scope: "finance" },
       { href: "/admin/support", label: "Support", icon: <IcChat />, scope: "support" },
-      { href: "/admin/ads", label: "Ads", icon: <IcMegaphone />, scope: "content" },
+      { href: "/admin/ads", label: "Ads", icon: <IcMegaphone />, superOnly: true },
+      { href: "/admin/advertisers", label: "Advertisers", icon: <IcAdvertisers />, superOnly: true },
     ],
   },
   {

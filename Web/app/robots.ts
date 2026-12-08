@@ -28,6 +28,7 @@ export default function robots(): MetadataRoute.Robots {
           "/coins",
           "/premium",
           "/whatsapp",
+          "/ads-manager/receipt",
         ],
       },
     ],

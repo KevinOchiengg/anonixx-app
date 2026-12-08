@@ -1,5 +1,5 @@
-"""Main-feed ads, all run by Anonixx: "house" promos and "affiliate" offers (shop links that earn a
-commission, posted from the Post Studio). Members can't buy ads.
+"""Main-feed ads: Anonixx's "house" promos and "affiliate" offers (posted from the Post Studio), and
+"paid" campaigns that advertisers buy in the Ads Manager (ad_manager.py), charged per person reached.
 
 Matching: place, hours and platform filter; interests learned from what people do raise an ad's rank.
 Adult interests are never stored on anyone: those offers, and any ad aimed at interests the viewer
@@ -29,7 +29,8 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/ads", tags=["Feed Ads"])
 
 AD_MEDIA_TYPES = {"image", "video", "gif", "audio"}
-AD_TYPES       = {"house", "affiliate"}
+AD_TYPES       = {"house", "affiliate"}        # made by Anonixx admins
+FEED_TYPES     = AD_TYPES | {"paid"}
 PLATFORMS      = {"web", "app"}
 DAILY_CAP      = 3                    # times one person sees the same ad per day
 WEEKLY_CAP     = 6                    # and per week, so nobody tires of it
@@ -253,6 +254,8 @@ def _rank(ad: dict, interests: set, seen_today: set) -> float:
     score *= 1 + 0.25 * len(set(ad.get("interests") or []) & interests)
     if str(ad["_id"]) not in seen_today:
         score *= 1.2
+    if ad.get("ad_type") == "paid":
+        score *= 1.5                                        # advertisers paid for these views
     return score
 
 
@@ -297,7 +300,7 @@ async def list_active_ads(
         location.append({"places": {"$in": places}})
     query: dict = {
         "status": "approved",
-        "ad_type": {"$in": sorted(AD_TYPES)},
+        "ad_type": {"$in": sorted(FEED_TYPES)},
         "active": {"$ne": False},
         "$and": [
             {"$or": [{"expires_at": None}, {"expires_at": {"$gt": now}}]},
@@ -413,8 +416,28 @@ async def record_ad_event(
         return None
     if data.type in ("hide", "like") and await db["ad_events"].count_documents({"ad_id": ad_id, "viewer": viewer, "type": data.type}, limit=1):
         return None
+    if data.type == "seen":
+        await _bill_view(db, ad_id, viewer)
     await _log_event(db, ad_id, viewer, data.type, _taste_key(current_user_id, x_device_id))
     return None
+
+
+async def _bill_view(db, ad_id: str, viewer: Optional[str]) -> None:
+    """A paid campaign is charged once per person per day. When its budget is used up it finishes."""
+    ad = await db["feed_ads"].find_one({"_id": ObjectId(ad_id), "ad_type": "paid", "status": "approved"}, {"views_cap": 1, "created_by": 1})
+    if not ad:
+        return
+    if viewer and await db["ad_events"].count_documents(
+        {"ad_id": ad_id, "viewer": viewer, "type": "seen", "at": {"$gte": now_utc() - timedelta(days=1)}}, limit=1,
+    ):
+        return
+    done = await db["feed_ads"].find_one_and_update(
+        {"_id": ad["_id"], "status": "approved"}, {"$inc": {"views_billed": 1}}, return_document=ReturnDocument.AFTER,
+    )
+    if done and (done.get("views_billed") or 0) >= (done.get("views_cap") or 0):
+        await db["feed_ads"].update_one({"_id": ad["_id"], "status": "approved"}, {"$set": {"status": "finished", "ended_at": now_utc()}})
+        from app.api.v1.drops import send_push_notification
+        await send_push_notification(ad["created_by"], "Campaign finished", "Your budget is used up. See the results in Ads Manager.", db)
 
 
 async def _log_event(db, ad_id: str, viewer: Optional[str], kind: str, taste_key: Optional[str]) -> None:

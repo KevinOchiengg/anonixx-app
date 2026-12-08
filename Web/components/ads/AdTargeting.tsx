@@ -1,7 +1,7 @@
 "use client";
 // Where (countries, counties/states, cities), interests and time of day for an ad, with a live
-// estimate of how many people match. Used by Create Ad and the admin ad editor. App twin:
-// Frontend/src/components/ads/AdTargeting.jsx. Backend: ads.py /ads/places, /ads/estimate.
+// estimate of how many people match. Used by the Ads Manager and the admin ad editor. App twin:
+// Frontend/src/components/ads/AdTargeting.jsx. Backend: /places and /estimate under `base`.
 import { useEffect, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { api } from "@/lib/api";
@@ -50,13 +50,14 @@ export const targetingBody = (t: Targeting) => ({
   countries: t.countries, places: t.places, interests: t.interests, hours_start: t.hoursStart, hours_end: t.hoursEnd,
 });
 
-export default function AdTargeting({ value, onChange, interests, extra, onEstimate, children }: {
+export default function AdTargeting({ value, onChange, interests, extra, onEstimate, children, base = "/ads" }: {
   value: Targeting;
   onChange: (t: Targeting) => void;
   interests: Interest[];
   extra?: EstimateExtra;
   onEstimate?: (e: Estimate) => void;
   children?: ReactNode;
+  base?: string;
 }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Place[]>([]);
@@ -68,7 +69,7 @@ export default function AdTargeting({ value, onChange, interests, extra, onEstim
   useEffect(() => {
     if (!open) return;
     const t = setTimeout(() => {
-      api<{ places: Place[] }>(`/ads/places?q=${encodeURIComponent(q.trim())}`).then((r) => setHits(r.places)).catch(() => setHits([]));
+      api<{ places: Place[] }>(`${base}/places?q=${encodeURIComponent(q.trim())}`).then((r) => setHits(r.places)).catch(() => setHits([]));
     }, 250);
     return () => clearTimeout(t);
   }, [q, open]);
@@ -76,7 +77,7 @@ export default function AdTargeting({ value, onChange, interests, extra, onEstim
   const extraKey = JSON.stringify(extra || {});
   useEffect(() => {
     const t = setTimeout(() => {
-      api<{ people: number | null; too_narrow: boolean }>("/ads/estimate", {
+      api<{ people: number | null; too_narrow: boolean }>(`${base}/estimate`, {
         body: { countries: value.countries, places: value.places, interests: value.interests, ...(extra || {}) },
       }).then((r) => { setEst(r); onEstimate?.(r); }).catch(() => { setEst(null); onEstimate?.(null); });
     }, 400);

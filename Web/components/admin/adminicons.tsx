@@ -1,6 +1,6 @@
 // Admin dashboard icons. Lucide at stroke 2, the same family as the app and the rest of the site.
 import {
-  Activity, Bell, Bot, Captions, DoorOpen, Check, Coins, Eye, FileText, LayoutDashboard, List, Megaphone, Menu,
+  Activity, BadgeCheck, Bell, Bot, Captions, DoorOpen, Check, Coins, Eye, FileText, LayoutDashboard, List, Megaphone, Menu,
   MessagesSquare, Music, Radio, RotateCcw, Search, ShieldCheck, SquarePlus, TrendingUp, Users, X,
 } from "lucide-react";
 
@@ -14,6 +14,7 @@ export const IcShield = () => <ShieldCheck {...P} />;
 export const IcRefund = () => <RotateCcw {...P} />;
 export const IcChat = () => <MessagesSquare {...P} />;
 export const IcMegaphone = () => <Megaphone {...P} />;
+export const IcAdvertisers = () => <BadgeCheck {...P} />;
 export const IcMusic = () => <Music {...P} />;
 export const IcCaptions = () => <Captions {...P} />;
 export const IcSearch = () => <Search {...P} />;

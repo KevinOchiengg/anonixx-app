@@ -4,7 +4,6 @@ import Link from "next/link";
 import { api, API_URL, getDeviceId, getToken, loadMoreClient, type FeedAd, type Post } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import Slide from "./Slide";
-import AdSlot from "./AdSlot";
 import { LiveSlide } from "./FeedPromo";
 import { useMatureOk } from "@/lib/matureConsent";
 import { livesApi, type LiveCard } from "@/lib/lives";
@@ -24,7 +23,6 @@ import { SignupForm } from "./AuthForms";
 
 type Item =
   | { kind: "post"; post: Post; first: boolean; key?: string }
-  | { kind: "ad"; key: string }
   | { kind: "promo"; key: string; ad: FeedAd }
   | { kind: "live"; key: string; live: LiveCard }
   | { kind: "status" };
@@ -41,8 +39,11 @@ type AuthedFeed = {
 };
 
 const FEED_AD_EVERY = 9;
+// A like, save, share, comments or a long look at a drop is a moment of interest: an offer that fits
+// it may come right after, once MOMENT_GAP drops have passed since the last ad.
+const MOMENT_GAP = 4;
+const MOMENT_DWELL_MS = 8000;
 const LIVE_EVERY = 5;
-const ADSENSE_ON = Boolean(process.env.NEXT_PUBLIC_ADSENSE_CLIENT && process.env.NEXT_PUBLIC_ADSENSE_SLOT);
 const LOCATION_LABELS: Record<string, string> = { country: "Country", county: "Region", sub_county: "Area", estate: "Nearby" };
 const LOAD_AHEAD = 4;
 // Counts for the drop on screen (and the next two) refresh on arrival and while it stays up.
@@ -128,6 +129,13 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
   const [profileFor, setProfileFor] = useState<Post | null>(null);
   const [reportFor, setReportFor] = useState<Post | null>(null);
   const [ads, setAds] = useState<FeedAd[]>([]);
+  // Only the drop on screen counts, so an offer never lands behind the viewer.
+  const [moments, setMoments] = useState<Set<string>>(() => new Set());
+  const onScreen = useRef<string | null>(null);
+  const interested = useCallback((id: string) => {
+    if (id !== onScreen.current) return;
+    setMoments((cur) => (cur.has(id) ? cur : new Set(cur).add(id)));
+  }, []);
   const matureOk = useMatureOk();
   const [lives, setLives] = useState<LiveCard[]>([]);
   const scroller = useRef<HTMLDivElement>(null);
@@ -282,11 +290,13 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     const shown = new Map<string, number>();
     let lIdx = 0;
     let adDue = false;
+    let lastAd = 0;
     posts.forEach((post, i) => {
       out.push({ kind: "post", post, first: i === 0 });
       const n = i + 1;
       const next = posts[i + 1];
-      if (n % FEED_AD_EVERY === 0) adDue = true;
+      if (n - lastAd >= FEED_AD_EVERY) adDue = true;
+      const moment = !adDue && moments.has(post.id) && n - lastAd >= MOMENT_GAP;
       // Ads sit between calm posts: never next to mature, hookup or vulnerable ones. Adult offers may
       // follow a mature drop about the same thing, never a vulnerable one. A due ad waits for a fitting gap.
       const pair = [post, next];
@@ -297,15 +307,13 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
         lIdx++;
         out.push({ kind: "live", key: `live-${l.id}-${n}`, live: l });
       }
-      if (!adDue || !adultOk) return;
-      const a = pickAd(ads, post.ad_context || [], shown, calm);
+      if (!(adDue || moment) || !adultOk) return;
+      const a = pickAd(ads, post.ad_context || [], shown, calm, moment);
       if (a) {
         shown.set(a.id, (shown.get(a.id) || 0) + 1);
         adDue = false;
+        lastAd = n;
         out.push({ kind: "promo", key: `ad-${a.id}-${n}`, ad: a });
-      } else if (calm && ADSENSE_ON && !matureOk) {
-        adDue = false;
-        out.push({ kind: "ad", key: `adsense-${i}` });
       }
     });
     if (first !== "idle") out.push({ kind: "status" });
@@ -317,7 +325,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
       });
     }
     return out;
-  }, [posts, replay, ads, lives, first, user, ready, matureOk]);
+  }, [posts, replay, ads, lives, first, user, ready, moments]);
 
   useEffect(() => {
     if (!ready || user) { setJoinPrompt(false); setJoinOpen(false); return; }
@@ -341,6 +349,13 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
   // a quick skip, a long look, or a full watch.
   const dwell = useRef<{ id: string; at: number } | null>(null);
   const activeId = (() => { const it = items[active]; return it && it.kind === "post" ? it.post.id : null; })();
+  onScreen.current = activeId;
+
+  useEffect(() => {
+    if (!activeId) return;
+    const t = window.setTimeout(() => interested(activeId), MOMENT_DWELL_MS);
+    return () => window.clearTimeout(t);
+  }, [activeId, interested]);
   const backSnap = useRef({ posts, cursor, sessionPosts, activeId });
   backSnap.current = { posts, cursor, sessionPosts, activeId };
   useEffect(() => {
@@ -670,7 +685,6 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
 
         <div className={`scroller${joinOpen || joinPrompt ? " locked" : ""}`} ref={scroller}>
           {items.map((it, i) => {
-            if (it.kind === "ad") return <AdSlot key={it.key} index={i} />;
             if (it.kind === "promo") {
               return (
                 <AdDrop
@@ -710,9 +724,9 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
                 headline={it.first}
                 onToggleMute={() => setMuted((m) => !m)}
                 onGate={setGate}
-                onShare={share}
-                onPatch={patch}
-                onComments={setCommentsFor}
+                onShare={(p) => { interested(p.id); share(p); }}
+                onPatch={(id, p) => { if (p.is_liked || p.is_saved) interested(id); patch(id, p); }}
+                onComments={(p) => { interested(p.id); setCommentsFor(p); }}
                 onLinkUp={linkUp}
                 onProfile={openProfile}
                 onReport={setReportFor}

@@ -46,7 +46,7 @@ export default function AdPreview({ ad }) {
             ? (parts ? <><Text style={s.hook}>{parts.hook}{parts.rest ? '\n' : ''}</Text>{parts.rest}</> : ad.title)
             : <Text style={{ opacity: 0.5 }}>Your caption shows here</Text>}
         </Text>
-        <View style={s.tag}><Text style={s.tagText}>Ad</Text></View>
+        <View style={s.tag}><Text style={s.tagText}>Sponsored</Text></View>
         <View style={s.cta}>
           <Text style={s.ctaText} numberOfLines={1}>{(ad.cta || '').trim() || 'Check it out'}</Text>
           <ChevronRight size={14} color="#fff" />

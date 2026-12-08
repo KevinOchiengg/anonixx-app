@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ArrowLeft, Users, Flag, TrendingUp, Megaphone, AlertTriangle, FileText, MessageCircle, RotateCcw, Search, HeartHandshake } from 'lucide-react-native';
+import { ArrowLeft, BadgeCheck, Users, Flag, TrendingUp, Megaphone, AlertTriangle, FileText, MessageCircle, RotateCcw, Search, HeartHandshake } from 'lucide-react-native';
 
 import { rs, rf, rp, SPACING, FONT, RADIUS, HIT_SLOP } from '../../utils/responsive';
 import { useToast } from '../../components/ui/Toast';
@@ -178,13 +178,25 @@ export default function AdminDashboardScreen({ navigation }) {
           </View>
         </TouchableOpacity>
 
-        <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminAds')} activeOpacity={0.85}>
-          <Megaphone size={rs(20)} color={T.primary} />
-          <View style={{ flex: 1 }}>
-            <Text style={s.navCardTitle}>Feed ads</Text>
-            <Text style={s.navCardDesc}>Make, edit and track feed ads</Text>
-          </View>
-        </TouchableOpacity>
+        {role.is_super_admin ? (
+          <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminAds')} activeOpacity={0.85}>
+            <Megaphone size={rs(20)} color={T.primary} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.navCardTitle}>Feed ads</Text>
+              <Text style={s.navCardDesc}>Offers, earnings and feed ads</Text>
+            </View>
+          </TouchableOpacity>
+        ) : null}
+
+        {role.is_super_admin ? (
+          <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminAdvertisers')} activeOpacity={0.85}>
+            <BadgeCheck size={rs(20)} color={T.primary} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.navCardTitle}>Advertisers</Text>
+              <Text style={s.navCardDesc}>Verify advertisers, review paid ads, payments and refunds</Text>
+            </View>
+          </TouchableOpacity>
+        ) : null}
 
         <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminDeceptionReports')} activeOpacity={0.85}>
           <AlertTriangle size={rs(20)} color={T.primary} />

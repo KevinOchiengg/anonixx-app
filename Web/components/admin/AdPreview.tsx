@@ -39,7 +39,7 @@ export default function AdPreview({ ad }: { ad: PreviewAd }) {
         <p className="adp-cap">
           {ad.title ? (parts ? <><b>{parts.hook}</b>{parts.rest ? <><br />{parts.rest}</> : null}</> : ad.title) : <span className="adp-ph">Your caption shows here</span>}
         </p>
-        <span className="adp-tag">Ad</span>
+        <span className="adp-tag">Sponsored</span>
         <span className="adp-cta">{ad.cta?.trim() || "Check it out"}<ChevronRight aria-hidden /></span>
       </div>
     </div>

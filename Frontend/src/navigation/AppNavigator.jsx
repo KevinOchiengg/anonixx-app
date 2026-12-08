@@ -44,6 +44,8 @@ import AdminUsersScreen from '../screens/admin/AdminUsersScreen';
 import AdminModerationScreen from '../screens/admin/AdminModerationScreen';
 import AdminDeceptionReportsScreen from '../screens/admin/AdminDeceptionReportsScreen';
 import AdminAdsScreen from '../screens/admin/AdminAdsScreen';
+import AdminAdvertisersScreen from '../screens/admin/AdminAdvertisersScreen';
+import AdsManagerScreen from '../screens/ads/AdsManagerScreen';
 import AdminPostsScreen from '../screens/admin/AdminPostsScreen';
 import StudioScreen from '../screens/admin/studio/StudioScreen';
 import AdminLinkupsScreen from '../screens/admin/AdminLinkupsScreen';
@@ -83,6 +85,7 @@ const linking = {
       DropsCompose:          'drops/new',
       DropsRecord:           'drops/voice',
       DropsPublish:          'drops/publish',
+      AdsManager:            'ads-manager',
       // PayPal redirect deep links (used by InternationalPaymentSheet WebBrowser flow)
       // These are caught by WebBrowser.openAuthSessionAsync and don't need screen handlers
     },
@@ -185,6 +188,8 @@ export default function AppNavigator({ fontsReady }) {
         <Stack.Screen name="AdminModeration" component={withBackdrop(AdminModerationScreen)} />
         <Stack.Screen name="AdminDeceptionReports" component={withBackdrop(AdminDeceptionReportsScreen)} />
         <Stack.Screen name="AdminAds"        component={withBackdrop(AdminAdsScreen)} />
+        <Stack.Screen name="AdminAdvertisers" component={withBackdrop(AdminAdvertisersScreen)} />
+        <Stack.Screen name="AdsManager"      component={withBackdrop(AdsManagerScreen)} />
         <Stack.Screen name="AdminPosts"      component={withBackdrop(AdminPostsScreen)} />
         <Stack.Screen name="Studio"          component={withBackdrop(StudioScreen)} />
         <Stack.Screen name="AdminLinkups"    component={withBackdrop(AdminLinkupsScreen)} />

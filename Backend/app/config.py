@@ -64,6 +64,20 @@ class Settings(BaseSettings):
     STRIPE_SECRET_KEY: str = ""
     STRIPE_WEBHOOK_SECRET: str = ""
 
+    # ADS MANAGER (app/api/v1/ad_manager.py): advertisers pay Anonixx directly. Each method is off
+    # until its keys are set; bank transfer is on when BANK_DETAILS is set.
+    AD_PRICE_PER_1000_USD: float = 2.0
+    AD_MIN_BUDGET_USD: float = 10.0
+    USD_TO_KES: float = 130.0                # M-Pesa charges in KES at this rate
+    PAYSTACK_SECRET_KEY: str = ""
+    PAYSTACK_CURRENCY: str = "KES"           # the currency your Paystack account settles in
+    PAYSTACK_USD_RATE: float = 130.0         # units of PAYSTACK_CURRENCY per USD
+    PAYPAL_CLIENT_ID: str = ""
+    PAYPAL_SECRET: str = ""
+    PAYPAL_ENV: str = "sandbox"              # sandbox | live
+    BANK_DETAILS: str = ""                   # shown on bank invoices; empty turns bank transfer off
+    WEB_URL: str = "https://anonixx.com"
+
     # APPLE / GOOGLE — In-App Purchase validation (required for App Store + Play Store)
     APPLE_SHARED_SECRET: str = ""
     GOOGLE_PLAY_PACKAGE_NAME: str = "com.anonixx.app"

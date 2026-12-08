@@ -107,6 +107,10 @@ const sharePost = async (p) => {
 };
 
 const FEED_AD_FREQUENCY = 9;
+// A like, save, share, comments or a long look at a drop is a moment of interest: an offer that fits
+// it may come right after, once MOMENT_GAP drops have passed since the last ad. Same as the website.
+const MOMENT_GAP = 4;
+const MOMENT_DWELL_MS = 8000;
 const STATS_EVERY_MS = 15000;
 const STATS_AHEAD = 3;
 const TOUCH_GRACE_MS = 5000;   // the viewer's own like/save/comment wins over a refresh this long
@@ -1262,6 +1266,13 @@ export default function DropsSwipeScreen({ navigation, route }) {
   const [linkLock, setLinkLock] = useState(null);         // 'guest': an 18+ link waiting on sign-in
   const [linkedQueue, setLinkedQueue] = useState(null);   // search results, played before the feed
   const [feedAds, setFeedAds] = useState([]);
+  // Only the drop on screen counts, so an offer never lands behind the viewer.
+  const [moments, setMoments] = useState(() => new Set());
+  const onScreenRef = useRef(null);
+  const interested = useCallback((id) => {
+    if (id !== onScreenRef.current) return;
+    setMoments((cur) => (cur.has(id) ? cur : new Set(cur).add(id)));
+  }, []);
   const [promotedLives, setPromotedLives] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -1662,6 +1673,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
       const shown = new Map();
       let lIdx = 0;
       let adDue = false;
+      let lastAd = 0;
       base.forEach((p, i) => {
         out.push(p);
         const n = i + 1;
@@ -1670,21 +1682,31 @@ export default function DropsSwipeScreen({ navigation, route }) {
           lIdx++;
           out.push({ id: `live-${l.id}-${n}`, __live: l });
         }
-        if (n % FEED_AD_FREQUENCY === 0) adDue = true;
+        if (n - lastAd >= FEED_AD_FREQUENCY) adDue = true;
+        const moment = !adDue && moments.has(p.id) && n - lastAd >= MOMENT_GAP;
         // Ads sit between calm drops (never next to mature, hookup or vulnerable ones); adult offers may
         // follow a mature drop about the same thing, never a vulnerable one. Same as the website.
         const pair = [p, base[i + 1]];
-        if (!adDue || !feedAds.length || !pair.every(notVulnerable)) return;
-        const a = pickAd(feedAds, p.ad_context || [], shown, pair.every(calmForAds));
+        if (!(adDue || moment) || !feedAds.length || !pair.every(notVulnerable)) return;
+        const a = pickAd(feedAds, p.ad_context || [], shown, pair.every(calmForAds), moment);
         if (a) {
           shown.set(a.id, (shown.get(a.id) || 0) + 1);
           adDue = false;
+          lastAd = n;
           out.push({ id: `ad-${a.id}-${n}`, __ad: a });
         }
       });
     }
     return replay.length ? [...out, ...replay] : out;
-  }, [posts, linkedPost, linkedQueue, feedAds, promotedLives, replay]);
+  }, [posts, linkedPost, linkedQueue, feedAds, promotedLives, replay, moments]);
+
+  const onScreenId = data[activeIndex] && !data[activeIndex].__ad && !data[activeIndex].__live ? data[activeIndex].id : null;
+  onScreenRef.current = screenFocused ? onScreenId : null;
+  useEffect(() => {
+    if (!onScreenId || !screenFocused) return undefined;
+    const t = setTimeout(() => interested(onScreenId), MOMENT_DWELL_MS);
+    return () => clearTimeout(t);
+  }, [onScreenId, screenFocused, interested]);
 
   // Guests: the "Heads up" card opens after every 9th drop they've seen; it leads to sign-up
   // or sign-in, or Not now (same as the website).
@@ -1868,13 +1890,13 @@ export default function DropsSwipeScreen({ navigation, route }) {
       saved: saveMap[item.id] || false,
       savesCount: saveCounts[item.id] || 0,
       commentCount: commentCounts[item.id] || 0,
-      onLike: () => handleLike(item.id),
-      onSave: () => handleSave(item.id),
-      onComment: () => setCommentSheet({ visible: true, postId: item.id, isOwner: item.is_own_post }),
+      onLike: () => { if (!likeMapRef.current[item.id]?.liked) interested(item.id); handleLike(item.id); },
+      onSave: () => { if (!saveMapRef.current[item.id]) interested(item.id); handleSave(item.id); },
+      onComment: () => { interested(item.id); setCommentSheet({ visible: true, postId: item.id, isOwner: item.is_own_post }); },
       isOwnPost: item.is_own_post || false,
       onLinkUp: () => handleLinkUp(item),
       onMore: (extra) => setPostMenu({ post: item, ...(extra || {}) }),
-      onShare: () => handleShare(item),
+      onShare: () => { interested(item.id); handleShare(item); },
       navigation,
       headerHeight,
       chromeHidden: chromeHidden || clearMode,
@@ -1899,7 +1921,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
     return <View style={{ height: listHeight, width }}>{slide}</View>;
   }, [
     activeIndex, screenFocused, likeMap, saveMap, saveCounts, commentCounts, listHeight,
-    handleLike, handleSave, handleLinkUp, handleVote, handleShare, hideAd, patchAd, openAdComments, handleUnlock,
+    handleLike, handleSave, handleLinkUp, handleVote, handleShare, hideAd, patchAd, openAdComments, handleUnlock, interested,
     isAuthenticated, navigation, headerHeight, chromeHidden, clearMode, playSpeed, user?.is_premium, noteDuration,
   ]);
 

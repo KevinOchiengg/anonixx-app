@@ -40,15 +40,3 @@ export function statsConsented(): boolean {
   const cc = viewerCountry();
   return !cc || !OPT_IN.has(cc);
 }
-
-/** The visitor is in the EEA, UK or Switzerland, where Google's own consent message asks about ads. */
-export function inOptInRegion(): boolean {
-  const cc = viewerCountry();
-  return !!cc && OPT_IN.has(cc);
-}
-
-/** Ads may load unless the visitor chose essentials only. In opt-in regions Google's consent
- * message then decides what they may do; elsewhere they follow the visitor's choice. */
-export function adsConsented(): boolean {
-  return getConsent() !== "essential";
-}

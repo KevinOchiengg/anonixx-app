@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Bell, BookOpen, ChevronRight, Coins, Eye,
   FileText, Globe, Heart, HelpCircle, Lock, MapPin,
-  LogIn, LogOut, Palette, ShieldAlert, Smartphone,
+  LogIn, LogOut, Megaphone, Palette, ShieldAlert, Smartphone,
   User, Users, Volume2, X, Zap,
 } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -200,6 +200,7 @@ export default function HamburgerMenu({ visible, onClose, navigation }) {
           <View style={sec.card}>
             <NavRow icon={Heart} label="Saved Drops" onPress={() => go('SavedDrops')} />
             <View style={sec.div} />
+            <NavRow icon={Megaphone} label="Advertise" onPress={() => go('AdsManager')} />
           </View>
 
           {/* ── Privacy & Safety ── */}

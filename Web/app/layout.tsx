@@ -21,7 +21,6 @@ import OfflineBar from "@/components/OfflineBar";
 import ServerDown from "@/components/ServerDown";
 import VisitTracker from "@/components/VisitTracker";
 import CookieBanner from "@/components/CookieBanner";
-import AdsScript from "@/components/AdsScript";
 import ScrollMemory from "@/components/ScrollMemory";
 import IncomingCall from "@/components/IncomingCall";
 import KeyboardViewport from "@/components/KeyboardViewport";
@@ -76,7 +75,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <CookieBanner />
         <ScrollMemory />
         <KeyboardViewport />
-        <AdsScript />
       </body>
     </html>
   );
