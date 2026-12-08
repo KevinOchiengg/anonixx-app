@@ -2,9 +2,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, TouchableWithoutFeedback,
-  ActivityIndicator, Modal,
+  ActivityIndicator,
 } from 'react-native';
-import { Alert } from '../../utils/confirm';
+import { Alert, prompt } from '../../utils/confirm';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -75,10 +75,6 @@ export default function AdminUsersScreen({ navigation, route }) {
   const [loading, setLoading] = useState(true);
   const [openId, setOpenId]   = useState(null); // the one user whose actions are expanded
   const toggleOpen = useCallback((id) => setOpenId((cur) => (cur === id ? null : id)), []);
-  const [coinModalUser, setCoinModalUser] = useState(null);
-  const [coinAmount, setCoinAmount]       = useState('');
-  const [coinReason, setCoinReason]       = useState('');
-  const [savingCoins, setSavingCoins]     = useState(false);
   const searchTimer = useRef(null);
 
   const authHeaders = useCallback(async () => {
@@ -178,33 +174,39 @@ export default function AdminUsersScreen({ navigation, route }) {
     );
   }, [doDelete]);
 
-  const handleSubmitCoins = useCallback(async () => {
-    const amount = parseInt(coinAmount, 10);
-    if (!amount || !coinReason.trim()) {
-      showToast({ type: 'warning', message: 'Enter an amount and a reason.' });
-      return;
-    }
-    setSavingCoins(true);
+  const handleAdjustCoins = useCallback(async (user) => {
+    const v = await prompt({
+      title: `Coins for ${user.anonymous_name || user.email}`,
+      message: `Balance: ${user.coin_balance}. A negative amount takes coins away.`,
+      icon: 'coins',
+      confirmLabel: 'Apply',
+      fields: [
+        { name: 'amount', label: 'Amount', type: 'number', placeholder: 'e.g. 50 or -20', maxLength: 7 },
+        { name: 'reason', label: 'Reason (shown in their history)', placeholder: 'Refund for a failed Link Up', maxLength: 120 },
+      ],
+      validate: ({ amount, reason }) => (
+        !/^-?\d+$/.test(amount) || Number(amount) === 0 ? "Enter a whole number that isn't zero."
+          : !reason ? 'A reason is required.' : null
+      ),
+    });
+    if (!v) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/admin/users/${coinModalUser.id}/coins`, {
+      const res = await fetch(`${API_BASE_URL}/api/v1/admin/users/${user.id}/coins`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
-        body: JSON.stringify({ amount, reason: coinReason.trim() }),
+        body: JSON.stringify({ amount: Number(v.amount), reason: v.reason }),
       });
       const data = await res.json();
       if (res.ok) {
-        setUsers((prev) => prev.map((u) => (u.id === coinModalUser.id ? { ...u, coin_balance: data.new_balance } : u)));
+        setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, coin_balance: data.new_balance } : u)));
         showToast({ type: 'success', message: `New balance: ${data.new_balance} coins.` });
-        setCoinModalUser(null); setCoinAmount(''); setCoinReason('');
       } else {
         showToast({ type: 'error', message: data.detail || 'Could not adjust coins.' });
       }
     } catch {
       showToast({ type: 'error', message: 'Could not adjust coins. Try again.' });
-    } finally {
-      setSavingCoins(false);
     }
-  }, [coinAmount, coinReason, coinModalUser, authHeaders, showToast]);
+  }, [authHeaders, showToast]);
 
   return (
     <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
@@ -251,7 +253,7 @@ export default function AdminUsersScreen({ navigation, route }) {
               onBan={handleBan}
               onVerify={handleVerify}
               onAdmin={handleAdmin}
-              onAdjustCoins={setCoinModalUser}
+              onAdjustCoins={handleAdjustCoins}
             />
           )}
           contentContainerStyle={s.listContent}
@@ -263,42 +265,6 @@ export default function AdminUsersScreen({ navigation, route }) {
       </View>
       </TouchableWithoutFeedback>
 
-      <Modal visible={!!coinModalUser} transparent animationType="fade" onRequestClose={() => setCoinModalUser(null)}>
-        <View style={s.modalOverlay}>
-          <View style={s.modalCard}>
-            <View style={s.modalHeader}>
-              <Text style={s.modalTitle}>Adjust coins</Text>
-              <TouchableOpacity onPress={() => setCoinModalUser(null)} hitSlop={HIT_SLOP}>
-                <X size={rs(18)} color={T.textMuted} />
-              </TouchableOpacity>
-            </View>
-            <Text style={s.modalSub}>{coinModalUser?.anonymous_name || coinModalUser?.email}</Text>
-            <TextInput
-              value={coinAmount}
-              onChangeText={(v) => setCoinAmount(v.replace(/[^0-9-]/g, ''))}
-              placeholder="Amount — negative to debit"
-              placeholderTextColor={T.textMuted}
-              style={s.modalInput}
-              keyboardType="numbers-and-punctuation"
-            />
-            <TextInput
-              value={coinReason}
-              onChangeText={setCoinReason}
-              placeholder="Reason"
-              placeholderTextColor={T.textMuted}
-              style={s.modalInput}
-            />
-            <TouchableOpacity
-              style={s.modalSubmit}
-              onPress={handleSubmitCoins}
-              disabled={savingCoins}
-              activeOpacity={0.88}
-            >
-              {savingCoins ? <ActivityIndicator color="#fff" size="small" /> : <Text style={s.modalSubmitText}>Apply</Text>}
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -344,16 +310,4 @@ const s = StyleSheet.create({
   actBtnDanger: { marginTop: rp(4), borderTopWidth: 1, borderTopColor: T.border },
   actText: { fontSize: FONT.sm, fontWeight: '600', color: T.text },
   actTextDanger: { color: '#EF4444' },
-
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: SPACING.lg },
-  modalCard: { backgroundColor: T.background, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: T.border, padding: SPACING.md, gap: rp(10) },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  modalTitle: { fontSize: FONT.md, fontWeight: '700', color: T.text },
-  modalSub: { fontSize: rf(11), color: T.textSecondary, marginTop: -rp(4) },
-  modalInput: {
-    backgroundColor: T.surface, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: T.border,
-    paddingHorizontal: rp(12), paddingVertical: rp(10), color: T.text, fontSize: FONT.sm,
-  },
-  modalSubmit: { height: BUTTON_HEIGHT, borderRadius: RADIUS.md, backgroundColor: T.primary, alignItems: 'center', justifyContent: 'center', marginTop: rp(4) },
-  modalSubmitText: { color: '#fff', fontSize: FONT.md, fontWeight: '700' },
 });

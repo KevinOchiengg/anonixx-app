@@ -1,12 +1,13 @@
 /** Search admin (same as Web app/admin/search): quality numbers, searches nobody found anything
  * for, blocked searches, and the slang list. */
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { rs, rf, rp, SPACING, FONT, RADIUS } from '../../utils/responsive';
 import { useToast } from '../../components/ui/Toast';
 import T from '../../utils/theme';
 import { apiFetch, AdminHeader, a } from './adminShared';
+import { Alert } from '../../utils/confirm';
 
 const PANES = [['quality', 'Quality'], ['unmet', "Can't find"], ['blocked', 'Blocked'], ['slang', 'Slang']];
 const DAYS = [1, 7, 30];

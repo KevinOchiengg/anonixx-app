@@ -138,13 +138,14 @@
 .st-photo.add { display: grid; place-items: center; color: var(--muted); border: 1.5px dashed rgba(255, 255, 255, 0.18); }
 
 /* post */
-.st-post { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; }
-.st-post-side { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 70px; }
-.st-cover { position: relative; aspect-ratio: 9 / 16; border-radius: 18px; overflow: hidden; background: #000; container-type: size; }
+.st-post { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+.st-post-side { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; max-width: 260px; }
+.st-post-side .st-range { width: 100%; }
+.st-cover { position: relative; width: 100%; aspect-ratio: 9 / 16; border-radius: 18px; overflow: hidden; background: #000; container-type: size; }
 .st-cover video, .st-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .st-cover.card { display: grid; place-items: center; padding: 22px; background: radial-gradient(120% 80% at 30% 20%, #2a0f18, #0b0f18); }
 .st-cover.card p { margin: 0; font-family: var(--font-serif, serif); font-style: italic; font-size: 19px; line-height: 1.35; color: #f6e6ec; white-space: pre-wrap; overflow-wrap: anywhere; }
-.st-post-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.st-post-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; width: 100%; max-width: 640px; }
 .st-caption { display: flex; flex-direction: column; gap: 6px; }
 .st-marks { display: flex; align-items: center; gap: 6px; }
 .st-marks button { width: 32px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-alt); color: var(--fg); font: inherit; cursor: pointer; }
@@ -202,9 +203,7 @@
   .st-stage-wrap { justify-content: center; }
   .st-stage { width: min(300px, 66vw); }
   .st-rail button { width: 58px; }
-  .st-post { grid-template-columns: 1fr; }
-  .st-post-side { position: static; flex-direction: row; align-items: flex-end; }
-  .st-cover { width: 120px; flex: none; }
+  .st-post-side { max-width: 200px; }
   .st-formats { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
   .st-formats button { padding: 12px 2px; font-size: 12px; }
   .st-top .st-btn { padding: 0 12px; }

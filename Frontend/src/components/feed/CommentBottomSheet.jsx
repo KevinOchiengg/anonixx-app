@@ -2,7 +2,7 @@ import React, {
   useCallback, useEffect, useMemo, useRef, useState,
 } from 'react';
 import {
-  ActivityIndicator, Alert, Animated, Dimensions, FlatList, Image, Pressable,
+  ActivityIndicator, Animated, Dimensions, FlatList, Image, Pressable,
   KeyboardAvoidingView, Modal, PanResponder, Platform, StyleSheet,
   Text, TouchableOpacity, TouchableWithoutFeedback, View,
 } from 'react-native';
@@ -27,6 +27,7 @@ import { useAuth } from '../../context/AuthContext';
 import AnonProfileSheet from '../connect/AnonProfileSheet';
 import useDraft from '../../hooks/useDraft';
 import AuthorAvatar from '../../components/common/AuthorAvatar';
+import { Alert } from '../../utils/confirm';
 
 // @mentions, same pattern as the backend (MENTION_RE).
 const MENTION_RE = /@([A-Za-z0-9_.]{2,30})/g;
@@ -574,7 +575,7 @@ export const CommentBottomSheet = React.memo(({
     }
     if (own) options.push({ text: 'Delete', style: 'destructive', onPress: () => handleDelete(comment, depth) });
     if (!options.length) return;
-    Alert.alert('', undefined, [...options, { text: 'Cancel', style: 'cancel' }], { cancelable: true });
+    Alert.alert('Comment', undefined, [...options, { text: 'Cancel', style: 'cancel' }], { cancelable: true });
   }, [handleDelete]);
 
   // Your own comment (and the replies under it). Asks first; removes it once the server agrees.

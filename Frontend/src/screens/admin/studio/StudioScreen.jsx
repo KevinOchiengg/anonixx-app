@@ -1,7 +1,7 @@
 /** Post Studio for admins: pick or record → edit → post, like TikTok. Same flow, tools and drafts as
  * the website's /admin/post (components/admin/studio). */
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as VideoThumbnails from 'expo-video-thumbnails';
@@ -9,6 +9,7 @@ import {
   ArrowLeft, BarChart3, Camera, FileText, Images, Mic, Trash2, Upload, Video,
 } from 'lucide-react-native';
 import { useToast } from '../../../components/ui/Toast';
+import { Alert } from '../../../utils/confirm';
 import { backToMain } from '../../../utils/backToMain';
 import { countryHeader } from '../../../utils/country';
 import { uploadToR2 } from '../../../utils/upload';

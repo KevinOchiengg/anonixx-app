@@ -1,9 +1,11 @@
 /** Post step: caption, cover frame, who sees it, pin or boost, paid, and when. */
-import React from 'react';
-import { ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Image, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Slider from '@react-native-community/slider';
+import * as VideoThumbnails from 'expo-video-thumbnails';
 import { X } from 'lucide-react-native';
-import { fmtTime } from '../../../utils/videoEdit';
+import { Overlay } from '../../../components/common/VideoOverlays';
+import { filterTint, fmtTime, locate, showsAt } from '../../../utils/videoEdit';
 import { rf, rs, SPACING, RADIUS, HIT_SLOP } from '../../../utils/responsive';
 import T from '../../../utils/theme';
 import SoundPanel from './SoundPanel';
@@ -36,6 +38,51 @@ const Chip = ({ label, on, onPress }) => (
   </TouchableOpacity>
 );
 
+const PREVIEW_W = rs(190);
+const PREVIEW_H = PREVIEW_W * (16 / 9);
+
+// The drop as the feed will show it: the cover frame with its text, the first photo, or the card.
+function Preview({ st }) {
+  const [frame, setFrame] = useState(null);
+  const total = totalLength(st.clips);
+  const loc = st.format === 'video' && st.clips.length ? locate(st.clips, Math.min(st.coverAt, Math.max(0, total - 0.05))) : null;
+  const clipMedia = loc ? st.media.find((m) => m.id === st.clips[loc.i].media) : null;
+  const photo = st.format === 'photo' ? st.media.find((m) => m.id === st.photos[0]) : null;
+  const tint = filterTint(st.filter);
+
+  useEffect(() => {
+    if (!clipMedia) return undefined;
+    let gone = false;
+    const t = setTimeout(() => {
+      VideoThumbnails.getThumbnailAsync(clipMedia.url, { time: Math.round(loc.fileT * 1000), quality: 0.6 })
+        .then(({ uri }) => { if (!gone) setFrame(uri); })
+        .catch(() => {});
+    }, 200);
+    return () => { gone = true; clearTimeout(t); };
+  }, [clipMedia?.url, loc?.fileT]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const words = st.text.trim();
+  return (
+    <View style={s.preview}>
+      {clipMedia ? (
+        <>
+          {frame ? <Image source={{ uri: frame }} style={StyleSheet.absoluteFill} resizeMode={clipMedia.w / clipMedia.h >= 0.7 ? 'contain' : 'cover'} /> : null}
+          {tint ? <View style={[StyleSheet.absoluteFill, { backgroundColor: tint[0], opacity: tint[1] }]} /> : null}
+          {st.layers.filter((l) => showsAt(l, st.coverAt)).map((l) => <Overlay key={l.id} o={l} width={PREVIEW_W} height={PREVIEW_H} />)}
+        </>
+      ) : photo ? (
+        <Image source={{ uri: photo.url }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      ) : (
+        <View style={s.face}>
+          <Text style={s.cardText} numberOfLines={12}>
+            {words || (st.format === 'poll' ? st.question.trim() || 'Your question' : 'Your words show up here.')}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
 export default function StudioPost({ s: st, set, isSuper, paid, onPaid, canPay, bestTimes }) {
   const put = (k, v) => set((x) => ({ ...x, [k]: v }));
   const total = totalLength(st.clips);
@@ -43,6 +90,7 @@ export default function StudioPost({ s: st, set, isSuper, paid, onPaid, canPay, 
 
   return (
     <ScrollView contentContainerStyle={s.root} keyboardShouldPersistTaps="handled">
+      <Preview st={st} />
       {st.format === 'poll' ? (
         <View style={s.card}>
           <TextInput style={s.input} value={st.question} onChangeText={(v) => put('question', v)} maxLength={140} placeholder="Ask something" placeholderTextColor={T.textMuted} />
@@ -138,6 +186,9 @@ export default function StudioPost({ s: st, set, isSuper, paid, onPaid, canPay, 
 
 const s = StyleSheet.create({
   root: { padding: SPACING.md, gap: SPACING.md, paddingBottom: SPACING.xxl },
+  preview: { alignSelf: 'center', width: PREVIEW_W, height: PREVIEW_H, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: '#000' },
+  face: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.md, backgroundColor: '#1a0c12' },
+  cardText: { color: '#F6E6EC', fontFamily: 'Fraunces-SemiBoldItalic', fontSize: rf(16), lineHeight: rf(22), textAlign: 'center' },
   card: { padding: SPACING.md, borderRadius: RADIUS.lg, backgroundColor: T.surface, borderWidth: 1, borderColor: T.border, gap: SPACING.sm },
   input: { color: T.text, fontSize: rf(15), padding: SPACING.sm, borderRadius: RADIUS.md, backgroundColor: T.surfaceAlt, borderWidth: 1, borderColor: T.border },
   caption: { minHeight: rs(120), textAlignVertical: 'top' },

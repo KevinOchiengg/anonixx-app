@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View,
+} from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -31,6 +33,8 @@ const TONES = {
 export default function ConfirmHost() {
   const insets = useSafeAreaInsets();
   const [alert, setAlert] = useState(null);
+  const [values, setValues] = useState({});
+  const [problem, setProblem] = useState('');
   const current = useRef(null);
   const rise = useRef(new Animated.Value(0)).current;
   const pulse = useRef(new Animated.Value(0)).current;
@@ -38,6 +42,8 @@ export default function ConfirmHost() {
   useEffect(() => registerConfirmHost((next) => {
     current.current?.buttons.find((b) => b.style === 'cancel')?.onPress?.();
     current.current = next;
+    setValues(Object.fromEntries((next.fields || []).map((f) => [f.name, f.initial ?? ''])));
+    setProblem('');
     setAlert(next);
   }), []);
 
@@ -54,10 +60,20 @@ export default function ConfirmHost() {
   }, [alert, rise, pulse]);
 
   const press = useCallback((button) => {
+    const fields = current.current?.fields;
+    if (fields?.length && button?.style !== 'cancel') {
+      const trimmed = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, String(v).trim()]));
+      const issue = current.current.validate?.(trimmed) ?? null;
+      if (issue) { setProblem(issue); return; }
+      current.current = null;
+      setAlert(null);
+      button?.onPress?.(trimmed);
+      return;
+    }
     current.current = null;
     setAlert(null);
     button?.onPress?.();
-  }, []);
+  }, [values]);
 
   const dismiss = useCallback(() => {
     if (!alert) return;
@@ -78,6 +94,7 @@ export default function ConfirmHost() {
 
   return (
     <Modal visible={!!alert} transparent animationType="fade" statusBarTranslucent onRequestClose={dismiss}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Pressable style={styles.backdrop} onPress={dismiss} accessibilityLabel="Close">
         <Animated.View style={[styles.sheet, { paddingBottom: rp(18) + insets.bottom, transform: [{ translateY }] }]}>
           <Pressable accessibilityRole="alert">
@@ -104,6 +121,27 @@ export default function ConfirmHost() {
                     <Text style={[styles.rowValue, row.highlight && styles.rowHighlight]}>{row.value}</Text>
                   </View>
                 ))}
+              </View>
+            )}
+
+            {!!alert?.fields?.length && (
+              <View style={styles.fields}>
+                {alert.fields.map((f, i) => (
+                  <View key={f.name} style={styles.field}>
+                    <Text style={styles.fieldLabel}>{f.label}</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={values[f.name] ?? ''}
+                      onChangeText={(v) => { setProblem(''); setValues((x) => ({ ...x, [f.name]: v })); }}
+                      placeholder={f.placeholder}
+                      placeholderTextColor={T.textMuted}
+                      keyboardType={f.type === 'number' ? 'numbers-and-punctuation' : 'default'}
+                      maxLength={f.maxLength}
+                      autoFocus={i === 0}
+                    />
+                  </View>
+                ))}
+                {!!problem && <Text style={styles.problem}>{problem}</Text>}
               </View>
             )}
 
@@ -141,6 +179,7 @@ export default function ConfirmHost() {
           </Pressable>
         </Animated.View>
       </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -180,6 +219,14 @@ const styles = StyleSheet.create({
   rowLabel: { fontFamily: 'DMSans-Regular', fontSize: rf(14), color: T.textSecondary },
   rowValue: { fontFamily: 'DMSans-Bold', fontSize: rf(14), color: T.text },
   rowHighlight: { color: T.gold },
+  fields: { gap: rp(12), marginTop: rp(16) },
+  field: { gap: rp(6) },
+  fieldLabel: { fontFamily: 'DMSans-SemiBold', fontSize: rf(13), color: T.textSecondary },
+  input: {
+    height: rs(48), paddingHorizontal: rp(14), borderRadius: rs(14), borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: T.surfaceAlt, color: T.text, fontFamily: 'DMSans-Regular', fontSize: rf(15),
+  },
+  problem: { fontFamily: 'DMSans-Regular', fontSize: rf(13), color: T.danger },
   actions: { gap: rp(8), marginTop: rp(22) },
   primary: { height: rs(50), borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   primaryText: { fontFamily: 'DMSans-Bold', fontSize: rf(15), color: '#fff' },

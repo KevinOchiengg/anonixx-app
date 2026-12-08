@@ -132,3 +132,9 @@
 @media (prefers-reduced-motion: reduce) {
   .cf-back, .cf-card, .cf-orb::after { animation: none; }
 }
+
+.cf-fields { display: flex; flex-direction: column; gap: 12px; margin: 16px 0 4px; text-align: left; }
+.cf-fields label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.cf-fields input { width: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.1); background: var(--surface-alt); color: var(--fg); font: inherit; font-size: 15px; }
+.cf-fields input:focus { outline: none; border-color: var(--cf-accent); box-shadow: 0 0 0 3px var(--cf-soft); }
+.cf-problem { margin: 0; color: #ef4444; font-size: 13px; }

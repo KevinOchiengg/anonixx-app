@@ -47,6 +47,30 @@ export function confirm(options) {
   });
 }
 
+/**
+ * The Anonixx alert with text fields; resolves with the trimmed values, or null when cancelled.
+ * options: { title, message?, fields: [{ name, label, placeholder?, type?: 'number', maxLength? }],
+ *            validate?: (values) => problem | null, confirmLabel?, cancelLabel?, tone?, icon? }
+ */
+export function prompt(options) {
+  if (!show) return Promise.resolve(null);
+  const danger = options.tone === 'danger';
+  return new Promise((resolve) => {
+    show({
+      title: options.title,
+      message: options.message,
+      icon: options.icon || iconFor(options.title, danger),
+      tone: danger ? 'danger' : 'default',
+      fields: options.fields,
+      validate: options.validate,
+      buttons: [
+        { text: options.confirmLabel || 'Confirm', style: danger ? 'destructive' : 'default', onPress: (values) => resolve(values) },
+        { text: options.cancelLabel || 'Cancel', style: 'cancel', onPress: () => resolve(null) },
+      ],
+    });
+  });
+}
+
 /** Drop-in for React Native's Alert, drawn as the Anonixx alert. */
 export const Alert = {
   alert(title, message, buttons, opts) {

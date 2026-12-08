@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { X } from "lucide-react";
 import { useAdminRole } from "@/components/admin/AdminShell";
 import { Badge, Pager, fmtDate } from "@/components/admin/bits";
-import { askConfirm } from "@/lib/confirm";
+import { askConfirm, askPrompt } from "@/lib/confirm";
 
 type U = {
   id: string; email: string | null; username: string | null; anonymous_name: string | null;
@@ -74,14 +74,22 @@ export default function AdminUsers() {
     run(u.id, () => api(`/admin/users/${u.id}`, { method: "DELETE" }));
   };
 
-  const coins = (u: U) => {
-    const raw = window.prompt(`Coins to add (negative to remove). Balance: ${u.coin_balance}`);
-    if (!raw) return;
-    const amount = parseInt(raw, 10);
-    if (!amount) { setError("Enter a whole number that isn't zero."); return; }
-    const reason = (window.prompt("Reason (shown in their history)") || "").trim();
-    if (!reason) { setError("A reason is required."); return; }
-    run(u.id, () => api(`/admin/users/${u.id}/coins`, { body: { amount, reason } }));
+  const coins = async (u: U) => {
+    const v = await askPrompt({
+      title: `Coins for ${u.anonymous_name || u.email}`,
+      message: `Balance: ${u.coin_balance}. A negative amount takes coins away.`,
+      icon: "coins",
+      confirmLabel: "Apply",
+      fields: [
+        { name: "amount", label: "Amount", type: "number", placeholder: "e.g. 50 or -20", maxLength: 7 },
+        { name: "reason", label: "Reason (shown in their history)", placeholder: "Refund for a failed Link Up", maxLength: 120 },
+      ],
+      validate: ({ amount, reason }) =>
+        !/^-?\d+$/.test(amount) || Number(amount) === 0 ? "Enter a whole number that isn't zero."
+        : !reason ? "A reason is required." : null,
+    });
+    if (!v) return;
+    run(u.id, () => api(`/admin/users/${u.id}/coins`, { body: { amount: Number(v.amount), reason: v.reason } }));
   };
 
   return (

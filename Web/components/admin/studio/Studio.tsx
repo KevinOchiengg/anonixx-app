@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check } from "lucide-react";
 import { api } from "@/lib/api";
+import { askConfirm } from "@/lib/confirm";
 import { useAdminRole } from "../AdminShell";
 import BulkVideos, { isVideoFile } from "../BulkVideos";
 import { allowRead, canWatchFolder, loadFolder, pickFolder, saveFolder, type DirHandle } from "@/lib/folderWatch";
@@ -289,10 +290,17 @@ export default function Studio() {
   function back() {
     setError("");
     if (step === "post" && (s.format === "video" || s.format === "photo")) setStep("edit");
-    else if (step !== "pick" && confirmLeave()) reset();
+    else if (step !== "pick") confirmLeave().then((ok) => { if (ok) reset(); });
   }
   const hasWork = s.clips.length || s.photos.length || s.text.trim() || s.question.trim() || voiceFile;
-  const confirmLeave = () => !hasWork || window.confirm("Leave this drop? Unsaved changes are lost. Save a draft to keep them.");
+  const confirmLeave = async () => !hasWork || askConfirm({
+    title: "Leave this drop?",
+    message: "Unsaved changes are lost. Save a draft to keep them.",
+    confirmLabel: "Leave",
+    cancelLabel: "Stay",
+    tone: "danger",
+    icon: "leave",
+  });
 
   async function watchNew() {
     const d = await pickFolder();
