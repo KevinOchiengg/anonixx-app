@@ -19,7 +19,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
 import {
-  Bookmark, Eye, Heart, Link2, Lock, LockOpen, MapPin, Menu, MessageCircle, MessageSquareMore, Pause, Pencil, PenLine, Play, Pointer, Search, Share2, ShieldCheck, VolumeX, Music,
+  Bookmark, Eye, Heart, Link2, Lock, LockOpen, MapPin, Menu, MessageCircle, MessageSquareMore, Pause, Pencil, Play, Pointer, Search, Share2, ShieldCheck, VolumeX, Music,
 } from 'lucide-react-native';
 
 import { CommentBottomSheet } from '../../components/feed/CommentBottomSheet';
@@ -179,23 +179,6 @@ const fmtClock = (s) => {
 // ─── Shared: Link Up button, pinned near the bottom of the slide.
 // heart: hookup posts get the 🖤 version.
 // cost: what Let In costs this viewer (0 with Premium). Knocking itself is free.
-// One action under a media caption when there's no Knock: reply to a confession, or post your own.
-const CaptionCta = ({ post, isOwnPost, onComment, navigation }) => {
-  const { isAuthenticated } = useAuth();
-  if (isOwnPost || post.poll || (!post.is_admin_drop && post.kind !== 'confession')) return null;
-  const admin = !!post.is_admin_drop;
-  const Icon = admin ? PenLine : MessageCircle;
-  const onPress = admin
-    ? () => (isAuthenticated ? navigation.navigate('Create') : navigation.navigate('AuthNav', { screen: 'Login' }))
-    : onComment;
-  return (
-    <TouchableOpacity style={sw.capCta} onPress={onPress} activeOpacity={0.85} hitSlop={HIT_SLOP} accessibilityRole="button">
-      <Icon size={rs(15)} color={THEME.primary} strokeWidth={2} />
-      <Text style={sw.capCtaText}>{admin ? 'Add yours' : 'Reply anonymously'}</Text>
-    </TouchableOpacity>
-  );
-};
-
 const LinkUpButton = React.memo(({ onPress, name, wide, heart }) => {
   const glow = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -780,7 +763,6 @@ const VideoSlide = ({
 
             <LiveChips post={post} isOwnPost={isOwnPost} />
             {!isOwnPost && !post.is_admin_drop && post.kind !== 'confession' && <LinkUpButton heart={post.kind === 'hookup'} onPress={onLinkUp} name={post.anonymous_name} />}
-            <CaptionCta post={post} isOwnPost={isOwnPost} onComment={onComment} navigation={navigation} />
           </View>
 
         </>
@@ -956,7 +938,6 @@ const AudioSlide = ({
 
             <LiveChips post={post} isOwnPost={isOwnPost} />
             {!isOwnPost && !post.is_admin_drop && post.kind !== 'confession' && <LinkUpButton heart={post.kind === 'hookup'} onPress={onLinkUp} name={post.anonymous_name} />}
-            <CaptionCta post={post} isOwnPost={isOwnPost} onComment={onComment} navigation={navigation} />
           </View>
         </>
       )}
@@ -1141,7 +1122,6 @@ const TextSlide = ({
               </TouchableOpacity>
             )}
             {hasImage && !isOwnPost && !post.is_admin_drop && post.kind !== 'confession' && <LinkUpButton heart={post.kind === 'hookup'} onPress={onLinkUp} name={post.anonymous_name} wide />}
-            {hasImage && <CaptionCta post={post} isOwnPost={isOwnPost} onComment={onComment} navigation={navigation} />}
           </View>
         </>
       )}
@@ -2095,14 +2075,14 @@ const ss = StyleSheet.create({
   // Admin captions (option D): a calm warm-white body under a serif-italic hook —
   // same type as the website's feed (Web/app/feedparity.css).
   contentText: {
-    fontSize: 17, lineHeight: 24, color: 'rgba(246,230,236,0.78)', marginBottom: 10,
+    fontSize: 15, lineHeight: 21, color: 'rgba(246,230,236,0.78)', marginBottom: 10,
     textShadowColor: 'rgba(0,0,0,0.75)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4,
   },
   captionHook: {
-    fontFamily: 'Fraunces-SemiBoldItalic', fontSize: 21, lineHeight: 27, color: '#fff', letterSpacing: -0.1,
+    fontFamily: 'Fraunces-SemiBoldItalic', fontSize: 17, lineHeight: 22, color: 'rgba(255,255,255,0.88)', letterSpacing: -0.1,
     textShadowColor: 'rgba(0,0,0,0.9)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6,
   },
-  moreText: { color: 'rgba(255,255,255,0.72)', fontWeight: '800' },   // reads as part of the caption
+  moreText: { color: 'rgba(255,255,255,0.6)', fontSize: 13, fontWeight: '600' },   // reads as part of the caption
   // Progress shown as a 3px line between the rail and the caption.
   progressWrap: {
     position: 'absolute', bottom: 4, left: 0, right: 0, height: 3,
@@ -2139,12 +2119,6 @@ const as = StyleSheet.create({
 
 // ─── New-to-this-screen styles ────────────────────────────────────
 const sw = StyleSheet.create({
-  capCta: {
-    flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: rp(6), marginTop: rp(2),
-    paddingVertical: rp(7), paddingHorizontal: rp(14), borderRadius: RADIUS.full,
-    borderWidth: 1.5, borderColor: 'rgba(255,99,74,0.85)', backgroundColor: 'rgba(10,12,20,0.35)',
-  },
-  capCtaText: { color: '#fff', fontSize: rf(13.5), fontWeight: '700' },
   liveRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: rp(6), marginTop: rp(8), marginBottom: rp(2) },
   liveChip: {
     fontSize: rf(11), fontWeight: '700', color: '#fff', overflow: 'hidden',

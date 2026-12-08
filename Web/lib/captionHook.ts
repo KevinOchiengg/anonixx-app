@@ -8,13 +8,3 @@ export function splitHook(text: string | null | undefined): { hook: string; rest
   const rest = t.slice(nl + 1).trim();
   return hook && rest ? { hook, rest } : null;
 }
-
-const FIRST_SENTENCE = /^(.{8,60}?[.!?…]+)\s+(\S[\s\S]*)$/;
-
-/** Feed captions: the first line if the poster pressed Enter, otherwise a short first sentence. */
-export function captionHook(text: string | null | undefined): { hook: string; rest: string; inline?: boolean } | null {
-  const split = splitHook(text);
-  if (split) return split;
-  const m = (text || "").trim().match(FIRST_SENTENCE);
-  return m ? { hook: m[1], rest: m[2] } : null;
-}

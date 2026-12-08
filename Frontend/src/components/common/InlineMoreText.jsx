@@ -2,15 +2,15 @@
  * ("less" when open). What fits is measured from a hidden full layout. Same as Web Slide.tsx. */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { captionHook } from '../../utils/captionHook';
+import { splitHook } from '../../utils/captionHook';
 import { hasMarks, parseMarks, sliceSegs } from '../../utils/captionMarks';
 import Marks from './Marks';
 
-const SUFFIX_ROOM = 8;   // characters given up for "… more" (bold, so a little wider than it reads)
+const SUFFIX_ROOM = 7;   // characters given up for "… more"
 const STEP = 6;          // further trim per re-check
 const HOOK_MAX_LINES = 2;
 // No clear first sentence: the opening words in the serif (same size), sharing the line.
-const INLINE_HOOK = { lineHeight: 24 };
+const INLINE_HOOK = { lineHeight: 21 };
 
 const tidy = (s) => s.replace(/[\s.,;:!?-]+$/, '');
 
@@ -24,7 +24,7 @@ function trimTo(text, len) {
 export default function InlineMoreText({ text, style, moreStyle, hookStyle, lines = 3, expanded = false, marked = false }) {
   // Admin captions with *bold* / _italic_ use exactly that formatting instead of the automatic hook.
   const segs = useMemo(() => (marked && hasMarks(text) ? parseMarks(text) : null), [marked, text]);
-  const parts = useMemo(() => (hookStyle && !segs ? captionHook(text) : null), [hookStyle, text, segs]);
+  const parts = useMemo(() => (hookStyle && !segs ? splitHook(text) : null), [hookStyle, text, segs]);
   // undefined = measuring, null = fits, { hook, rest, budget } = cut
   const [short, setShort] = useState(undefined);
   useEffect(() => { setShort(undefined); }, [text]);

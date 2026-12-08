@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { captionHook } from "@/lib/captionHook";
+import { splitHook } from "@/lib/captionHook";
 import { appendSegs, hasMarks, Marks, parseMarks, plainOf, sliceSegs } from "@/lib/captionMarks";
 import { api, API_URL, compact, getDeviceId, getToken, type Post, type Sound } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -19,7 +19,7 @@ import Sheet from "./Sheet";
 import { DROP_FONTS_HREF, dropFontStyle } from "@/lib/dropFonts";
 import ConfessionCard from "./ConfessionCard";
 import { CATEGORIES, categoryOf } from "@/lib/confession";
-import { Bookmark as LBookmark, Sparkles, EyeOff, Flag as LFlag, Gauge, Heart as HeartFill, Link2 as LLink2, Lock, Maximize, MessageCircle, Pencil, PenLine, Share2 } from "lucide-react";
+import { Bookmark as LBookmark, Sparkles, EyeOff, Flag as LFlag, Gauge, Heart as HeartFill, Link2 as LLink2, Lock, Maximize, Pencil, Share2 } from "lucide-react";
 import KnockLabel from "./KnockLabel";
 import { askConfirm } from "@/lib/confirm";
 
@@ -190,7 +190,7 @@ export default function Slide({
   const measureRef = useRef<HTMLParagraphElement>(null);
   // Admin captions with *bold* / _italic_ use exactly that formatting instead of the automatic hook.
   const segs = useMemo(() => (post.is_admin_drop && hasMarks(post.content) ? parseMarks(post.content) : null), [post.is_admin_drop, post.content]);
-  const parts = useMemo(() => (hasMedia && !segs ? captionHook(post.content) : null), [hasMedia, post.content, segs]);
+  const parts = useMemo(() => (hasMedia && !segs ? splitHook(post.content) : null), [hasMedia, post.content, segs]);
   type Cut = { hook: string; rest: string };
   const hookClass = parts?.inline ? "cap-hook inline" : "cap-hook";
   const [short, setShort] = useState<Cut | null | undefined>(undefined);  // undefined = not measured yet, null = fits
@@ -219,7 +219,7 @@ export default function Slide({
         m.append(document.createTextNode(cut ? (r ? `${r}… ` : " ") : r));
       }
       if (cut) {
-        // the visible "more" is bold, so measure a bold one too
+        // measure the visible "more" too
         const more = document.createElement("span");
         more.className = "more-inline";
         more.textContent = "more";
@@ -350,12 +350,6 @@ export default function Slide({
     </button>
   );
   const voted = post.poll ? post.poll.voted_option !== null : false;
-  // One action under a media caption when there's no Knock: reply to a confession, or post your own.
-  const capCta = hasMedia && !post.poll && !canLinkUp && !post.is_own_post
-    ? post.is_admin_drop
-      ? { label: "Add yours", Icon: PenLine, go: () => (user ? router.push("/compose") : onGate("Sign in to post")) }
-      : { label: "Reply anonymously", Icon: MessageCircle, go: () => onComments(post) }
-    : null;
 
   const left = post.kind === "hookup" ? timeLeft(post.live_until) : null;
   const tags = hookupTags(post.hookup);
@@ -534,11 +528,6 @@ export default function Slide({
           <button className="read-full" onClick={() => setFullText(true)}>Read full confession</button>
         ) : null}
         {card ? null : liveChips}
-        {capCta ? (
-          <button type="button" className="cap-cta" onClick={(e) => { e.stopPropagation(); capCta.go(); }}>
-            <capCta.Icon aria-hidden />{capCta.label}
-          </button>
-        ) : null}
         {canLinkUp && !hasMedia && !card ? linkBtn : null}
 
         {post.poll ? (
