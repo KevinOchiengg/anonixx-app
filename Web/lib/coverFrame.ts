@@ -1,4 +1,4 @@
-import { filterCss, type FilterId, type VideoOverlay } from "./videoEdit";
+import type { VideoOverlay } from "./videoEdit";
 
 const W = 720;
 const H = 1280;
@@ -8,7 +8,7 @@ const CAPTION = 0.052;
 
 // One frame of the clip in the feed's 9:16 framing with text overlays drawn on, for the poster
 // and share preview. Works on local files before upload.
-export async function captureCover(src: string, time: number, overlays: VideoOverlay[], filter?: FilterId): Promise<Blob> {
+export async function captureCover(src: string, time: number, overlays: VideoOverlay[]): Promise<Blob> {
   const v = document.createElement("video");
   v.muted = true;
   v.playsInline = true;
@@ -33,9 +33,7 @@ export async function captureCover(src: string, time: number, overlays: VideoOve
   const scale = landscape ? Math.min(W / v.videoWidth, H / v.videoHeight) : Math.max(W / v.videoWidth, H / v.videoHeight);
   const dw = v.videoWidth * scale;
   const dh = v.videoHeight * scale;
-  if (filter && filter !== "none") ctx.filter = filterCss(filter);
   ctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
-  ctx.filter = "none";
   v.removeAttribute("src");
   v.load();
 
@@ -75,8 +73,6 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, o: VideoOverlay, fami
   const bw = textW + padX * 2;
   const bh = lines.length * lineH + padY * 2;
   ctx.translate(o.x * w, o.y * h);
-  ctx.rotate(((o.rot || 0) * Math.PI) / 180);
-  ctx.scale(o.scale || 1, o.scale || 1);
 
   if (boxed) {
     ctx.fillStyle = o.style === "coral" ? "#ff634a" : o.style === "light" ? "rgba(255,255,255,0.92)" : "rgba(10,12,20,0.62)";

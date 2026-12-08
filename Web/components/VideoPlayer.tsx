@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { fillsFrame } from "@/lib/mediaFit";
-import { editLength, filterCss, fmtTime, isTimed, type VideoEdit } from "@/lib/videoEdit";
+import { fmtTime, isTimed, type VideoEdit } from "@/lib/videoEdit";
 import VideoOverlays from "./VideoOverlays";
 import { Play } from "lucide-react";
 
@@ -51,23 +51,14 @@ export default function VideoPlayer({ src, poster, active, near, muted, edit, ra
   const lastTap = useRef(0);
   const tapTimer = useRef<number | null>(null);
   // Trimmed clips play (and loop) only their window; untrimmed ones use the whole file.
-  // An edit with several clips plays them in order, each its own window and speed.
-  const clips = edit?.clips?.length ? edit.clips : null;
-  const [ci, setCi] = useState(0);
-  const clip = clips ? clips[Math.min(ci, clips.length - 1)] : null;
-  const pendingSeek = useRef<number | null>(null);
-  const fileSrc = clip ? clip.url : src;
-  const start = clip ? clip.start : edit?.start ?? 0;
-  const end = clip ? clip.end : edit?.end ?? 0;
-  const speed = clip ? clip.speed || 1 : edit?.speed || 1;
-  const before = clips ? clips.slice(0, ci).reduce((n, c) => n + (c.end - c.start) / (c.speed || 1), 0) : 0;
+  const start = edit?.start ?? 0;
+  const end = edit?.end ?? 0;
+  // Text timed in the studio shows on the clip's own clock (0 = the first frame that plays).
   const timed = !!edit?.overlays?.some(isTimed);
-  const [now, setNow] = useState(0);   // seconds into the edited video, for timed text
-  const voiceRef = useRef<HTMLAudioElement>(null);
-  const outT = (v: HTMLVideoElement) => before + Math.max(0, v.currentTime - start) / speed;
+  const [now, setNow] = useState(0);
 
   // Stream videos are HLS: native in Safari, hls.js elsewhere. Only the active slide loads segments.
-  const hls = !clips && src.includes(".m3u8");
+  const hls = src.includes(".m3u8");
   const hlsRef = useRef<{ startLoad(): void; stopLoad(): void; destroy(): void } | null>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -113,8 +104,6 @@ export default function VideoPlayer({ src, poster, active, near, muted, edit, ra
   useEffect(() => {
     const v = ref.current;
     if (v) { v.muted = muted; v.volume = Math.min(1, Math.max(0, edit?.volume ?? 1)); }
-    const a = voiceRef.current;
-    if (a) a.muted = muted;
   }, [muted, near, edit?.volume]);
 
   useEffect(() => {
@@ -125,55 +114,16 @@ export default function VideoPlayer({ src, poster, active, near, muted, edit, ra
       v.play().catch(() => {});
     } else {
       v.pause();
-      voiceRef.current?.pause();
-      if (clips && ci !== 0) setCi(0);
-      else v.currentTime = start;
+      v.currentTime = start;
       if (bar.current) bar.current.style.width = "0%";
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, near, start]);
 
   const windowEnd = (v: HTMLVideoElement) => end || v.duration || 0;
-  const total = (v: HTMLVideoElement) => (clips ? editLength(edit) : (windowEnd(v) - start) / speed);
 
   function paint(v: HTMLVideoElement) {
-    const len = total(v);
-    if (bar.current && len > 0) bar.current.style.width = `${Math.min(100, Math.max(0, (outT(v) / len) * 100))}%`;
-  }
-
-  // Keeps the voiceover on the video's clock.
-  function syncVoice(v: HTMLVideoElement) {
-    const a = voiceRef.current;
-    if (!a) return;
-    const want = outT(v);
-    if (v.paused || want >= (a.duration || Infinity)) { if (!a.paused) a.pause(); return; }
-    if (Math.abs(a.currentTime - want) > 0.35) a.currentTime = want;
-    a.playbackRate = rate;
-    if (a.paused) a.play().catch(() => {});
-  }
-
-  function nextClip() {
-    if (!clips) return;
-    pendingSeek.current = null;
-    setCi((i) => (i + 1) % clips.length);
-  }
-
-  // Seek on the edited timeline (seconds out), across clips.
-  function seekOut(v: HTMLVideoElement, t: number) {
-    if (!clips) return (seekTo(v, start + t * speed) - start) / speed;
-    let left = Math.max(0, t);
-    for (let i = 0; i < clips.length; i++) {
-      const c = clips[i];
-      const len = (c.end - c.start) / (c.speed || 1);
-      if (left < len || i === clips.length - 1) {
-        const fileT = Math.min(c.start + left * (c.speed || 1), c.end - 0.05);
-        if (i === ci) seekTo(v, fileT);
-        else { pendingSeek.current = fileT; setCi(i); }
-        return t;
-      }
-      left -= len;
-    }
-    return t;
+    const to = windowEnd(v);
+    if (bar.current && to > start) bar.current.style.width = `${Math.min(100, Math.max(0, ((v.currentTime - start) / (to - start)) * 100))}%`;
   }
 
   function seekTo(v: HTMLVideoElement, t: number) {
@@ -194,7 +144,7 @@ export default function VideoPlayer({ src, poster, active, near, muted, edit, ra
       const v = ref.current;
       if (!v || !v.duration) return;
       e.preventDefault();
-      seekOut(v, outT(v) + (e.key === "ArrowRight" ? KEY_JUMP : -KEY_JUMP));
+      seekTo(v, v.currentTime + (e.key === "ArrowRight" ? KEY_JUMP : -KEY_JUMP));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -230,7 +180,8 @@ export default function VideoPlayer({ src, poster, active, near, muted, edit, ra
     const box = track.current?.getBoundingClientRect();
     if (!v || !box || !v.duration) return;
     const frac = Math.min(1, Math.max(0, (clientX - box.left) / box.width));
-    setScrub(seekOut(v, frac * total(v)));
+    const t = seekTo(v, start + frac * (windowEnd(v) - start));
+    setScrub(t - start);
   }
 
   function scrubStart(e: React.PointerEvent) {
@@ -241,7 +192,7 @@ export default function VideoPlayer({ src, poster, active, near, muted, edit, ra
     scrubbing.current = true;
     resume.current = !v.paused;
     v.pause();
-    setLen(total(v));
+    setLen(windowEnd(v) - start);
     scrubAt(e.clientX);
   }
 
@@ -257,8 +208,8 @@ export default function VideoPlayer({ src, poster, active, near, muted, edit, ra
   // Speed comes from the post's long-press menu, or 2x while an edge is held.
   useEffect(() => {
     const v = ref.current;
-    if (v) v.playbackRate = rate * speed;
-  }, [rate, near, speed, ci]);
+    if (v) v.playbackRate = rate;
+  }, [rate, near]);
 
   if (!near) {
     return <div className="video-poster" style={poster ? { backgroundImage: `url(${poster})` } : undefined} />;
@@ -273,8 +224,7 @@ export default function VideoPlayer({ src, poster, active, near, muted, edit, ra
       <video
         ref={ref}
         // "#t=" makes mobile browsers paint the opening frame of an MP4 with no poster
-        src={hls ? undefined : poster || fileSrc.includes("#") ? fileSrc : `${fileSrc}#t=${Math.max(0.001, start)}`}
-        style={edit?.filter && edit.filter !== "none" ? { filter: filterCss(edit.filter) } : undefined}
+        src={hls ? undefined : poster || src.includes("#") ? src : `${src}#t=${Math.max(0.001, start)}`}
         poster={poster || undefined}
         muted
         loop={!end}
@@ -284,16 +234,11 @@ export default function VideoPlayer({ src, poster, active, near, muted, edit, ra
         onStalled={stalled}
         onPlaying={flowing}
         onCanPlay={flowing}
-        onPause={() => { flowing(); voiceRef.current?.pause(); }}
+        onPause={flowing}
         onLoadedMetadata={(e) => {
           const v = e.currentTarget;
           setLandscape(!fillsFrame(v.videoWidth, v.videoHeight, v.parentElement));
-          v.playbackRate = rate * speed;
-          if (clips) {
-            v.currentTime = pendingSeek.current ?? start;
-            pendingSeek.current = null;
-            if (activeRef.current && !paused) v.play().catch(() => {});
-          } else if (resumeAt && !resumed.current) { resumed.current = true; v.currentTime = resumeAt; }
+          if (resumeAt && !resumed.current) { resumed.current = true; v.currentTime = resumeAt; }
           else if (start && v.currentTime < start) v.currentTime = start;
           // A paused neighbour: seeking makes the browser decode and paint its first
           // frame now (some phones otherwise leave it black until play).
@@ -302,14 +247,12 @@ export default function VideoPlayer({ src, poster, active, near, muted, edit, ra
         onTimeUpdate={(e) => {
           const v = e.currentTarget;
           if (scrubbing.current) return;
-          if (stopAt && (clips ? outT(v) >= stopAt - (edit?.start ?? 0) - 0.3 : v.currentTime >= stopAt - 0.3)) {
+          if (stopAt && v.currentTime >= stopAt - 0.3) {
             v.pause();
             onStop?.();
             return;
           }
-          if (timed) setNow(outT(v));
-          syncVoice(v);
-          if (clips && v.currentTime >= end - 0.05) { nextClip(); return; }
+          if (timed) setNow(Math.max(0, v.currentTime - start));
           if (end && (v.currentTime >= end || v.currentTime < start - 0.25)) {
             v.currentTime = start;
             if (v.paused && active && !paused) v.play().catch(() => {});
@@ -318,14 +261,12 @@ export default function VideoPlayer({ src, poster, active, near, muted, edit, ra
         }}
         onEnded={(e) => {
           // a window ending exactly at the file's end: loop back to its start ourselves
-          if (clips) { nextClip(); return; }
           if (!end) return;
           const v = e.currentTarget;
           v.currentTime = start;
           if (active) v.play().catch(() => {});
         }}
       />
-      {edit?.voice?.url ? <audio ref={voiceRef} src={edit.voice.url} preload="auto" muted={muted} onLoadedMetadata={(e) => { e.currentTarget.volume = Math.min(1, Math.max(0, edit.voice?.volume ?? 1)); }} /> : null}
       <VideoOverlays overlays={edit?.overlays} time={timed ? now : undefined} />
       {paused && scrub === null ? <span className="play-badge" aria-hidden><PlayIcon /></span> : null}
       {rate !== 1 ? <span className="vp-fast" aria-live="polite">{rate}x{holding ? <i aria-hidden> ▶▶</i> : null}</span> : null}

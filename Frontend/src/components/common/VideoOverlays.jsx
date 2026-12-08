@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { showsAt } from '../../utils/videoEdit';
 
-// Text, stickers and captions over a video drop. Positions are 0-1 centre fractions, sizes a share
+// Text, word stickers and captions over a video drop. Positions are 0-1 centre fractions, sizes a share
 // of width (same as the website). `time` is seconds into the edited video; without it only untimed
 // layers show.
 const SIZE = { s: 0.046, m: 0.064, l: 0.088 };
@@ -25,7 +25,6 @@ export const Overlay = ({ o, width, height, selected }) => {
         top: o.y * height - h / 2,
         alignItems: 'center',
         opacity: h ? 1 : 0, // hidden for the one frame before it's measured and centred
-        transform: [{ rotate: `${o.rot || 0}deg` }, { scale: o.scale || 1 }],
       }}
     >
       <Text

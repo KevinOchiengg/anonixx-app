@@ -3,18 +3,17 @@
  * uploaded copy once there is one. */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from '../../../config/api';
-import { clipLength } from '../../../utils/videoEdit';
 
 export const blank = (format = 'video') => ({
-  format, media: [], clips: [], photos: [], photoSeconds: 0, layers: [], filter: 'none', volume: 1,
-  voice: null, sound: null, coverAt: 0, text: '', question: '', options: ['', ''],
-  mature: false, share: false, guestPreview: false, promo: '', promoHours: 24, laterAt: '',
+  format, media: [], clip: null, photos: [], photoSeconds: 0, layers: [], volume: 1, sound: null, coverAt: 0,
+  text: '', question: '', options: ['', ''], mature: false, share: false, guestPreview: false,
+  promo: '', promoHours: 24, laterAt: '',
 });
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
-export const totalLength = (clips) => clips.reduce((n, c) => n + clipLength(c), 0);
+export const clipLength = (c) => (c ? c.end - c.start : 0);
+export const mediaOf = (s, id) => s.media.find((m) => m.id === id);
 
-export const STICKERS = ['🔥', '💋', '😈', '🤫', '👀', '💦', '🍑', '🥀', '❤️‍🔥', '😮‍💨', '🫦', '🌙', '🖤', '🙈', '💔', '✨'];
 export const WORD_STICKERS = ['No names', 'Tonight', 'Confession', 'Plot twist', "Don't judge", '18+', 'Real story', 'Part 2?'];
 export const PROMO_HOURS = [[6, '6 hours'], [24, '1 day'], [72, '3 days'], [168, '7 days']];
 export const PAID_PRICES = [20, 50, 100, 200];

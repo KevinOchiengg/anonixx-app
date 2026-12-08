@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { BarChart3, Camera as CameraIcon, FileText, FolderOpen, Images, Mic, Trash2, Upload, Video } from "lucide-react";
+import { BarChart3, FileText, FolderOpen, Images, Mic, Trash2, Upload, Video } from "lucide-react";
 import ScheduledDrops from "../ScheduledDrops";
 import { deleteDraft, listDrafts, type DraftSummary } from "./drafts";
 import type { Format } from "./model";
@@ -18,7 +18,6 @@ type Props = {
   onFormat: (f: Format) => void;
   onFiles: (files: File[]) => void;
   onBrowse: () => void;
-  onCamera: () => void;
   onStart: () => void;
   onDraft: (id: string) => void;
   onFolder: () => void;
@@ -26,7 +25,7 @@ type Props = {
   schedRefresh: number;
 };
 
-export default function PickStep({ format, onFormat, onFiles, onBrowse, onCamera, onStart, onDraft, onFolder, folderNote, schedRefresh }: Props) {
+export default function PickStep({ format, onFormat, onFiles, onBrowse, onStart, onDraft, onFolder, folderNote, schedRefresh }: Props) {
   const [drag, setDrag] = useState(false);
   const [drafts, setDrafts] = useState<DraftSummary[] | null>(null);
   useEffect(() => { listDrafts().then(setDrafts).catch(() => setDrafts([])); }, []);
@@ -50,11 +49,10 @@ export default function PickStep({ format, onFormat, onFiles, onBrowse, onCamera
           onDrop={(e) => { e.preventDefault(); setDrag(false); onFiles(Array.from(e.dataTransfer.files)); }}
         >
           <span className="st-drop-ic" aria-hidden><Upload strokeWidth={2} /></span>
-          <b>{format === "video" ? "Add clips" : "Add photos"}</b>
-          <span>{format === "video" ? "Drag them here. Several clips join into one video, up to 3 minutes." : "Drag them here. Up to 9, swiped or played as a slideshow."}</span>
+          <b>{format === "video" ? "Add a video" : "Add photos"}</b>
+          <span>{format === "video" ? "Drag it here. Up to 3 minutes; trim it next." : "Drag them here. Up to 9, swiped or played as a slideshow."}</span>
           <div className="st-drop-row">
-            <button type="button" className="st-btn primary" onClick={onBrowse}><Upload size={16} strokeWidth={2} /> Choose files</button>
-            {format === "video" ? <button type="button" className="st-btn" onClick={onCamera}><CameraIcon size={16} strokeWidth={2} /> Record</button> : null}
+            <button type="button" className="st-btn primary" onClick={onBrowse}><Upload size={16} strokeWidth={2} /> {format === "video" ? "Choose a video" : "Choose photos"}</button>
           </div>
           {format === "video" ? (
             <div className="st-folder">

@@ -112,9 +112,9 @@ async def _advance(db, job: dict, stream) -> None:
         drop["media_download_url"] = await stream.enable_download(s["clip_uid"])
         if not drop.get("cover_url") and clip.get("thumbnail"):
             drop["cover_url"] = clip["thumbnail"]
-    # The clip *is* the window now; what plays over it (text, speed, filter, sound levels) carries over.
+    # The clip *is* the window now; the text over it and its sound level carry over.
     edit = drop.get("video_edit") or {}
-    kept = {k: edit[k] for k in ("speed", "filter", "volume", "voice") if edit.get(k) is not None}
+    kept = {"volume": edit["volume"]} if edit.get("volume") is not None else {}
     if edit.get("overlays") or kept:
         length = float(clip.get("duration") or 0) or (float(s["end"]) - float(s["start"]))
         drop["video_edit"] = {"start": 0, "end": round(min(length, MAX_CLIP_SECONDS), 2), "overlays": edit.get("overlays") or [], **kept}

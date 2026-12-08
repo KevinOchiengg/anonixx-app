@@ -14,31 +14,21 @@ export async function openDraft(id: string): Promise<Studio> {
   return {
     ...s,
     media: s.media.map((m) => ({ ...m, url: m.remote || m.url, file: undefined })),
-    voice: s.voice ? { ...s.voice, url: s.voice.remote || s.voice.url, file: undefined } : null,
   };
 }
 
 // Uploads anything only on this device, then saves. Returns the draft id and the uploaded state.
 export async function saveDraft(s: Studio, id: string | null, onBusy: (m: string) => void): Promise<{ id: string; state: Studio }> {
   const media = [...s.media];
-  const used = new Set([...s.clips.map((c) => c.media), ...s.photos]);
+  const used = new Set([...(s.clip ? [s.clip.media] : []), ...s.photos]);
   for (let i = 0; i < media.length; i++) {
     const m = media[i];
     if (m.remote || !m.file || !used.has(m.id)) continue;
     onBusy(`Saving media ${i + 1} of ${media.length}…`);
     media[i] = { ...m, remote: await uploadFile(m.file, m.kind === "video" ? "video" : "image", (p) => onBusy(`Saving media ${i + 1} of ${media.length}… ${p}%`)) };
   }
-  let voice = s.voice;
-  if (voice && !voice.remote && voice.file) {
-    onBusy("Saving the voiceover…");
-    voice = { ...voice, remote: await uploadFile(voice.file, "voice") };
-  }
-  const state: Studio = { ...s, media: media.filter((m) => used.has(m.id)), voice };
-  const stored = {
-    ...state,
-    media: state.media.map(({ file: _f, ...m }) => ({ ...m, url: m.remote || "" })),
-    voice: state.voice ? { url: state.voice.remote || "", remote: state.voice.remote, volume: state.voice.volume, seconds: state.voice.seconds } : null,
-  };
+  const state: Studio = { ...s, media: media.filter((m) => used.has(m.id)) };
+  const stored = { ...state, media: state.media.map(({ file: _f, ...m }) => ({ ...m, url: m.remote || "" })) };
   const first = state.media.find((m) => m.kind === "image" && m.remote);
   const body = {
     title: (s.text || s.question || s.layers.find((l) => l.kind !== "caption")?.text || "Untitled").slice(0, 120),

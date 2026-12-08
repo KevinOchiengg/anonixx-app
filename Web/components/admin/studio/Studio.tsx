@@ -14,20 +14,19 @@ import { uploadFile } from "@/lib/upload";
 import { keepReadable } from "@/lib/localCopy";
 import { showsAt, MAX_CLIP_SECONDS, type VideoEdit } from "@/lib/videoEdit";
 import type { VoiceDraft } from "../../compose/VoiceRecorder";
-import Camera from "./Camera";
 import PickStep from "./PickStep";
 import EditStep from "./EditStep";
 import PhotoEdit from "./PhotoEdit";
 import PostStep from "./PostStep";
 import { renderVideo } from "./render";
 import { openDraft, saveDraft } from "./drafts";
-import { blank, locate, totalLength, uid, MAX_PHOTOS, MAX_PHOTO_MB, MAX_VIDEO_MB, PROMO_HOURS, type Format, type Media, type Step, type Studio as StudioState } from "./model";
+import { blank, clipLength, mediaOf, uid, MAX_PHOTOS, MAX_PHOTO_MB, MAX_VIDEO_MB, PROMO_HOURS, type Format, type Media, type Step, type Studio as StudioState } from "./model";
 import "../../../app/videooverlay.css";
 import "../../../app/studio.css";
 
 type Done = { id?: string; scheduledFor?: string; finishing?: boolean };
 
-// Size and length of a picked file. Recordings from the camera report no length until seeked.
+// Size and length of a picked file. Some recordings report no length until seeked.
 function probe(file: File, kind: "video" | "image"): Promise<{ duration: number; w: number; h: number; url: string }> {
   const url = URL.createObjectURL(file);
   return new Promise((ok) => {
@@ -60,7 +59,6 @@ export default function Studio() {
   const [draftId, setDraftId] = useState<string | null>(null);
   const [voiceFile, setVoiceFile] = useState<VoiceDraft>(null);
   const [render, setRender] = useState(true);
-  const [camera, setCamera] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -93,7 +91,7 @@ export default function Studio() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [step, published]);
 
-  const total = totalLength(s.clips);
+  const total = clipLength(s.clip);
 
   async function intake(list: File[]) {
     setError("");
@@ -104,10 +102,10 @@ export default function Studio() {
     const cap = kind === "video" ? MAX_VIDEO_MB : MAX_PHOTO_MB;
     const big = files.find((f) => f.size > cap * 1024 * 1024);
     if (big) return setError(`${big.name} is too big. Max ${cap}MB.`);
-    const room = kind === "image" ? MAX_PHOTOS - s.photos.length : 10 - s.clips.length;
-    if (room <= 0) return setError(kind === "image" ? "Only 9 photos fit in one drop." : "Up to 10 clips fit in one video.");
-    if (files.length > room) setError(kind === "image" ? "Only 9 photos fit. Extras were skipped." : "Up to 10 clips fit. Extras were skipped.");
-    setBusy(kind === "video" ? "Opening clips…" : "Opening photos…");
+    const room = kind === "image" ? MAX_PHOTOS - s.photos.length : 1;
+    if (room <= 0) return setError("Only 9 photos fit in one drop.");
+    if (files.length > room) setError(kind === "image" ? "Only 9 photos fit. Extras were skipped." : "One video per drop. To post many, use \"Post every video in a folder\".");
+    setBusy(kind === "video" ? "Opening the video…" : "Opening photos…");
     const added: Media[] = [];
     try {
       for (const raw of files.slice(0, room)) {
@@ -124,8 +122,9 @@ export default function Studio() {
     if (!added.length) return;
     set((x) => ({
       ...x,
-      media: [...x.media, ...added],
-      clips: kind === "video" ? [...x.clips, ...added.map((m) => ({ id: uid(), media: m.id, start: 0, end: Math.min(m.duration, MAX_CLIP_SECONDS), speed: 1 }))] : x.clips,
+      media: kind === "video" ? added : [...x.media, ...added],
+      clip: kind === "video" ? { media: added[0].id, start: 0, end: Math.min(added[0].duration, MAX_CLIP_SECONDS) } : x.clip,
+      layers: kind === "video" ? [] : x.layers,
       photos: kind === "image" ? [...x.photos, ...added.map((m) => m.id)] : x.photos,
     }));
     setStep("edit");
@@ -159,7 +158,7 @@ export default function Studio() {
 
   const opts = s.options.map((o) => o.trim()).filter(Boolean);
   const blocker =
-    s.format === "video" ? (!s.clips.length ? "Add a clip." : total < 1 ? "The video must be at least a second long." : total > MAX_CLIP_SECONDS + 0.5 ? "Trim the video to 3 minutes or less." : "")
+    s.format === "video" ? (!s.clip ? "Add a video." : total < 1 ? "The video must be at least a second long." : total > MAX_CLIP_SECONDS + 0.5 ? "Trim the video to 3 minutes or less." : "")
     : s.format === "photo" ? (s.photos.length ? "" : "Add a photo.")
     : s.format === "text" ? (s.text.trim() ? "" : "Write something to post.")
     : s.format === "voice" ? (voiceFile ? "" : "Add an audio file.")
@@ -183,19 +182,21 @@ export default function Studio() {
       let streamUid = "";
       let streamLen = 0;
       if (s.format === "video") {
-        const loc = locate(s.clips, Math.min(s.coverAt, Math.max(0, total - 0.05)));
+        const clip = s.clip!;
+        const source = mediaOf(s, clip.media)!;
+        const coverAt = Math.min(s.coverAt, Math.max(0, total - 0.05));
         if (render) {
           setBusy("Putting the video together… 0%");
           let file: File;
           try {
-            file = await renderVideo({ clips: s.clips, media: s.media, filter: s.filter, volume: s.volume, layers, voice: s.voice }, (p) => setBusy(`Putting the video together… ${p}%`));
+            file = await renderVideo({ clip, media: source, volume: s.volume, layers }, (p) => setBusy(`Putting the video together… ${p}%`));
           } catch (e) {
             throw new Error(`Couldn't finish the video here (${(e as Error).message}). Turn off "Finish the video here" to post it as an edit.`);
           }
           const local = URL.createObjectURL(file);
           let cover_url: string | undefined;
           setBusy("Making the cover…");
-          try { cover_url = await uploadFile(await captureCover(local, s.coverAt, []), "image"); } catch { /* the feed falls back to the video */ }
+          try { cover_url = await uploadFile(await captureCover(local, coverAt, []), "image"); } catch { /* the feed falls back to the video */ }
           URL.revokeObjectURL(local);
           const up = new BgUpload(file);
           const unsub = up.subscribe((st) => setBusy(`Uploading… ${st.pct}%`));
@@ -204,29 +205,14 @@ export default function Studio() {
           if ("streamUid" in res) { streamUid = res.streamUid; streamLen = total; media = { media_type: "video", ...(cover_url ? { cover_url } : {}) }; }
           else media = { media_type: "video", media_url: res.url, ...(cover_url ? { cover_url } : {}) };
         } else {
-          const urls = new Map<string, string>();
-          const used = [...new Set(s.clips.map((c) => c.media))];
-          for (let i = 0; i < used.length; i++) {
-            const m = s.media.find((x) => x.id === used[i])!;
-            urls.set(m.id, await remoteOf(m, `Uploading clip ${i + 1} of ${used.length}…`));
-          }
-          let voice: VideoEdit["voice"] = null;
-          if (s.voice) {
-            setBusy("Uploading the voiceover…");
-            voice = { url: s.voice.remote || (await uploadFile(s.voice.file!, "voice")), volume: s.voice.volume };
-          }
-          const c0 = s.clips[0];
-          const edit: VideoEdit = {
-            start: c0.start, end: c0.end, overlays: layers, filter: s.filter, volume: s.volume, voice,
-            ...(s.clips.length > 1 ? { clips: s.clips.map((c) => ({ url: urls.get(c.media)!, start: c.start, end: c.end, speed: c.speed })) } : { speed: c0.speed }),
-          };
+          const url = await remoteOf(source, "Uploading the video…");
+          const edit: VideoEdit = { start: clip.start, end: clip.end, overlays: layers, volume: s.volume };
           let cover_url: string | undefined;
           setBusy("Making the cover…");
           try {
-            const cm = s.media.find((x) => x.id === s.clips[loc.i].media)!;
-            cover_url = await uploadFile(await captureCover(cm.url, loc.fileT, layers.filter((l) => showsAt(l, s.coverAt)), s.filter), "image");
+            cover_url = await uploadFile(await captureCover(source.url, clip.start + coverAt, layers.filter((l) => showsAt(l, coverAt))), "image");
           } catch { /* the feed falls back to the video */ }
-          media = { media_type: "video", media_url: urls.get(c0.media), video_edit: edit, ...(cover_url ? { cover_url } : {}) };
+          media = { media_type: "video", media_url: url, video_edit: edit, ...(cover_url ? { cover_url } : {}) };
         }
       } else if (s.format === "photo") {
         const out: string[] = [];
@@ -292,7 +278,7 @@ export default function Studio() {
     if (step === "post" && (s.format === "video" || s.format === "photo")) setStep("edit");
     else if (step !== "pick") confirmLeave().then((ok) => { if (ok) reset(); });
   }
-  const hasWork = s.clips.length || s.photos.length || s.text.trim() || s.question.trim() || voiceFile;
+  const hasWork = s.clip || s.photos.length || s.text.trim() || s.question.trim() || voiceFile;
   const confirmLeave = async () => !hasWork || askConfirm({
     title: "Leave this drop?",
     message: "Unsaved changes are lost. Save a draft to keep them.",
@@ -380,7 +366,7 @@ export default function Studio() {
         ref={fileRef}
         type="file"
         hidden
-        multiple
+        multiple={s.format === "photo"}
         accept={s.format === "photo" ? "image/*" : "video/*"}
         onChange={(e) => { intake(Array.from(e.target.files || [])); e.target.value = ""; }}
       />
@@ -404,7 +390,6 @@ export default function Studio() {
           onFormat={chooseFormat}
           onFiles={intake}
           onBrowse={() => fileRef.current?.click()}
-          onCamera={() => setCamera(true)}
           onStart={() => setStep("post")}
           onDraft={loadDraft}
           onFolder={() => folderRef.current?.click()}
@@ -418,12 +403,11 @@ export default function Studio() {
       ) : step === "edit" ? (
         s.format === "photo"
           ? <PhotoEdit s={s} set={set} onAdd={() => fileRef.current?.click()} />
-          : <EditStep s={s} set={set} onAddClips={() => fileRef.current?.click()} onError={setError} />
+          : <EditStep s={s} set={set} onError={setError} />
       ) : (
         <PostStep s={s} set={set} isSuper={isSuper} voiceFile={voiceFile} onVoiceFile={setVoiceFile} bestTimes={bestTimes} topicNote={topicNote} render={render} onRender={setRender} onError={setError} />
       )}
 
-      {camera ? <Camera onClose={() => setCamera(false)} onDone={(files) => { setCamera(false); intake(files); }} /> : null}
     </div>
   );
 }

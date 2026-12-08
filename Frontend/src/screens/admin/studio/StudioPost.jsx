@@ -5,11 +5,11 @@ import Slider from '@react-native-community/slider';
 import * as VideoThumbnails from 'expo-video-thumbnails';
 import { X } from 'lucide-react-native';
 import { Overlay } from '../../../components/common/VideoOverlays';
-import { filterTint, fmtTime, locate, showsAt } from '../../../utils/videoEdit';
+import { fmtTime, showsAt } from '../../../utils/videoEdit';
 import { rf, rs, SPACING, RADIUS, HIT_SLOP } from '../../../utils/responsive';
 import T from '../../../utils/theme';
 import SoundPanel from './SoundPanel';
-import { MAX_TEXT, PAID_PREVIEW_SECONDS, PAID_PRICES, PROMO_HOURS, totalLength } from './model';
+import { MAX_TEXT, PAID_PREVIEW_SECONDS, PAID_PRICES, PROMO_HOURS, clipLength, mediaOf } from './model';
 
 const presets = () => {
   const at = (d, h) => { const x = new Date(); x.setDate(x.getDate() + d); x.setHours(h, 0, 0, 0); return x; };
@@ -44,22 +44,22 @@ const PREVIEW_H = PREVIEW_W * (16 / 9);
 // The drop as the feed will show it: the cover frame with its text, the first photo, or the card.
 function Preview({ st }) {
   const [frame, setFrame] = useState(null);
-  const total = totalLength(st.clips);
-  const loc = st.format === 'video' && st.clips.length ? locate(st.clips, Math.min(st.coverAt, Math.max(0, total - 0.05))) : null;
-  const clipMedia = loc ? st.media.find((m) => m.id === st.clips[loc.i].media) : null;
+  const total = clipLength(st.clip);
+  const coverAt = Math.min(st.coverAt, Math.max(0, total - 0.05));
+  const clipMedia = st.format === 'video' && st.clip ? mediaOf(st, st.clip.media) : null;
+  const frameAt = (st.clip?.start ?? 0) + coverAt;
   const photo = st.format === 'photo' ? st.media.find((m) => m.id === st.photos[0]) : null;
-  const tint = filterTint(st.filter);
 
   useEffect(() => {
     if (!clipMedia) return undefined;
     let gone = false;
     const t = setTimeout(() => {
-      VideoThumbnails.getThumbnailAsync(clipMedia.url, { time: Math.round(loc.fileT * 1000), quality: 0.6 })
+      VideoThumbnails.getThumbnailAsync(clipMedia.url, { time: Math.round(frameAt * 1000), quality: 0.6 })
         .then(({ uri }) => { if (!gone) setFrame(uri); })
         .catch(() => {});
     }, 200);
     return () => { gone = true; clearTimeout(t); };
-  }, [clipMedia?.url, loc?.fileT]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clipMedia?.url, frameAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const words = st.text.trim();
   return (
@@ -67,8 +67,7 @@ function Preview({ st }) {
       {clipMedia ? (
         <>
           {frame ? <Image source={{ uri: frame }} style={StyleSheet.absoluteFill} resizeMode={clipMedia.w / clipMedia.h >= 0.7 ? 'contain' : 'cover'} /> : null}
-          {tint ? <View style={[StyleSheet.absoluteFill, { backgroundColor: tint[0], opacity: tint[1] }]} /> : null}
-          {st.layers.filter((l) => showsAt(l, st.coverAt)).map((l) => <Overlay key={l.id} o={l} width={PREVIEW_W} height={PREVIEW_H} />)}
+          {st.layers.filter((l) => showsAt(l, coverAt)).map((l) => <Overlay key={l.id} o={l} width={PREVIEW_W} height={PREVIEW_H} />)}
         </>
       ) : photo ? (
         <Image source={{ uri: photo.url }} style={StyleSheet.absoluteFill} resizeMode="cover" />
@@ -85,7 +84,7 @@ function Preview({ st }) {
 
 export default function StudioPost({ s: st, set, isSuper, paid, onPaid, canPay, bestTimes }) {
   const put = (k, v) => set((x) => ({ ...x, [k]: v }));
-  const total = totalLength(st.clips);
+  const total = clipLength(st.clip);
   const later = !!st.laterAt;
 
   return (

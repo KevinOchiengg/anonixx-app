@@ -6,23 +6,22 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as VideoThumbnails from 'expo-video-thumbnails';
 import {
-  ArrowLeft, BarChart3, Camera, FileText, Images, Mic, Trash2, Upload, Video,
+  ArrowLeft, BarChart3, FileText, Images, Mic, Trash2, Upload, Video,
 } from 'lucide-react-native';
 import { useToast } from '../../../components/ui/Toast';
 import { Alert } from '../../../utils/confirm';
 import { backToMain } from '../../../utils/backToMain';
 import { countryHeader } from '../../../utils/country';
 import { uploadToR2 } from '../../../utils/upload';
-import { streamEnabled, uploadToStream, queueDrop } from '../../../utils/streamVideo';
-import { locate, MAX_CLIP_SECONDS } from '../../../utils/videoEdit';
+import { streamEnabled, uploadToStream, queueDrop, STREAM_DIRECT_MAX_BYTES } from '../../../utils/streamVideo';
+import { MAX_CLIP_SECONDS } from '../../../utils/videoEdit';
 import { rf, rs, SPACING, RADIUS, HIT_SLOP } from '../../../utils/responsive';
 import T from '../../../utils/theme';
-import StudioCamera from './StudioCamera';
 import StudioEdit from './StudioEdit';
 import StudioPhotos from './StudioPhotos';
 import StudioPost from './StudioPost';
-import { deleteDraft, listDrafts, openDraft, saveDraft, uploadMedia, uploadVoice } from './drafts';
-import { MAX_PHOTOS, PAID_PREVIEW_SECONDS, authed, blank, totalLength, uid } from './model';
+import { deleteDraft, listDrafts, openDraft, saveDraft, uploadMedia } from './drafts';
+import { MAX_PHOTOS, PAID_PREVIEW_SECONDS, authed, blank, clipLength, mediaOf, uid } from './model';
 
 const FORMATS = [
   ['video', 'Video', Video], ['photo', 'Photos', Images], ['text', 'Text', FileText], ['voice', 'Audio', Mic], ['poll', 'Poll', BarChart3],
@@ -35,7 +34,6 @@ export default function StudioScreen({ navigation }) {
   const [step, setStep] = useState('pick');
   const [draftId, setDraftId] = useState(null);
   const [drafts, setDrafts] = useState([]);
-  const [camera, setCamera] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [isSuper, setIsSuper] = useState(false);
@@ -51,18 +49,20 @@ export default function StudioScreen({ navigation }) {
     authed(`/admin/insights/best-times?days=28&tz=${tz}`).then((r) => setBestTimes(r.enough_data ? r.suggestions.slice(0, 3) : [])).catch(() => {});
   }, []);
 
-  const total = totalLength(st.clips);
+  const total = clipLength(st.clip);
 
   const add = (items) => {
     if (!items.length) return;
     const kind = st.format === 'photo' ? 'image' : 'video';
-    const room = kind === 'image' ? MAX_PHOTOS - st.photos.length : 10 - st.clips.length;
-    if (items.length > room) setError(kind === 'image' ? 'Only 9 photos fit. Extras were skipped.' : 'Up to 10 clips fit. Extras were skipped.');
-    const media = items.slice(0, Math.max(0, room)).map((a) => ({ id: uid(), kind, url: a.uri, duration: a.duration || 0, w: a.width || 0, h: a.height || 0 }));
+    const room = kind === 'image' ? MAX_PHOTOS - st.photos.length : 1;
+    if (kind === 'image' && items.length > room) setError('Only 9 photos fit. Extras were skipped.');
+    const media = items.slice(0, Math.max(0, room)).map((a) => ({ id: uid(), kind, url: a.uri, duration: a.duration || 0, w: a.width || 0, h: a.height || 0, size: a.size || 0 }));
+    if (!media.length) return;
     set((x) => ({
       ...x,
-      media: [...x.media, ...media],
-      clips: kind === 'video' ? [...x.clips, ...media.map((m) => ({ id: uid(), media: m.id, start: 0, end: Math.min(m.duration || MAX_CLIP_SECONDS, MAX_CLIP_SECONDS), speed: 1 }))] : x.clips,
+      media: kind === 'video' ? media : [...x.media, ...media],
+      clip: kind === 'video' ? { media: media[0].id, start: 0, end: Math.min(media[0].duration || MAX_CLIP_SECONDS, MAX_CLIP_SECONDS) } : x.clip,
+      layers: kind === 'video' ? [] : x.layers,
       photos: kind === 'image' ? [...x.photos, ...media.map((m) => m.id)] : x.photos,
     }));
     setStep('edit');
@@ -73,24 +73,13 @@ export default function StudioScreen({ navigation }) {
     const video = st.format === 'video';
     const r = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: video ? ['videos'] : ['images'],
-      allowsMultipleSelection: true,
-      selectionLimit: video ? 10 : MAX_PHOTOS,
+      allowsMultipleSelection: !video,
+      selectionLimit: video ? 1 : MAX_PHOTOS,
       quality: 0.85,
       videoMaxDuration: 600,
     });
     if (r.canceled) return;
-    add(r.assets.map((a) => ({ uri: a.uri, duration: (a.duration || 0) / 1000, width: a.width, height: a.height })));
-  };
-
-  const fromCamera = async (takes) => {
-    setCamera(false);
-    const items = [];
-    for (const tk of takes) {
-      let w = 0; let h = 0;
-      try { const th = await VideoThumbnails.getThumbnailAsync(tk.uri, { time: 0, quality: 0.1 }); w = th.width; h = th.height; } catch { /* size unknown */ }
-      items.push({ uri: tk.uri, duration: tk.seconds, width: w, height: h });
-    }
-    add(items);
+    add(r.assets.map((a) => ({ uri: a.uri, duration: (a.duration || 0) / 1000, width: a.width, height: a.height, size: a.fileSize || 0 })));
   };
 
   const chooseFormat = (f) => {
@@ -121,12 +110,11 @@ export default function StudioScreen({ navigation }) {
 
   const opts = st.options.map((o) => o.trim()).filter(Boolean);
   const blocker =
-    st.format === 'video' ? (!st.clips.length ? 'Add a clip.' : total < 1 ? 'The video must be at least a second long.' : total > MAX_CLIP_SECONDS + 0.5 ? 'Trim the video to 3 minutes or less.' : '')
+    st.format === 'video' ? (!st.clip ? 'Add a video.' : total < 1 ? 'The video must be at least a second long.' : total > MAX_CLIP_SECONDS + 0.5 ? 'Trim the video to 3 minutes or less.' : '')
     : st.format === 'photo' ? (st.photos.length ? '' : 'Add a photo.')
     : st.format === 'text' ? (st.text.trim() ? '' : 'Write something to post.')
     : !st.question.trim() ? 'Ask a question.' : opts.length < 2 ? 'Add at least two options.' : '';
-  const single = st.clips.length === 1;
-  const canPay = isSuper && canStream && st.format === 'video' && single;
+  const canPay = isSuper && canStream && st.format === 'video';
 
   const publish = async () => {
     if (blocker) { setError(blocker); return; }
@@ -138,33 +126,24 @@ export default function StudioScreen({ navigation }) {
       let media = {};
       let stream = null;
       if (st.format === 'video') {
-        const loc = locate(st.clips, Math.min(st.coverAt, Math.max(0, total - 0.05)));
+        const clip = st.clip;
+        const source = mediaOf(st, clip.media);
+        const coverAt = Math.min(st.coverAt, Math.max(0, total - 0.05));
         let cover_url;
         setBusy('Making the cover…');
         try {
-          const cm = st.media.find((m) => m.id === st.clips[loc.i].media);
-          const { uri } = await VideoThumbnails.getThumbnailAsync(cm.url, { time: Math.round(loc.fileT * 1000), quality: 0.8 });
+          const { uri } = await VideoThumbnails.getThumbnailAsync(source.url, { time: Math.round((clip.start + coverAt) * 1000), quality: 0.8 });
           cover_url = await uploadToR2(uri, 'image', 'image/jpeg');
         } catch { /* the feed falls back to the video */ }
-        let voice = null;
-        if (st.voice) { setBusy('Uploading the voiceover…'); voice = { url: await uploadVoice(st.voice), volume: st.voice.volume }; }
-        const c0 = st.clips[0];
-        const base = { start: c0.start, end: c0.end, overlays: layers, filter: st.filter, volume: st.volume, voice };
-        const useStream = single && canStream && !st.media.find((m) => m.id === c0.media)?.remote;
-        if (useStream) {
+        const edit = { start: clip.start, end: clip.end, overlays: layers, volume: st.volume };
+        // Stream (within its one-request upload limit) cuts and watermarks it; otherwise R2 with the trim played live.
+        if (canStream && !source.remote && (!source.size || source.size <= STREAM_DIRECT_MAX_BYTES)) {
           setBusy('Uploading the video…');
-          const uidS = await uploadToStream(st.media.find((m) => m.id === c0.media).url);
-          stream = { uid: uidS, start: c0.start, end: c0.end };
-          media = { media_type: 'video', video_edit: { ...base, speed: c0.speed }, ...(cover_url ? { cover_url } : {}) };
+          stream = { uid: await uploadToStream(source.url), start: clip.start, end: clip.end };
+          media = { media_type: 'video', video_edit: edit, ...(cover_url ? { cover_url } : {}) };
         } else {
-          const urls = {};
-          const used = [...new Set(st.clips.map((c) => c.media))];
-          for (let i = 0; i < used.length; i++) {
-            setBusy(`Uploading clip ${i + 1} of ${used.length}…`);
-            urls[used[i]] = await uploadMedia(st.media.find((m) => m.id === used[i]));
-          }
-          const edit = single ? { ...base, speed: c0.speed } : { ...base, clips: st.clips.map((c) => ({ url: urls[c.media], start: c.start, end: c.end, speed: c.speed })) };
-          media = { media_type: 'video', media_url: urls[c0.media], video_edit: edit, ...(cover_url ? { cover_url } : {}) };
+          setBusy('Uploading the video…');
+          media = { media_type: 'video', media_url: await uploadMedia(source), video_edit: edit, ...(cover_url ? { cover_url } : {}) };
         }
       } else if (st.format === 'photo') {
         const out = [];
@@ -213,7 +192,7 @@ export default function StudioScreen({ navigation }) {
     }
   };
 
-  const hasWork = st.clips.length || st.photos.length || st.text.trim() || st.question.trim();
+  const hasWork = st.clip || st.photos.length || st.text.trim() || st.question.trim();
   const back = () => {
     setError('');
     if (step === 'post' && (st.format === 'video' || st.format === 'photo')) { setStep('edit'); return; }
@@ -261,15 +240,10 @@ export default function StudioScreen({ navigation }) {
             <View style={s.dropIc}><Upload size={rs(26)} color={T.primary} strokeWidth={2} /></View>
             {st.format === 'video' || st.format === 'photo' ? (
               <>
-                <Text style={s.dropTitle}>{st.format === 'video' ? 'Add clips' : 'Add photos'}</Text>
-                <Text style={s.dropText}>{st.format === 'video' ? 'Several clips join into one video, up to 3 minutes.' : 'Up to 9, swiped or played as a slideshow.'}</Text>
+                <Text style={s.dropTitle}>{st.format === 'video' ? 'Add a video' : 'Add photos'}</Text>
+                <Text style={s.dropText}>{st.format === 'video' ? 'Up to 3 minutes; trim it next.' : 'Up to 9, swiped or played as a slideshow.'}</Text>
                 <View style={s.dropRow}>
-                  <TouchableOpacity style={s.primary} onPress={browse}><Text style={s.primaryText}>Choose</Text></TouchableOpacity>
-                  {st.format === 'video' ? (
-                    <TouchableOpacity style={s.ghost} onPress={() => setCamera(true)}>
-                      <Camera size={rs(16)} color={T.text} strokeWidth={2} /><Text style={s.ghostText}>Record</Text>
-                    </TouchableOpacity>
-                  ) : null}
+                  <TouchableOpacity style={s.primary} onPress={browse}><Text style={s.primaryText}>{st.format === 'video' ? 'Choose a video' : 'Choose photos'}</Text></TouchableOpacity>
                 </View>
               </>
             ) : (
@@ -303,12 +277,11 @@ export default function StudioScreen({ navigation }) {
       ) : step === 'edit' ? (
         st.format === 'photo'
           ? <StudioPhotos s={st} set={set} onAdd={browse} />
-          : <StudioEdit s={st} set={set} onAddClips={browse} onError={setError} />
+          : <StudioEdit s={st} set={set} onError={setError} />
       ) : (
         <StudioPost s={st} set={set} isSuper={isSuper} paid={paid} onPaid={setPaid} canPay={canPay} bestTimes={bestTimes} />
       )}
 
-      <StudioCamera visible={camera} onClose={() => setCamera(false)} onDone={fromCamera} />
     </SafeAreaView>
   );
 }

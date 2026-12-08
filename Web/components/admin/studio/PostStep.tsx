@@ -2,13 +2,13 @@
 import { useRef } from "react";
 import { X } from "lucide-react";
 import { hasMarks, Marks, parseMarks } from "@/lib/captionMarks";
-import { filterCss, showsAt, fmtTime } from "@/lib/videoEdit";
+import { showsAt, fmtTime } from "@/lib/videoEdit";
 import VideoOverlays from "../../VideoOverlays";
 import AudioPicker from "../../compose/AudioPicker";
 import type { VoiceDraft } from "../../compose/VoiceRecorder";
 import { toLocalInput } from "../ScheduledDrops";
 import SoundPanel from "./SoundPanel";
-import { MAX_TEXT, PROMO_HOURS, locate, totalLength, type Studio } from "./model";
+import { MAX_TEXT, PROMO_HOURS, clipLength, mediaOf, type Studio } from "./model";
 
 type Props = {
   s: Studio;
@@ -25,9 +25,10 @@ type Props = {
 
 export default function PostStep({ s, set, isSuper, voiceFile, onVoiceFile, bestTimes, topicNote, render, onRender, onError }: Props) {
   const box = useRef<HTMLTextAreaElement>(null);
-  const total = totalLength(s.clips);
-  const cover = s.format === "video" && s.clips.length ? locate(s.clips, Math.min(s.coverAt, Math.max(0, total - 0.05))) : null;
-  const coverMedia = cover ? s.media.find((m) => m.id === s.clips[cover.i].media) : null;
+  const total = clipLength(s.clip);
+  const coverAt = Math.min(s.coverAt, Math.max(0, total - 0.05));
+  const coverMedia = s.format === "video" && s.clip ? mediaOf(s, s.clip.media) : null;
+  const coverT = (s.clip?.start ?? 0) + coverAt;
   const firstPhoto = s.format === "photo" ? s.media.find((m) => m.id === s.photos[0]) : null;
   const later = !!s.laterAt;
   const put = <K extends keyof Studio>(k: K, v: Studio[K]) => set((x) => ({ ...x, [k]: v }));
@@ -46,12 +47,12 @@ export default function PostStep({ s, set, isSuper, voiceFile, onVoiceFile, best
     <div className="st-post">
       <aside className="st-post-side">
         <div className={`st-cover${s.format === "text" || s.format === "poll" || s.format === "voice" ? " card" : ""}`}>
-          {coverMedia && cover ? (
+          {coverMedia ? (
             <>
-              <video key={coverMedia.url} src={`${coverMedia.url}#t=${cover.fileT.toFixed(2)}`} muted playsInline preload="auto"
-                style={{ filter: filterCss(s.filter), objectFit: coverMedia.w / coverMedia.h >= 0.7 ? "contain" : "cover" }}
-                onLoadedData={(e) => { e.currentTarget.currentTime = cover.fileT; }} />
-              <VideoOverlays overlays={s.layers.filter((l) => showsAt(l, s.coverAt))} time={s.coverAt} />
+              <video key={coverMedia.url} src={`${coverMedia.url}#t=${coverT.toFixed(2)}`} muted playsInline preload="auto"
+                style={{ objectFit: coverMedia.w / coverMedia.h >= 0.7 ? "contain" : "cover" }}
+                onLoadedData={(e) => { e.currentTarget.currentTime = coverT; }} />
+              <VideoOverlays overlays={s.layers.filter((l) => showsAt(l, coverAt))} time={coverAt} />
             </>
           ) : firstPhoto ? (
             // eslint-disable-next-line @next/next/no-img-element

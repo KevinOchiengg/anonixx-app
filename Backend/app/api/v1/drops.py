@@ -283,14 +283,12 @@ PROMO_HOURS = (6, 24, 72, 168)
 
 MAX_CLIP_SECONDS = 180
 MIN_CLIP_SECONDS = 1
-MAX_VIDEO_OVERLAYS = 10          # text and stickers
+MAX_VIDEO_OVERLAYS = 10          # text and word stickers
 MAX_CAPTION_LINES = 150          # auto-captions, timed lines
 MAX_OVERLAY_CHARS = 80
-MAX_CLIPS = 10
 OVERLAY_SIZES = ("s", "m", "l")
 OVERLAY_STYLES = ("shadow", "dark", "coral", "light")
 OVERLAY_KINDS = ("text", "sticker", "caption")
-VIDEO_FILTERS = ("none", "warm", "cool", "noir", "fade", "vivid", "dusk", "glow")
 
 
 class VideoOverlayInput(BaseModel):
@@ -300,33 +298,15 @@ class VideoOverlayInput(BaseModel):
     size: str = "m"
     style: str = "dark"
     kind: str = "text"
-    at: Optional[float] = None      # seconds into the edited video it appears (None: from the start)
-    until: Optional[float] = None   # seconds into the edited video it goes (None: to the end)
-    rot: float = 0                  # degrees
-    scale: float = 1
-
-
-class VideoClipInput(BaseModel):
-    url: str
-    start: float = 0
-    end: float
-    speed: float = 1
-
-
-class VoiceTrackInput(BaseModel):
-    url: str
-    volume: float = 1
+    at: Optional[float] = None      # seconds into the trimmed clip it appears (None: from the start)
+    until: Optional[float] = None   # seconds into the trimmed clip it goes (None: to the end)
 
 
 class VideoEditInput(BaseModel):
     start: float = 0
     end: float
     overlays: List[VideoOverlayInput] = []
-    speed: float = 1
-    filter: str = "none"
-    volume: float = 1                       # the clip's own sound, 0–1
-    voice: Optional[VoiceTrackInput] = None
-    clips: Optional[List[VideoClipInput]] = None   # several clips played in order (app edits)
+    volume: float = 1               # the clip's own sound, 0–1
 
 
 def own_file(url: str) -> bool:
@@ -334,31 +314,16 @@ def own_file(url: str) -> bool:
     return len(prefix) > 1 and url.startswith(prefix)
 
 
-def _speed(v: float) -> float:
-    return round(min(2.0, max(0.5, float(v or 1))), 2)
-
-
 def clean_video_edit(edit: Optional[VideoEditInput]) -> Optional[dict]:
-    """Validates a video edit and returns what gets stored (None if empty).
+    """Validates a video edit (trim window, text, captions, sound level); None if empty.
 
-    Overlay times are on the edited video's own timeline: 0 is the first frame that plays.
+    Overlay times count from the first frame that plays.
     """
     if not edit:
         return None
     start = max(0.0, float(edit.start))
     end = float(edit.end)
-    speed = _speed(edit.speed)
-    if len(edit.clips or []) > MAX_CLIPS:
-        raise HTTPException(status_code=400, detail=f"Up to {MAX_CLIPS} clips fit in one video.")
-    clips = []
-    for c in edit.clips or []:
-        if not own_file(c.url):
-            raise HTTPException(status_code=400, detail="Every clip has to be uploaded first.")
-        cs, ce = max(0.0, float(c.start)), float(c.end)
-        if ce - cs < 0.3:
-            raise HTTPException(status_code=400, detail="Each clip must be at least a moment long.")
-        clips.append({"url": c.url, "start": round(cs, 2), "end": round(ce, 2), "speed": _speed(c.speed)})
-    length = sum((c["end"] - c["start"]) / c["speed"] for c in clips) if clips else (end - start) / speed
+    length = end - start
     if length < MIN_CLIP_SECONDS:
         raise HTTPException(status_code=400, detail="A trimmed video must be at least 1 second long.")
     if length > MAX_CLIP_SECONDS + 0.5:
@@ -378,7 +343,7 @@ def clean_video_edit(edit: Optional[VideoEditInput]) -> Optional[dict]:
             raise HTTPException(status_code=400, detail=f"Up to {MAX_VIDEO_OVERLAYS} texts and stickers fit on one video.")
         if lines > MAX_CAPTION_LINES:
             raise HTTPException(status_code=400, detail="That's too many caption lines. Trim the video shorter.")
-        if kind != "sticker" and contains_contact_info(text):
+        if contains_contact_info(text):
             raise HTTPException(status_code=400, detail=CONTACT_INFO_ERROR)
         if violates_policy(text):
             raise HTTPException(status_code=400, detail=MODERATION_ERROR)
@@ -395,26 +360,12 @@ def clean_video_edit(edit: Optional[VideoEditInput]) -> Optional[dict]:
             item["at"] = round(min(float(o.at), length), 2)
         if o.until is not None and o.until < length - 0.05:
             item["until"] = round(max(float(o.until), item.get("at", 0) + 0.2), 2)
-        if abs(o.rot) > 0.5:
-            item["rot"] = round(((float(o.rot) + 180) % 360) - 180, 1)
-        if abs(o.scale - 1) > 0.02:
-            item["scale"] = round(min(3.0, max(0.4, float(o.scale))), 2)
         overlays.append(item)
 
     out = {"start": round(start, 2), "end": round(end, 2), "overlays": overlays}
-    if clips:
-        out["clips"] = clips
-    elif speed != 1:
-        out["speed"] = speed
-    if edit.filter in VIDEO_FILTERS and edit.filter != "none":
-        out["filter"] = edit.filter
     volume = round(min(1.0, max(0.0, float(edit.volume))), 2)
     if volume < 1:
         out["volume"] = volume
-    if edit.voice:
-        if not own_file(edit.voice.url):
-            raise HTTPException(status_code=400, detail="Upload the voiceover first.")
-        out["voice"] = {"url": edit.voice.url, "volume": round(min(1.0, max(0.0, float(edit.voice.volume))), 2)}
     return out
 
 
