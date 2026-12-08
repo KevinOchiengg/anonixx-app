@@ -51,12 +51,9 @@ import AdminRefundsScreen from '../screens/admin/AdminRefundsScreen';
 import AdminSupportScreen from '../screens/admin/AdminSupportScreen';
 import AdminSearchScreen from '../screens/admin/AdminSearchScreen';
 import SupportChatScreen from '../screens/support/SupportChatScreen';
-import CreateAdScreen from '../screens/feed/CreateAdScreen';
-import MyAdsScreen from '../screens/feed/MyAdsScreen';
 import DropsComposeScreen from '../screens/drops/DropsComposeScreen';
 import DropsRecordScreen from '../screens/drops/DropsRecordScreen';
 import DropsPublishScreen from '../screens/drops/DropsPublishScreen';
-import DropsPollScreen from '../screens/drops/DropsPollScreen';
 import WhatsAppSendScreen from '../screens/drops/WhatsAppSendScreen';
 import AuthNavigator from './AuthNavigator';
 import TabNavigator from './TabNavigator';
@@ -67,7 +64,7 @@ const Stack = createStackNavigator();
 
 // ─── Deep links ─────────────────────────────────────────────────
 //   anonixx://drops/new → DropsCompose     anonixx://drops/voice → DropsRecord
-//   anonixx://drops/publish → DropsPublish anonixx://drops/poll → DropsPoll
+//   anonixx://drops/publish → DropsPublish
 const linking = {
   prefixes: [
     'anonixx://',
@@ -86,7 +83,6 @@ const linking = {
       DropsCompose:          'drops/new',
       DropsRecord:           'drops/voice',
       DropsPublish:          'drops/publish',
-      DropsPoll:             'drops/poll',
       // PayPal redirect deep links (used by InternationalPaymentSheet WebBrowser flow)
       // These are caught by WebBrowser.openAuthSessionAsync and don't need screen handlers
     },
@@ -174,7 +170,6 @@ export default function AppNavigator({ fontsReady }) {
         <Stack.Screen name="DropsCompose" component={withBackdrop(DropsComposeScreen)} />
         <Stack.Screen name="DropsRecord" component={withBackdrop(DropsRecordScreen, { brand: false })} />
         <Stack.Screen name="DropsPublish" component={withBackdrop(DropsPublishScreen)} />
-        <Stack.Screen name="DropsPoll" component={withBackdrop(DropsPollScreen)} />
         <Stack.Screen name="WhatsAppSend" component={withBackdrop(WhatsAppSendScreen)} />
         <Stack.Screen name="UnlockWaitingScreen" component={withBackdrop(UnlockWaitingScreen)} />
         <Stack.Screen name="UnlockRequestsScreen" component={withBackdrop(UnlockRequestsScreen)} />
@@ -197,8 +192,6 @@ export default function AppNavigator({ fontsReady }) {
         <Stack.Screen name="AdminSupport"    component={withBackdrop(AdminSupportScreen)} />
         <Stack.Screen name="AdminSearch"     component={withBackdrop(AdminSearchScreen)} />
         <Stack.Screen name="SupportChat"     component={withBackdrop(SupportChatScreen, { brand: false })} />
-        <Stack.Screen name="CreateAd"        component={withBackdrop(CreateAdScreen)} />
-        <Stack.Screen name="MyAds"           component={withBackdrop(MyAdsScreen)} />
         {/* Accessible from HamburgerMenu across all tabs */}
         <Stack.Screen name="Settings"       component={withBackdrop(SettingsScreen)} />
         <Stack.Screen name="EditProfile"    component={withBackdrop(EditProfileScreen)} />

@@ -23,6 +23,7 @@ from app.utils.location import build_location, build_feed_location_filter, build
 from app.utils.contact_filter import contains_contact_info, CONTACT_INFO_ERROR
 from app.utils.moderation import violates_policy, MODERATION_ERROR
 from app.services.confession_writer import MONEY as CLARITY_MONEY
+from app.utils.ad_targeting import drop_interests
 from app.utils.content_mode import classify_sensitivity, mature_allowed, apply_content_mode, socials_safe
 from app.utils.fingerprint import fingerprint_hash
 from app.utils.feed_mix import fetch_mixed, keep_rhythm, reslot, not_promoted, fetch_promoted, splice_promoted
@@ -1273,6 +1274,21 @@ async def share_drop(
     return {"ok": True}
 
 
+SAVE_MILESTONES = {1, 5, 10, 25, 50, 100, 250, 500, 1000}
+
+
+async def reward_save(db, drop: dict, saver_id: str, saves: int) -> None:
+    """The poster hears their drop was saved: in Activity every time, by push only at milestones."""
+    owner = drop.get("sender_id")
+    if not owner or owner == saver_id or drop.get("is_admin_drop"):
+        return
+    did = str(drop["_id"])
+    await activity.record(db, owner, "save", actor_id=saver_id, drop_id=did)
+    if saves in SAVE_MILESTONES:
+        body = "Someone kept your drop." if saves == 1 else f"{saves} people kept your drop."
+        await send_push_notification(owner, "Saved.", body, db, data={"type": "drop_saved", "drop_id": did})
+
+
 @router.post("/{drop_id}/save")
 async def save_drop(
     drop_id: str,
@@ -1308,6 +1324,7 @@ async def save_drop(
             saves = max(0, drop.get("saves_count", 0))
             await update_drop_affinity(current_user_id, drop.get("mood_tag"), "save", db)
             await taste.record(db, current_user_id, drop, "save")
+            await reward_save(db, drop, current_user_id, saves)
     except Exception:
         pass
 
@@ -2184,6 +2201,7 @@ async def batch_format_drops(drops: list, current_user_id: Optional[str], db) ->
             "poll":             poll_out,
             "tags":             drop.get("tags") or None,
             "topics":           drop.get("topics") or None,
+            "ad_context":       drop_interests(drop) or None,
             "thread_count":     thread_counts.get(did, 0),
             "views_count":      drop.get("views_count", 0),
             "saves_count":      drop.get("saves_count", 0),

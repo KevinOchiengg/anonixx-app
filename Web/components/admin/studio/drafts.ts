@@ -1,6 +1,6 @@
 import { api } from "@/lib/api";
 import { uploadFile } from "@/lib/upload";
-import type { Studio } from "./model";
+import { blankOffer, type Studio } from "./model";
 
 export type DraftSummary = { id: string; title: string; format: string; thumb: string | null; updated_at: string | null };
 
@@ -14,6 +14,7 @@ export async function openDraft(id: string): Promise<Studio> {
   return {
     ...s,
     media: s.media.map((m) => ({ ...m, url: m.remote || m.url, file: undefined })),
+    offer: { ...blankOffer(), ...s.offer },
   };
 }
 

@@ -17,6 +17,7 @@ RETENTION_DAYS = 90
 
 CATEGORY = {
     "like": "likes",
+    "save": "likes",
     "comment_like": "likes",
     "comment": "comments",
     "reply": "comments",
@@ -37,7 +38,7 @@ CATEGORY = {
 }
 CATEGORIES = ("likes", "comments", "mentions", "linkups", "coins", "lives", "system")
 
-GROUPED = {"like", "comment_like", "gift", "live_join"}
+GROUPED = {"like", "save", "comment_like", "gift", "live_join"}
 SUM_PER_EVENT = {"gift"}
 
 

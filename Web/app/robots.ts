@@ -25,7 +25,6 @@ export default function robots(): MetadataRoute.Robots {
           "/referrals",
           "/search",
           "/compose",
-          "/ads",
           "/coins",
           "/premium",
           "/whatsapp",

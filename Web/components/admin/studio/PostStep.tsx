@@ -8,12 +8,14 @@ import AudioPicker from "../../compose/AudioPicker";
 import type { VoiceDraft } from "../../compose/VoiceRecorder";
 import { toLocalInput } from "../ScheduledDrops";
 import SoundPanel from "./SoundPanel";
+import OfferPanel, { type OfferMeta } from "./OfferPanel";
 import { MAX_TEXT, PROMO_HOURS, clipLength, mediaOf, type Studio } from "./model";
 
 type Props = {
   s: Studio;
   set: (fn: (s: Studio) => Studio) => void;
   isSuper: boolean;
+  offerMeta: OfferMeta | null;
   voiceFile: VoiceDraft;
   onVoiceFile: (v: VoiceDraft) => void;
   bestTimes: { at_utc: string }[];
@@ -23,7 +25,7 @@ type Props = {
   onError: (m: string) => void;
 };
 
-export default function PostStep({ s, set, isSuper, voiceFile, onVoiceFile, bestTimes, topicNote, render, onRender, onError }: Props) {
+export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoiceFile, bestTimes, topicNote, render, onRender, onError }: Props) {
   const box = useRef<HTMLTextAreaElement>(null);
   const total = clipLength(s.clip);
   const coverAt = Math.min(s.coverAt, Math.max(0, total - 0.05));
@@ -43,6 +45,8 @@ export default function PostStep({ s, set, isSuper, voiceFile, onVoiceFile, best
   };
 
   const words = s.text.trim();
+  const canOffer = isSuper && (s.format === "video" || s.format === "photo");
+  const offer = canOffer && s.offer.on;
   return (
     <div className="st-post">
       <aside className="st-post-side">
@@ -70,7 +74,20 @@ export default function PostStep({ s, set, isSuper, voiceFile, onVoiceFile, best
       </aside>
 
       <div className="st-post-main">
-        {topicNote ? <p className="st-hint">People searched “{topicNote}” and found nothing. This drop will come up for it.</p> : null}
+        {canOffer ? (
+          <div className="st-field">
+            <b>Post as</b>
+            <div className="st-seg" role="group" aria-label="Post as">
+              <button type="button" className={!offer ? "on" : ""} onClick={() => put("offer", { ...s.offer, on: false })}>Drop</button>
+              <button type="button" className={offer ? "on" : ""} onClick={() => put("offer", { ...s.offer, on: true })}>Affiliate offer</button>
+            </div>
+            {offer && s.format === "photo" && s.photos.length > 1 ? <small className="st-hint">Offers show the first photo.</small> : null}
+          </div>
+        ) : null}
+
+        {offer ? <OfferPanel offer={s.offer} meta={offerMeta} onChange={(o) => put("offer", o)} /> : null}
+
+        {topicNote && !offer ? <p className="st-hint">People searched “{topicNote}” and found nothing. This drop will come up for it.</p> : null}
 
         {s.format === "voice" ? <AudioPicker value={voiceFile} onChange={onVoiceFile} onError={onError} /> : null}
 
@@ -106,13 +123,13 @@ export default function PostStep({ s, set, isSuper, voiceFile, onVoiceFile, best
         ) : null}
 
         <div className="st-toggles">
-          <Toggle label="Share to Anonixx socials" hint="Eligible for our official accounts." on={s.share} set={(v) => put("share", v)} />
-          <Toggle label="Mature" hint="Blurred until the viewer taps." on={s.mature} set={(v) => put("mature", v)} />
-          {s.format === "video" ? <Toggle label="Guests watch 9 seconds" hint="Then they sign up to keep watching." on={s.guestPreview} set={(v) => put("guestPreview", v)} /> : null}
+          {!offer ? <Toggle label="Share to Anonixx socials" hint="Eligible for our official accounts." on={s.share} set={(v) => put("share", v)} /> : null}
+          {!offer ? <Toggle label="Mature" hint="Blurred until the viewer taps." on={s.mature} set={(v) => put("mature", v)} /> : null}
+          {s.format === "video" && !offer ? <Toggle label="Guests watch 9 seconds" hint="Then they sign up to keep watching." on={s.guestPreview} set={(v) => put("guestPreview", v)} /> : null}
           {s.format === "video" ? <Toggle label="Finish the video here" hint="Best for socials. Off posts faster and plays the edit live." on={render} set={onRender} /> : null}
         </div>
 
-        {isSuper ? (
+        {isSuper && !offer ? (
           <div className="st-field">
             <b>Pin or boost</b>
             <div className="st-seg" role="group" aria-label="Promote">
@@ -127,7 +144,7 @@ export default function PostStep({ s, set, isSuper, voiceFile, onVoiceFile, best
         ) : null}
 
         <div className="st-field">
-          <b>When</b>
+          <b>{offer ? "Starts" : "When"}</b>
           <div className="st-seg" role="group" aria-label="When">
             <button type="button" className={!later ? "on" : ""} onClick={() => put("laterAt", "")}>Now</button>
             <button type="button" className={later ? "on" : ""} onClick={() => put("laterAt", s.laterAt || toLocalInput(new Date(Date.now() + 3600000)))}>Later</button>

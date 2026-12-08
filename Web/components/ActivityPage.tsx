@@ -3,7 +3,7 @@ import { useKept } from "@/lib/pageMemory";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  AtSign, Bell, Coins, DoorOpen, Gift, Heart, MessageCircle, Radio, Sparkles, type LucideIcon,
+  AtSign, Bell, Bookmark, Coins, DoorOpen, Gift, Heart, MessageCircle, Radio, Sparkles, type LucideIcon,
 } from "lucide-react";
 import AppShell from "./AppShell";
 import AuthorAvatar from "./AuthorAvatar";
@@ -14,6 +14,7 @@ import {
 
 const KIND_ICON: Record<string, { Icon: LucideIcon; tone: string }> = {
   like: { Icon: Heart, tone: "rose" },
+  save: { Icon: Bookmark, tone: "rose" },
   comment_like: { Icon: Heart, tone: "rose" },
   comment: { Icon: MessageCircle, tone: "blue" },
   reply: { Icon: MessageCircle, tone: "blue" },

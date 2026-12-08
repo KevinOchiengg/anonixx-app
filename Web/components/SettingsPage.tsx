@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import AppShell from "./AppShell";
 import { disablePush, enablePush, pushEnabled, pushSupported } from "@/lib/push";
-import { Ban, Bell, Radio, Bookmark, ChevronRight, Coins, FileText, Flag, Gift, Headphones, LayoutList, Lock, LogOut, MapPin, Megaphone, MessageCircle, ShieldCheck, ShieldEllipsis, Trash2, Wallet } from "lucide-react";
+import { Ban, Bell, Radio, Bookmark, ChevronRight, Coins, FileText, Flag, Gift, Headphones, LayoutList, Lock, LogOut, MapPin, MessageCircle, ShieldCheck, ShieldEllipsis, Trash2, Wallet } from "lucide-react";
 import MenuList from "./MenuList";
 import AuthorAvatar from "@/components/AuthorAvatar";
 
@@ -97,7 +97,6 @@ function Inner() {
 
       <MenuList title="More" items={[
         { href: "/whatsapp", Icon: MessageCircle, title: "Send anonymous WhatsApp" },
-        { href: "/ads", Icon: Megaphone, title: "Advertise" },
         user.is_admin && { href: "/admin", Icon: ShieldCheck, title: "Admin" },
       ]} />
 

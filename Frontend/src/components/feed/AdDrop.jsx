@@ -1,11 +1,13 @@
-/** A feed ad that scrolls like a drop (web twin: Web/components/AdDrop.tsx): full-screen media, the
- * advertiser on the rail, likes, comments and shares, the caption with a "Ad" tag and a
- * full-width button. Double tap likes; hold for "Not interested". Taps go through /ads/{id}/go so they're counted. */
-import React, { useEffect, useRef } from 'react';
+/** A feed ad that scrolls like a drop (web twin: Web/components/AdDrop.tsx): full-screen media with its
+ * Studio edit (trim, text, captions, level) and track, the advertiser on the rail, likes, comments and
+ * shares, the caption with a "Sponsored" tag and a full-width button. Double tap likes; hold for
+ * "Not interested". Taps go through /ads/{id}/go so they're counted. */
+import React, { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { VideoView, useVideoPlayer } from 'expo-video';
+import { useAudioPlayer } from 'expo-audio';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ChevronRight, Heart, MessageSquareMore, Share2 } from 'lucide-react-native';
 import { API_BASE_URL } from '../../config/api';
@@ -17,6 +19,8 @@ import { rf, rp, rs } from '../../utils/responsive';
 import AuthorAvatar from '../common/AuthorAvatar';
 import { ActionBtn, RAIL_TINTS } from './RailButtons';
 import { HeartBursts, useDoubleTapLike } from './DoubleTapLike';
+import VideoOverlays from '../common/VideoOverlays';
+import { isTimed } from '../../utils/videoEdit';
 
 const LOGO = require('../../../assets/icon.png');
 
@@ -55,10 +59,56 @@ async function open(ad) {
   Linking.openURL(ad.link_url).catch(() => {});
 }
 
-function AdVideo({ uri, playing }) {
-  const player = useVideoPlayer(uri, (p) => { p.loop = true; p.muted = true; });
+// Studio-made ads (an edit or a track) play with sound, like drops; older ones stay muted.
+function AdVideo({ uri, playing, edit, sound }) {
+  const studio = !!(edit || sound);
+  const start = edit?.start || 0;
+  const end = edit?.end || 0;
+  const timed = !!edit?.overlays?.some(isTimed);
+  const [now, setNow] = useState(0);
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = !edit;
+    p.muted = !studio || !!sound?.mute_original;
+    p.volume = Math.min(1, Math.max(0, edit?.volume ?? 1));
+    if (start) p.currentTime = start;
+  });
   useEffect(() => { if (playing) player.play(); else player.pause(); }, [playing, player]);
-  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />;
+  useEffect(() => {
+    if (!playing || !edit) return undefined;
+    const id = setInterval(() => {
+      const ct = player.currentTime;
+      if (typeof ct !== 'number' || isNaN(ct)) return;
+      if ((end && ct >= end) || ct < start - 0.25) { player.currentTime = start; return; }
+      if (timed) setNow(Math.max(0, ct - start));
+    }, 120);
+    return () => clearInterval(id);
+  }, [playing, edit, player, start, end, timed]);
+  return (
+    <>
+      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />
+      {edit?.overlays?.length ? <VideoOverlays overlays={edit.overlays} time={timed ? now : undefined} /> : null}
+    </>
+  );
+}
+
+function AdTrack({ sound, playing }) {
+  const player = useAudioPlayer(null);
+  const loaded = useRef(false);
+  useEffect(() => {
+    if (playing) {
+      if (!loaded.current) {
+        loaded.current = true;
+        player.replace({ uri: sound.url });
+        player.loop = true;
+        player.volume = sound.volume ?? 1;
+        if (sound.start) player.seekTo(sound.start).catch?.(() => {});
+      }
+      player.play();
+    } else {
+      player.pause();
+    }
+  }, [playing, player, sound]);
+  return null;
 }
 
 export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topInset = 0 }) {
@@ -88,7 +138,7 @@ export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topIn
   };
 
   const menu = async () => {
-    const hide = await confirm({ title: `Ad by ${name}`, confirmLabel: 'Not interested', cancelLabel: 'Cancel' });
+    const hide = await confirm({ title: `Sponsored by ${name}`, confirmLabel: 'Not interested', cancelLabel: 'Cancel' });
     if (hide) { track(ad, 'hide'); onHide?.(ad.id); }
   };
 
@@ -104,12 +154,13 @@ export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topIn
   const avatarSize = rs(40);
 
   return (
-    <View style={st.slide} accessibilityLabel={`Ad by ${name}`}>
+    <View style={st.slide} accessibilityLabel={`Sponsored by ${name}`}>
       {ad.media_type === 'video' && ad.media_url ? (
-        <AdVideo uri={ad.media_url} playing={isActive} />
+        <AdVideo uri={ad.media_url} playing={isActive} edit={ad.video_edit} sound={ad.sound} />
       ) : cover ? (
         <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" />
       ) : null}
+      {ad.sound?.url ? <AdTrack sound={ad.sound} playing={isActive} /> : null}
       <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.45)', 'transparent']} style={[st.shadeTop, { height: topInset + rp(80) }]} />
       <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0.82)']} style={st.shade} />
       <GestureDetector gesture={gesture}>
@@ -121,7 +172,7 @@ export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topIn
         <TouchableOpacity onPress={() => open(ad)} activeOpacity={0.8} accessibilityLabel={`Open ${name}`}>
           <View style={[st.avatar, { width: avatarSize, height: avatarSize, borderRadius: avatarSize / 2 }]}>
             {ad.advertiser_avatar || ad.ad_type !== 'house' ? (
-              <AuthorAvatar uri={ad.advertiser_avatar} seed={ad.advertiser_id || ad.id} name={name} gender={ad.advertiser_gender} />
+              <AuthorAvatar uri={ad.advertiser_avatar} seed={ad.id} name={name} />
             ) : (
               <Image source={LOGO} style={StyleSheet.absoluteFill} />
             )}
@@ -142,7 +193,7 @@ export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topIn
         <Text style={st.cap} numberOfLines={3}>
           {parts ? <><Text style={st.hook}>{parts.hook}{parts.rest ? '\n' : ''}</Text>{parts.rest}</> : ad.title}
         </Text>
-        <View style={st.tag}><Text style={st.tagText}>Ad</Text></View>
+        <View style={st.tag}><Text style={st.tagText}>Sponsored</Text></View>
         <TouchableOpacity style={st.cta} onPress={() => open(ad)} activeOpacity={0.85}>
           <Text style={st.ctaText} numberOfLines={1}>{ad.cta || 'Check it out'}</Text>
           <ChevronRight size={rs(17)} color="#fff" strokeWidth={2.4} />

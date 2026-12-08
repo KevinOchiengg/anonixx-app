@@ -9,6 +9,7 @@ import { fmtTime, showsAt } from '../../../utils/videoEdit';
 import { rf, rs, SPACING, RADIUS, HIT_SLOP } from '../../../utils/responsive';
 import T from '../../../utils/theme';
 import SoundPanel from './SoundPanel';
+import StudioOffer from './StudioOffer';
 import { MAX_TEXT, PAID_PREVIEW_SECONDS, PAID_PRICES, PROMO_HOURS, clipLength, mediaOf } from './model';
 
 const presets = () => {
@@ -82,14 +83,27 @@ function Preview({ st }) {
   );
 }
 
-export default function StudioPost({ s: st, set, isSuper, paid, onPaid, canPay, bestTimes }) {
+export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPaid, canPay, bestTimes }) {
   const put = (k, v) => set((x) => ({ ...x, [k]: v }));
   const total = clipLength(st.clip);
   const later = !!st.laterAt;
+  const canOffer = isSuper && (st.format === 'video' || st.format === 'photo');
+  const offer = canOffer && st.offer.on;
 
   return (
     <ScrollView contentContainerStyle={s.root} keyboardShouldPersistTaps="handled">
       <Preview st={st} />
+      {canOffer ? (
+        <View style={s.card}>
+          <Text style={s.label}>Post as</Text>
+          <View style={s.chips}>
+            <Chip label="Drop" on={!offer} onPress={() => put('offer', { ...st.offer, on: false })} />
+            <Chip label="Affiliate offer" on={offer} onPress={() => { put('offer', { ...st.offer, on: true }); onPaid(0); }} />
+          </View>
+          {offer && st.format === 'photo' && st.photos.length > 1 ? <Text style={s.hint}>Offers show the first photo.</Text> : null}
+        </View>
+      ) : null}
+      {offer ? <StudioOffer offer={st.offer} meta={offerMeta} onChange={(o) => put('offer', o)} /> : null}
       {st.format === 'poll' ? (
         <View style={s.card}>
           <TextInput style={s.input} value={st.question} onChangeText={(v) => put('question', v)} maxLength={140} placeholder="Ask something" placeholderTextColor={T.textMuted} />
@@ -138,13 +152,15 @@ export default function StudioPost({ s: st, set, isSuper, paid, onPaid, canPay, 
         </View>
       ) : null}
 
-      <View style={s.card}>
-        <Row label="Share to Anonixx socials" hint="Eligible for our official accounts." on={st.share} set={(v) => put('share', v)} />
-        <Row label="Mature" hint="Blurred until the viewer taps." on={st.mature} set={(v) => put('mature', v)} />
-        {st.format === 'video' && !paid ? <Row label="Guests watch 9 seconds" hint="Then they sign up to keep watching." on={st.guestPreview} set={(v) => put('guestPreview', v)} /> : null}
-      </View>
+      {!offer ? (
+        <View style={s.card}>
+          <Row label="Share to Anonixx socials" hint="Eligible for our official accounts." on={st.share} set={(v) => put('share', v)} />
+          <Row label="Mature" hint="Blurred until the viewer taps." on={st.mature} set={(v) => put('mature', v)} />
+          {st.format === 'video' && !paid ? <Row label="Guests watch 9 seconds" hint="Then they sign up to keep watching." on={st.guestPreview} set={(v) => put('guestPreview', v)} /> : null}
+        </View>
+      ) : null}
 
-      {isSuper ? (
+      {isSuper && !offer ? (
         <View style={s.card}>
           <Text style={s.label}>Pin or boost</Text>
           <View style={s.chips}>
@@ -167,7 +183,7 @@ export default function StudioPost({ s: st, set, isSuper, paid, onPaid, canPay, 
       ) : null}
 
       <View style={s.card}>
-        <Text style={s.label}>When</Text>
+        <Text style={s.label}>{offer ? 'Starts' : 'When'}</Text>
         <View style={s.chips}>
           <Chip label="Now" on={!later} onPress={() => put('laterAt', '')} />
           {presets().map(([l, d]) => <Chip key={l} label={l} on={st.laterAt === d.toISOString()} onPress={() => put('laterAt', d.toISOString())} />)}
@@ -177,7 +193,7 @@ export default function StudioPost({ s: st, set, isSuper, paid, onPaid, canPay, 
             return <Chip key={b.at_utc} label={l} on={st.laterAt === d.toISOString()} onPress={() => put('laterAt', d.toISOString())} />;
           })}
         </View>
-        {later ? <Text style={s.hint}>Goes live {new Date(st.laterAt).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.</Text> : null}
+        {later ? <Text style={s.hint}>{offer ? 'Starts' : 'Goes live'} {new Date(st.laterAt).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.</Text> : null}
       </View>
     </ScrollView>
   );

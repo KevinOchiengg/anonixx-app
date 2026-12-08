@@ -1,6 +1,6 @@
-/** Ads (super admin): every ad as a card (preview, edit, pause, delete), filtered by state, and one
- * editor for new and existing ads with a live preview. Member ads waiting for review are approved
- * or rejected here too. Same as Web/app/admin/ads. */
+/** Ads (super admin): every Anonixx ad and affiliate offer as a card (preview, edit, pause, sales,
+ * delete), filtered by state, and one editor for new and existing ads with a live preview.
+ * Affiliate offers are made in the Post Studio. Same as Web/app/admin/ads. */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator, Image, KeyboardAvoidingView, Linking, Modal, Platform, ScrollView, StyleSheet, Text, TextInput,
@@ -8,29 +8,24 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { Eye, Megaphone, Pause, Pencil, Play, Plus, Trash2, X } from 'lucide-react-native';
+import { Coins, Eye, Megaphone, Pause, Pencil, Play, Plus, Trash2, X } from 'lucide-react-native';
 import { useToast } from '../../components/ui/Toast';
 import AdPreview from '../../components/admin/AdPreview';
 import AdResults from '../../components/ads/AdResults';
 import AdTargeting, { hoursLabel, targetingBody, targetingFrom } from '../../components/ads/AdTargeting';
-import { confirm } from '../../utils/confirm';
+import { confirm, prompt } from '../../utils/confirm';
 import { uploadToR2 } from '../../utils/upload';
 import { rf, rp, rs, FONT, RADIUS } from '../../utils/responsive';
 import T from '../../utils/theme';
 import { apiFetch, AdminHeader, a } from './adminShared';
 
 const LOGO = require('../../../assets/icon.png');
-const TABS = [['all', 'All'], ['running', 'Running'], ['paused', 'Paused'], ['ended', 'Ended'], ['review', 'Needs review']];
-const LABEL = { running: 'Running', paused: 'Paused', ended: 'Ended', review: 'Needs review' };
-const TONE = { running: '#10B981', paused: '#F59E0B', ended: '#EF4444', review: '#F59E0B' };
+const TABS = [['all', 'All'], ['running', 'Running'], ['paused', 'Paused'], ['ended', 'Ended']];
+const LABEL = { running: 'Running', paused: 'Paused', ended: 'Ended' };
+const TONE = { running: '#10B981', paused: '#F59E0B', ended: '#EF4444' };
 
-const GENDER_LABEL = { female: 'Women', male: 'Men', nonbinary: 'Non-binary' };
-const FLAGS = {
-  link_broken: "Link didn't open", link_redirects: 'Link redirects to a blocked site',
-  money_claims: 'Money claims, check closely', adult: '18+ interest',
-};
-
-const stateOf = (ad) => (ad.status === 'pending_review' ? 'review' : ad.ended ? 'ended' : ad.active ? 'running' : 'paused');
+const stateOf = (ad) => (ad.ended ? 'ended' : ad.active ? 'running' : 'paused');
+const money = (n, cur = 'USD') => `${cur} ${Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
 const draftOf = (ad) => ({
@@ -175,8 +170,9 @@ function Editor({ ad, interests, onClose, onSaved }) {
   );
 }
 
-function AdCard({ ad, interests, busy, onPreview, onEdit, onToggle, onDelete, onDecide }) {
+function AdCard({ ad, interests, busy, onPreview, onEdit, onToggle, onDelete, onEarning }) {
   const state = stateOf(ad);
+  const affiliate = ad.ad_type === 'affiliate';
   const [results, setResults] = useState(false);
   const where = [...(ad.countries || []), ...(ad.places || []).map((k) => ad.place_labels?.[k] || k)];
   const label = (id) => interests.find((i) => i.id === id)?.label || id;
@@ -184,13 +180,11 @@ function AdCard({ ad, interests, busy, onPreview, onEdit, onToggle, onDelete, on
     where.length ? where.join(', ') : 'Everywhere',
     ad.interests?.length ? ad.interests.map(label).join(', ') : '',
     ad.hours_start != null ? hoursLabel(ad.hours_start, ad.hours_end) : '',
-    ad.genders?.length ? ad.genders.map((g) => GENDER_LABEL[g] || g).join(', ') : '',
-    ad.age_min || ad.age_max ? `Ages ${ad.age_min || 18}–${ad.age_max || 'any'}` : '',
-    ad.spenders ? 'Spenders' : '', ad.retarget ? 'Retargeting' : '', ad.lookalike ? 'Lookalikes' : '',
-    ad.goal === 'taps' ? 'Goal: taps' : '',
-    (ad.versions?.length || 0) > 1 ? `${ad.versions.length} versions` : '',
-    ad.ad_type === 'sponsored' ? `Member ad${ad.rate ? ` · ${ad.rate}/1k` : ''}` : '',
+    affiliate ? `Affiliate${ad.commission_pct ? ` · ${ad.commission_pct}%` : ''}` : '',
   ].filter(Boolean).join(' · ');
+  const stats = [['views', ad.views], ['taps', ad.taps], ['tap rate', `${ad.tap_rate ?? 0}%`],
+    ...(affiliate ? [['earned', money(ad.earned, ad.currency)], ['per 1k', money(ad.per_1000, ad.currency)]] : []),
+    ['likes', ad.likes]];
   const thumb = ad.media_type === 'video' ? ad.cover_url : ad.media_url;
   return (
     <View style={s.card}>
@@ -214,36 +208,20 @@ function AdCard({ ad, interests, busy, onPreview, onEdit, onToggle, onDelete, on
         ) : null}
         <Text style={s.meta} numberOfLines={1}>
           {(ad.platforms?.length ? ad.platforms : ['web', 'app']).map((p) => (p === 'web' ? 'Website' : 'App')).join(' · ')}
-          {ad.adult ? ' · 18+' : ''}{ad.expires_at ? ` · ends ${fmt(ad.expires_at)}` : ''}
+          {ad.adult ? ' · 18+, next to matching drops only' : ''}{ad.expires_at ? ` · ends ${fmt(ad.expires_at)}` : ''}
         </Text>
         <Text style={s.meta} numberOfLines={3}>{targeting}</Text>
-        {ad.review_flags?.length ? (
-          <View style={s.flags}>{ad.review_flags.map((f) => <Text key={f} style={s.flag}>{FLAGS[f] || f}</Text>)}</View>
-        ) : null}
-        {state === 'review' && (ad.versions?.length || 0) > 1 ? ad.versions.slice(1).map((v, i) => (
-          <Text key={i} style={s.meta} numberOfLines={2}><Text style={{ color: T.text, fontWeight: '800' }}>{'BC'[i]} </Text>{v.title}</Text>
-        )) : null}
-        {state !== 'review' ? (
-          <View style={s.stats}>
-            {[['views', ad.views], ['taps', ad.taps], ['tap rate', `${ad.tap_rate ?? 0}%`], ['likes', ad.likes], ['comments', ad.comments]].map(([k, v]) => (
-              <View key={k} style={s.statBox}><Text style={s.statNum}>{v ?? 0}</Text><Text style={s.statKey}>{k}</Text></View>
-            ))}
-          </View>
-        ) : null}
+        <View style={s.stats}>
+          {stats.map(([k, v]) => (
+            <View key={k} style={s.statBox}><Text style={s.statNum}>{v ?? 0}</Text><Text style={s.statKey}>{k}</Text></View>
+          ))}
+        </View>
         <View style={s.actions}>
-          {state === 'review' ? (
-            <>
-              <TouchableOpacity style={[a.btn, a.btnDanger]} disabled={busy} onPress={() => onDecide('reject')}><Text style={a.btnText}>Reject</Text></TouchableOpacity>
-              <TouchableOpacity style={[a.btn, a.btnPrimary]} disabled={busy} onPress={() => onDecide('approve')}><Text style={[a.btnText, { color: '#fff' }]}>Approve</Text></TouchableOpacity>
-            </>
-          ) : (
-            <>
-              {ad.ad_type !== 'sponsored' ? <IconBtn Icon={Pencil} label="Edit" onPress={onEdit} disabled={busy} /> : null}
-              {state !== 'ended' ? <IconBtn Icon={ad.active ? Pause : Play} label={ad.active ? 'Pause' : 'Run'} onPress={onToggle} disabled={busy} /> : null}
-              <IconBtn Icon={Eye} label={results ? 'Hide results' : 'Results'} onPress={() => setResults((v) => !v)} />
-              <IconBtn Icon={Trash2} label="Delete" onPress={onDelete} disabled={busy} danger />
-            </>
-          )}
+          <IconBtn Icon={Pencil} label="Edit" onPress={onEdit} disabled={busy} />
+          {affiliate ? <IconBtn Icon={Coins} label="Add sales" onPress={onEarning} disabled={busy} /> : null}
+          {state !== 'ended' ? <IconBtn Icon={ad.active ? Pause : Play} label={ad.active ? 'Pause' : 'Run'} onPress={onToggle} disabled={busy} /> : null}
+          <IconBtn Icon={Eye} label={results ? 'Hide results' : 'Results'} onPress={() => setResults((v) => !v)} />
+          <IconBtn Icon={Trash2} label="Delete" onPress={onDelete} disabled={busy} danger />
         </View>
         {results ? <AdResults path={`/ads/admin/${ad.id}/report`} /> : null}
       </View>
@@ -266,14 +244,12 @@ export default function AdminAdsScreen({ navigation }) {
   const [editing, setEditing] = useState(null);   // an ad, 'new', or null
   const [preview, setPreview] = useState(null);
   const [interests, setInterests] = useState([]);
-  useEffect(() => { apiFetch('/ads/campaigns/rules').then(({ ok, data }) => { if (ok) setInterests(data.interests || []); }).catch(() => {}); }, []);
+  useEffect(() => { apiFetch('/ads/admin/interests').then(({ ok, data }) => { if (ok) setInterests(data.interests || []); }).catch(() => {}); }, []);
 
   const load = useCallback(async () => {
-    const [all, wait] = await Promise.all([apiFetch('/ads/admin/all'), apiFetch('/ads/admin/pending')]);
-    if (!all.ok) { showToast({ type: 'error', message: all.data?.detail || 'Could not load ads.' }); setAds([]); return; }
-    const waiting = (wait.ok ? wait.data.ads || [] : []).map((x) => ({ ...x, status: 'pending_review' }));
-    const seen = new Set(waiting.map((x) => x.id));
-    setAds([...waiting, ...(all.data.ads || []).filter((x) => !seen.has(x.id))]);
+    const { ok, data } = await apiFetch('/ads/admin/all');
+    if (!ok) { showToast({ type: 'error', message: data?.detail || 'Could not load ads.' }); setAds([]); return; }
+    setAds(data.ads || []);
   }, [showToast]);
   useEffect(() => { load(); }, [load]);
 
@@ -290,13 +266,22 @@ export default function AdminAdsScreen({ navigation }) {
       run(ad.id, `/ads/admin/${ad.id}`, 'DELETE');
     }
   };
-  const decide = async (ad, action) => {
-    if (action === 'reject' && !(await confirm({ title: 'Reject this ad?', message: "The member's coins are refunded.", confirmLabel: 'Reject', tone: 'danger' }))) return;
-    run(ad.id, `/ads/admin/${ad.id}/${action}`, 'PATCH');
+  const addEarning = async (ad) => {
+    const v = await prompt({
+      title: `Sales from ${ad.advertiser_name || 'this offer'}`,
+      message: `Commission the network reported, in ${ad.currency || 'USD'}. A negative amount corrects one.`,
+      confirmLabel: 'Add',
+      fields: [
+        { name: 'amount', label: 'Amount', type: 'number', placeholder: '0.00' },
+        { name: 'note', label: 'Note', placeholder: 'e.g. March payout' },
+      ],
+      validate: (f) => (Number.isFinite(Number(f.amount)) && Number(f.amount) !== 0 ? null : 'Enter an amount.'),
+    });
+    if (v) run(ad.id, `/ads/admin/${ad.id}/earnings`, 'POST', { amount: Number(v.amount), note: v.note || null });
   };
 
   const counts = useMemo(() => {
-    const c = { all: 0, running: 0, paused: 0, ended: 0, review: 0 };
+    const c = { all: 0, running: 0, paused: 0, ended: 0 };
     for (const x of ads || []) { c.all += 1; c[stateOf(x)] += 1; }
     return c;
   }, [ads]);
@@ -326,7 +311,7 @@ export default function AdminAdsScreen({ navigation }) {
             key={ad.id} ad={ad} interests={interests} busy={busy === ad.id}
             onPreview={() => setPreview(ad)} onEdit={() => setEditing(ad)} onDelete={() => remove(ad)}
             onToggle={() => run(ad.id, `/ads/admin/${ad.id}`, 'PATCH', { active: !ad.active })}
-            onDecide={(action) => decide(ad, action)}
+            onEarning={() => addEarning(ad)}
           />
         ))}
       </ScrollView>
@@ -342,7 +327,7 @@ export default function AdminAdsScreen({ navigation }) {
       <Modal visible={!!preview} transparent animationType="fade" onRequestClose={() => setPreview(null)}>
         <TouchableOpacity style={s.previewBack} activeOpacity={1} onPress={() => setPreview(null)}>
           {preview ? <AdPreview ad={preview} /> : null}
-          {preview && preview.ad_type !== 'sponsored' && stateOf(preview) !== 'review' ? (
+          {preview ? (
             <TouchableOpacity style={[a.btn, { marginTop: rp(14) }]} onPress={() => { setEditing(preview); setPreview(null); }}>
               <Text style={a.btnText}>Edit</Text>
             </TouchableOpacity>
@@ -408,7 +393,6 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: rp(12) },
   logoPick: { alignItems: 'center', gap: rp(4) },
   logo: { width: rs(52), height: rs(52), borderRadius: rs(26), borderWidth: 1.5, borderColor: T.border },
-  flags: { flexDirection: 'row', flexWrap: 'wrap', gap: rp(6) },
-  flag: { paddingHorizontal: rp(8), paddingVertical: rp(3), borderRadius: 999, overflow: 'hidden', fontSize: rf(11), fontWeight: '700', color: '#fbbf24', backgroundColor: 'rgba(251,191,36,0.14)' },
+
   previewBack: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.7)' },
 });

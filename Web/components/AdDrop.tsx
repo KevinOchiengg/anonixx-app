@@ -1,8 +1,12 @@
 "use client";
-// A feed ad that scrolls like a drop: full-screen media, the advertiser on the rail, likes, comments
-// and shares, the caption with an "Ad" tag, and a full-width button. Double tap likes; hold for "Not interested".
+// A feed ad that scrolls like a drop: full-screen media with its Studio edit (trim, text, captions,
+// level) and track, the advertiser on the rail, likes, comments and shares, the caption with a
+// "Sponsored" tag, and a full-width button. Double tap likes; hold for "Not interested".
 // Taps go through /ads/{id}/go so they're counted; views, likes, shares and hides are counted too.
 import { useEffect, useRef, useState } from "react";
+import { isTimed } from "@/lib/videoEdit";
+import AmbientSound from "./AmbientSound";
+import VideoOverlays from "./VideoOverlays";
 import Image from "next/image";
 import { EyeOff, Link2 } from "lucide-react";
 import { SoundOff } from "./feedicons";
@@ -49,6 +53,10 @@ export default function AdDrop({ ad, index, isActive, muted, onToggleMute, onHid
   const link = href(ad);
   const parts = splitHook(ad.title);
   const isVideo = ad.media_type === "video" && !!ad.media_url;
+  const edit = isVideo ? ad.video_edit : null;
+  const timed = !!edit?.overlays?.some(isTimed);
+  const [now, setNow] = useState(0);
+  const music = ad.sound?.url ? ad.sound : null;
 
   useEffect(() => {
     if (isActive && !counted.current) { counted.current = true; track(adRef.current, "seen"); }
@@ -56,6 +64,19 @@ export default function AdDrop({ ad, index, isActive, muted, onToggleMute, onHid
     if (!v) return;
     if (isActive) v.play().catch(() => {}); else v.pause();
   }, [isActive, ad.id]);
+
+  useEffect(() => {
+    const v = video.current;
+    if (v) v.volume = Math.min(1, Math.max(0, edit?.volume ?? 1));
+  }, [edit?.volume]);
+
+  // The trimmed part loops; timed text follows the clip's own clock.
+  function onTime(e: React.SyntheticEvent<HTMLVideoElement>) {
+    if (!edit) return;
+    const v = e.currentTarget;
+    if (edit.end && v.currentTime >= edit.end) v.currentTime = edit.start || 0;
+    if (timed) setNow(Math.max(0, v.currentTime - (edit.start || 0)));
+  }
 
   function like() {
     const on = !ad.liked;
@@ -101,7 +122,7 @@ export default function AdDrop({ ad, index, isActive, muted, onToggleMute, onHid
   return (
     <section
       className="slide has-media ad-drop"
-      aria-label={`Ad by ${name}`}
+      aria-label={`Sponsored by ${name}`}
       data-idx={index}
       onPointerDown={pressStart}
       onPointerUp={pressEnd}
@@ -116,24 +137,29 @@ export default function AdDrop({ ad, index, isActive, muted, onToggleMute, onHid
           </span>
         ) : null}
         {isVideo ? (
-          <video ref={video} className="ad-media" src={ad.media_url!} poster={ad.cover_url || undefined} muted={muted} loop playsInline preload="metadata" />
+          <video ref={video} className="ad-media" src={ad.media_url!} poster={ad.cover_url || undefined}
+            muted={muted || !!music?.mute_original} loop={!edit} playsInline preload="metadata"
+            onLoadedMetadata={(e) => { if (edit?.start) e.currentTarget.currentTime = edit.start; }}
+            onTimeUpdate={onTime} onEnded={(e) => { if (edit) { e.currentTarget.currentTime = edit.start || 0; e.currentTarget.play().catch(() => {}); } }} />
         ) : cover ? (
           <Image className="ad-media" src={cover} alt="" fill sizes="100vw" />
         ) : <div className="ad-media ad-plain" />}
+        {edit?.overlays?.length ? <VideoOverlays overlays={edit.overlays} time={timed ? now : undefined} /> : null}
       </div>
+      {music ? <AmbientSound src={music.url} start={music.start} volume={music.volume ?? 1} play={isActive && !muted} /> : null}
 
       <div className="caption" style={{ position: "relative", zIndex: 2 }}>
         <button type="button" className="ad-who" onClick={open}>{name}</button>
         <p className="confession ad-cap">
           {parts ? <><span className="cap-hook">{parts.hook}</span>{parts.rest}</> : ad.title}
         </p>
-        <span className="ad-tag">Ad</span>
+        <span className="ad-tag">Sponsored</span>
         <button type="button" className="ad-cta-bar" onClick={open}>{ad.cta || "Check it out"}</button>
       </div>
 
       <div className="rail">
         <button type="button" onClick={open} aria-label={`Open ${name}`} className="r-ava">
-          <AuthorAvatar src={ad.advertiser_avatar || (ad.ad_type === "house" ? "/icon.png" : null)} seed={ad.advertiser_id || ad.id} name={name} gender={ad.advertiser_gender} size={44} />
+          <AuthorAvatar src={ad.advertiser_avatar || (ad.ad_type === "house" ? "/icon.png" : null)} seed={ad.id} name={name} size={44} />
         </button>
         <button type="button" onClick={like} aria-label="Like" aria-pressed={!!ad.liked} className={`r-act r-like${ad.liked ? " liked on" : ""}`}>
           <Heart filled={!!ad.liked} />{compact(ad.likes_count || 0)}
@@ -144,7 +170,7 @@ export default function AdDrop({ ad, index, isActive, muted, onToggleMute, onHid
         <button type="button" onClick={share} aria-label="Share" className="r-act r-share">
           <Share />{compact(ad.shares_count || 0)}
         </button>
-        {isVideo && muted ? (
+        {(isVideo || music) && muted ? (
           <button type="button" onClick={onToggleMute} aria-label="Turn sound on" className="sound-rail r-act r-sound">
             <SoundOff />
           </button>

@@ -19,6 +19,7 @@ import AuthorSheet from "./AuthorSheet";
 import ReportSheet from "./ReportSheet";
 import { Eye, Pointer, SatelliteDish } from "lucide-react";
 import AdDrop from "./AdDrop";
+import { pickAd } from "@/lib/adPick";
 import { SignupForm } from "./AuthForms";
 
 type Item =
@@ -39,8 +40,6 @@ type AuthedFeed = {
   message?: string;
 };
 
-const AD_EVERY = 6;
-const FIRST_AD = 8;
 const FEED_AD_EVERY = 9;
 const LIVE_EVERY = 5;
 const ADSENSE_ON = Boolean(process.env.NEXT_PUBLIC_ADSENSE_CLIENT && process.env.NEXT_PUBLIC_ADSENSE_SLOT);
@@ -147,7 +146,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
 
   useEffect(() => {
     if (!ready) return;
-    api<{ ads?: FeedAd[] }>(`/ads/active?limit=10&platform=web&adult_ok=${matureOk ? "true" : "false"}`)
+    api<{ ads?: FeedAd[] }>(`/ads/active?limit=20&platform=web&adult_ok=${matureOk ? "true" : "false"}`)
       .then((r) => setAds(r.ads || [])).catch(() => {});
   }, [ready, user, matureOk]);
 
@@ -280,7 +279,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
 
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
-    let aIdx = 0;
+    const shown = new Map<string, number>();
     let lIdx = 0;
     let adDue = false;
     posts.forEach((post, i) => {
@@ -288,21 +287,24 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
       const n = i + 1;
       const next = posts[i + 1];
       if (n % FEED_AD_EVERY === 0) adDue = true;
-      // Ads (and promos) only sit between calm posts: never next to mature, hookup or vulnerable ones.
-      // A due ad waits for the next calm gap instead of being dropped.
-      const calm = [post, next].every((p) => !p || (p.sensitivity !== "mature" && p.kind !== "hookup" && p.category !== "vulnerable"));
-      if (!calm) return;
-      if (n % LIVE_EVERY === 0 && lives.length > 0 && lIdx < lives.length * 3) {
+      // Ads sit between calm posts: never next to mature, hookup or vulnerable ones. Adult offers may
+      // follow a mature drop about the same thing, never a vulnerable one. A due ad waits for a fitting gap.
+      const pair = [post, next];
+      const calm = pair.every((p) => !p || (p.sensitivity !== "mature" && p.kind !== "hookup" && p.category !== "vulnerable"));
+      const adultOk = pair.every((p) => !p || p.category !== "vulnerable");
+      if (calm && n % LIVE_EVERY === 0 && lives.length > 0 && lIdx < lives.length * 3) {
         const l = lives[lIdx % lives.length];
         lIdx++;
         out.push({ kind: "live", key: `live-${l.id}-${n}`, live: l });
       }
-      if (adDue && ads.length > 0) {
-        const a = ads[aIdx % ads.length];
-        aIdx++;
+      if (!adDue || !adultOk) return;
+      const a = pickAd(ads, post.ad_context || [], shown, calm);
+      if (a) {
+        shown.set(a.id, (shown.get(a.id) || 0) + 1);
         adDue = false;
         out.push({ kind: "promo", key: `ad-${a.id}-${n}`, ad: a });
-      } else if (ads.length === 0 && ADSENSE_ON && n >= FIRST_AD && (n - FIRST_AD) % AD_EVERY === 0) {
+      } else if (calm && ADSENSE_ON && !matureOk) {
+        adDue = false;
         out.push({ kind: "ad", key: `adsense-${i}` });
       }
     });
@@ -315,7 +317,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
       });
     }
     return out;
-  }, [posts, replay, ads, lives, first, user, ready]);
+  }, [posts, replay, ads, lives, first, user, ready, matureOk]);
 
   useEffect(() => {
     if (!ready || user) { setJoinPrompt(false); setJoinOpen(false); return; }

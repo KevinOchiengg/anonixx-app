@@ -63,6 +63,7 @@ async def badge_counts(
 
 ACTIONS = {
     "like": "liked your confession",
+    "save": "saved your confession",
     "comment_like": "liked your comment",
     "comment": "commented on your confession",
     "reply": "replied to your comment",

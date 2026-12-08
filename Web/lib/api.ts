@@ -37,6 +37,7 @@ export type Post = {
   // Feed card category (Backend drop_category): hookups are "linkup".
   category?: "curiosity" | "vulnerable" | "linkup" | null;
   topics?: string[] | null;
+  ad_context?: string[] | null;
   hookup?: {
     age: number; gender: string | null; area: string; looking_for: string | null; age_min: number | null; age_max: number | null; vibes: string[]; fresh_window?: string | null;
     guided?: { craving: string | null; traits: string[]; hosting: string | null; public_first?: boolean; tone: string | null; ai_generated: boolean; meet_when?: string | null } | null;
@@ -263,13 +264,15 @@ export type FeedAd = {
   media_url?: string | null;
   media_type?: "image" | "gif" | "video" | "audio" | null;
   cover_url?: string | null;
+  video_edit?: VideoEdit | null;
+  sound?: { id: string; title: string; url: string; mute_original: boolean; start?: number; volume?: number } | null;
   cta?: string | null;
   adult?: boolean;
   ad_type?: string;
   advertiser_name?: string | null;
   advertiser_avatar?: string | null;
-  advertiser_gender?: string | null;
-  advertiser_id?: string | null;
+  interests?: string[];
+  context_only?: boolean;
   thread_id?: string;
   likes_count?: number;
   comments_count?: number;

@@ -67,8 +67,8 @@ def features(drop: dict) -> list:
 
 
 def ad_features(drop: dict) -> list:
-    from app.utils.ad_targeting import interests_in
-    return [f"ad:{i}" for i in interests_in(drop.get("confession"))]
+    from app.utils.ad_targeting import ADULT_INTERESTS, interests_in
+    return [f"ad:{i}" for i in interests_in(drop.get("confession")) if i not in ADULT_INTERESTS]
 
 
 def _decayed(taste: dict, since: Optional[datetime]) -> dict:

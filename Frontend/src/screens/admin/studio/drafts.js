@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import { uploadToR2 } from '../../../utils/upload';
-import { authed } from './model';
+import { authed, blankOffer } from './model';
 
 export const listDrafts = () => authed('/admin/studio/drafts').then((r) => r.drafts || []);
 export const deleteDraft = (id) => authed(`/admin/studio/drafts/${id}`, { method: 'DELETE' });
@@ -18,6 +18,7 @@ export async function openDraft(id) {
   return {
     ...state,
     media: (state.media || []).map((m) => ({ ...m, url: m.remote || m.url })),
+    offer: { ...blankOffer(), ...state.offer },
   };
 }
 

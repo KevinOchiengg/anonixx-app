@@ -22,6 +22,19 @@ export type Layer = VideoOverlay & { id: string };
 
 export type SoundPick = { id: string; auto: boolean; start: number; volume: number };
 
+// An affiliate offer: the post runs as a "Sponsored" ad whose button opens the shop.
+export type Offer = {
+  on: boolean;
+  shop: string;
+  link: string;
+  cta: string;
+  interests: string[];
+  adult: boolean;
+  commission: string;
+  currency: string;
+  until: string;             // local datetime input value; "" runs until paused
+};
+
 export type Studio = {
   format: Format;
   media: Media[];
@@ -41,13 +54,20 @@ export type Studio = {
   promo: "" | "pin" | "boost";
   promoHours: number;
   laterAt: string;           // local datetime input value; "" posts now
+  offer: Offer;
 };
+
+export const blankOffer = (): Offer => ({
+  on: false, shop: "", link: "", cta: "Shop now", interests: [], adult: false, commission: "", currency: "USD", until: "",
+});
 
 export const blank = (format: Format = "video"): Studio => ({
   format, media: [], clip: null, photos: [], photoSeconds: 0, layers: [], volume: 1, sound: null, coverAt: 0,
   text: "", question: "", options: ["", ""], mature: false, share: false, guestPreview: false,
-  promo: "", promoHours: 24, laterAt: "",
+  promo: "", promoHours: 24, laterAt: "", offer: blankOffer(),
 });
+
+export const OFFER_CTAS = ["Shop now", "Book now", "Order now", "Get the deal", "Learn more"];
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const clipLength = (c: Clip | null) => (c ? c.end - c.start : 0);

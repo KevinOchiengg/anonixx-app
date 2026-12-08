@@ -21,10 +21,11 @@ import PostStep from "./PostStep";
 import { renderVideo } from "./render";
 import { openDraft, saveDraft } from "./drafts";
 import { blank, clipLength, mediaOf, uid, MAX_PHOTOS, MAX_PHOTO_MB, MAX_VIDEO_MB, PROMO_HOURS, type Format, type Media, type Step, type Studio as StudioState } from "./model";
+import type { OfferMeta } from "./OfferPanel";
 import "../../../app/videooverlay.css";
 import "../../../app/studio.css";
 
-type Done = { id?: string; scheduledFor?: string; finishing?: boolean };
+type Done = { id?: string; scheduledFor?: string; finishing?: boolean; offer?: boolean };
 
 // Size and length of a picked file. Some recordings report no length until seeked.
 function probe(file: File, kind: "video" | "image"): Promise<{ duration: number; w: number; h: number; url: string }> {
@@ -71,6 +72,7 @@ export default function Studio() {
   const [watchDir, setWatchDir] = useState<DirHandle | null>(null);
   const [savedDir, setSavedDir] = useState<DirHandle | null>(null);
   const [canWatch, setCanWatch] = useState(false);
+  const [offerMeta, setOfferMeta] = useState<OfferMeta | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
 
@@ -83,6 +85,9 @@ export default function Studio() {
       .catch(() => {});
     if (canWatchFolder()) { setCanWatch(true); loadFolder().then((d) => { if (d) setSavedDir(d); }); }
   }, []);
+  useEffect(() => {
+    if (isSuper) api<OfferMeta>("/ads/admin/interests").then(setOfferMeta).catch(() => {});
+  }, [isSuper]);
   useEffect(() => { setSaved(false); }, [s]);
   useEffect(() => {
     if (step === "pick" || published) return;
@@ -164,6 +169,13 @@ export default function Studio() {
     : s.format === "voice" ? (voiceFile ? "" : "Add an audio file.")
     : !s.question.trim() ? "Ask a question." : opts.length < 2 ? "Add at least two options." : "";
   const laterBad = s.laterAt && new Date(s.laterAt).getTime() < Date.now() + 60000 ? "Pick a time at least a minute from now." : "";
+  const isOffer = isSuper && s.offer.on && (s.format === "video" || s.format === "photo");
+  const offerBad = !isOffer ? ""
+    : !s.offer.shop.trim() ? "Add the shop's name."
+    : !/^https:\/\/[^\s/]+\.[^\s]+$/.test(s.offer.link.trim()) ? "Paste the full https:// link from the affiliate program."
+    : !s.text.trim() ? "Write a caption for the offer."
+    : s.offer.until && new Date(s.offer.until).getTime() <= (s.laterAt ? new Date(s.laterAt).getTime() : Date.now()) ? "The end has to come after the start."
+    : "";
 
   async function remoteOf(m: Media, label: string) {
     if (m.remote) return m.remote;
@@ -171,11 +183,64 @@ export default function Studio() {
     return uploadFile(m.file, m.kind === "video" ? "video" : "image", (p) => setBusy(`${label} ${p}%`));
   }
 
+  async function publishOffer(at: string | null) {
+    const layers = s.layers.filter((l) => l.text.trim()).map(({ id: _id, ...l }) => l);
+    let media: Record<string, unknown>;
+    if (s.format === "video") {
+      const clip = s.clip!;
+      const source = mediaOf(s, clip.media)!;
+      const coverAt = Math.min(s.coverAt, Math.max(0, total - 0.05));
+      if (render) {
+        setBusy("Putting the video together… 0%");
+        const file = await renderVideo({ clip, media: source, volume: s.volume, layers }, (p) => setBusy(`Putting the video together… ${p}%`));
+        const local = URL.createObjectURL(file);
+        let cover_url: string | undefined;
+        setBusy("Making the cover…");
+        try { cover_url = await uploadFile(await captureCover(local, coverAt, []), "image"); } catch { /* the ad falls back to the video */ }
+        URL.revokeObjectURL(local);
+        media = { media_type: "video", media_url: await uploadFile(file, "video", (p) => setBusy(`Uploading… ${p}%`)), ...(cover_url ? { cover_url } : {}) };
+      } else {
+        const url = await remoteOf(source, "Uploading the video…");
+        let cover_url: string | undefined;
+        setBusy("Making the cover…");
+        try {
+          cover_url = await uploadFile(await captureCover(source.url, clip.start + coverAt, layers.filter((l) => showsAt(l, coverAt))), "image");
+        } catch { /* the ad falls back to the video */ }
+        media = { media_type: "video", media_url: url, video_edit: { start: clip.start, end: clip.end, overlays: layers, volume: s.volume }, ...(cover_url ? { cover_url } : {}) };
+      }
+    } else {
+      media = { media_type: "image", media_url: await remoteOf(s.media.find((m) => m.id === s.photos[0])!, "Uploading the photo…") };
+    }
+    const o = s.offer;
+    setBusy(at ? "Scheduling…" : "Starting the offer…");
+    await api("/ads/admin", {
+      body: {
+        ad_type: "affiliate", title: s.text.trim(), link_url: o.link.trim(), cta: o.cta, advertiser_name: o.shop.trim(),
+        adult: o.adult, interests: o.interests, currency: o.currency,
+        commission_pct: o.commission.trim() ? Number(o.commission) : null,
+        starts_at: at, ends_at: o.until ? new Date(o.until).toISOString() : null,
+        ...(s.sound ? {
+          sound_id: s.sound.id, sound_start: s.sound.start, sound_volume: s.sound.volume,
+          sound_mute_original: s.format === "video" && !render && s.volume === 0,
+        } : {}),
+        ...media,
+      },
+    });
+    setPublished({ offer: true, ...(at ? { scheduledFor: at } : {}) });
+  }
+
   async function publish() {
-    const problem = blocker || laterBad;
+    const problem = blocker || laterBad || offerBad;
     if (problem) return setError(problem);
     setError("");
     const at = s.laterAt ? new Date(s.laterAt).toISOString() : null;
+    if (isOffer) {
+      try {
+        await publishOffer(at);
+        if (draftId) api(`/admin/studio/drafts/${draftId}`, { method: "DELETE" }).catch(() => {});
+      } catch (e) { setError((e as Error).message); } finally { setBusy(""); }
+      return;
+    }
     try {
       const layers = s.layers.filter((l) => l.text.trim()).map(({ id: _id, ...l }) => l);
       let media: Record<string, unknown> = {};
@@ -309,7 +374,12 @@ export default function Studio() {
     return (
       <div className="st-done">
         <span className="st-done-ic" aria-hidden><Check size={30} strokeWidth={2} /></span>
-        {published.finishing ? (
+        {published.offer ? (
+          <>
+            <h2>{published.scheduledFor ? "The offer is queued." : "The offer is running."}</h2>
+            <p>It shows as Sponsored, after drops it fits. Add sales from the network under Ads.</p>
+          </>
+        ) : published.finishing ? (
           <><h2>Almost there.</h2><p>Stream is finishing the video. It posts as Anonixx the moment it&apos;s ready. Track it under Coming up.</p></>
         ) : published.scheduledFor ? (
           <><h2>It&apos;s queued.</h2><p>Goes live as Anonixx on {new Date(published.scheduledFor).toLocaleString(undefined, { weekday: "long", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}.</p></>
@@ -331,7 +401,8 @@ export default function Studio() {
           </>
         )}
         <div className="st-drop-row">
-          {published.id ? <Link href={`/drop/${published.id}`} className="st-btn primary">See it</Link> : <Link href="/" className="st-btn primary">View the feed</Link>}
+          {published.offer ? <Link href="/admin/ads" className="st-btn primary">Open Ads</Link>
+            : published.id ? <Link href={`/drop/${published.id}`} className="st-btn primary">See it</Link> : <Link href="/" className="st-btn primary">View the feed</Link>}
           <button type="button" className="st-btn" onClick={reset}>Post another</button>
         </div>
       </div>
@@ -339,7 +410,7 @@ export default function Studio() {
   }
 
   const title = step === "pick" ? "Post a drop" : step === "edit" ? "Edit" : "Post";
-  const nextLabel = step === "edit" ? "Next" : s.laterAt ? "Schedule" : "Post";
+  const nextLabel = step === "edit" ? "Next" : s.laterAt ? "Schedule" : isOffer ? "Run offer" : "Post";
 
   return (
     <div className={`st st-${step}`}>
@@ -352,7 +423,7 @@ export default function Studio() {
         {step !== "pick" ? (
           <>
             <button type="button" className="st-btn ghost" disabled={!!busy} onClick={keep}>{saved ? "Saved" : "Save draft"}</button>
-            <button type="button" className="st-btn primary" disabled={!!busy || (step === "post" && !!(blocker || laterBad))}
+            <button type="button" className="st-btn primary" disabled={!!busy || (step === "post" && !!(blocker || laterBad || offerBad))}
               onClick={() => (step === "edit" ? (blocker ? setError(blocker) : (setError(""), setStep("post"))) : publish())}>
               {busy && step === "post" ? "Working…" : nextLabel}
             </button>
@@ -405,7 +476,7 @@ export default function Studio() {
           ? <PhotoEdit s={s} set={set} onAdd={() => fileRef.current?.click()} />
           : <EditStep s={s} set={set} onError={setError} />
       ) : (
-        <PostStep s={s} set={set} isSuper={isSuper} voiceFile={voiceFile} onVoiceFile={setVoiceFile} bestTimes={bestTimes} topicNote={topicNote} render={render} onRender={setRender} onError={setError} />
+        <PostStep s={s} set={set} isSuper={isSuper} offerMeta={offerMeta} voiceFile={voiceFile} onVoiceFile={setVoiceFile} bestTimes={bestTimes} topicNote={topicNote} render={render} onRender={setRender} onError={setError} />
       )}
 
     </div>

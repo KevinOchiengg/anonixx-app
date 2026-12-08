@@ -41,6 +41,7 @@ import { apiFetch } from '../admin/adminShared';
 import { knockIn, linkedChat } from '../../utils/knock';
 import { getDeviceId } from '../../utils/deviceId';
 import AdDrop, { adHeaders } from '../../components/feed/AdDrop';
+import { pickAd } from '../../utils/adPick';
 import { rs, rf, rp, FONT, RADIUS, HIT_SLOP } from '../../utils/responsive';
 import { THEME } from '../../utils/theme';
 import { CARD_INTENTS, CARD_FONT_STYLES, DROP_THEMES } from '../../components/drops/DropCardRenderer';
@@ -110,6 +111,7 @@ const STATS_EVERY_MS = 15000;
 const STATS_AHEAD = 3;
 const TOUCH_GRACE_MS = 5000;   // the viewer's own like/save/comment wins over a refresh this long
 const calmForAds = (p) => !p || (p.sensitivity !== 'mature' && p.kind !== 'hookup' && p.category !== 'vulnerable');
+const notVulnerable = (p) => !p || p.category !== 'vulnerable';
 const LIVE_FREQUENCY = 5;
 
 const { width, height } = Dimensions.get('window');
@@ -1302,7 +1304,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
   const adultOk = !!user?.age_verified;
   useEffect(() => {
     adHeaders()
-      .then((headers) => fetch(`${API_BASE_URL}/api/v1/ads/active?limit=10&platform=app&adult_ok=${adultOk}`, { headers }))
+      .then((headers) => fetch(`${API_BASE_URL}/api/v1/ads/active?limit=20&platform=app&adult_ok=${adultOk}`, { headers }))
       .then((res) => (res.ok ? res.json() : null))
       .then((d) => { if (d) setFeedAds(d.ads || []); })
       .catch(() => { /* offline: the feed skips ads this session */ });
@@ -1657,7 +1659,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
     let out = base;
     if (feedAds.length > 0 || promotedLives.length > 0) {
       out = [];
-      let aIdx = 0;
+      const shown = new Map();
       let lIdx = 0;
       let adDue = false;
       base.forEach((p, i) => {
@@ -1669,11 +1671,13 @@ export default function DropsSwipeScreen({ navigation, route }) {
           out.push({ id: `live-${l.id}-${n}`, __live: l });
         }
         if (n % FEED_AD_FREQUENCY === 0) adDue = true;
-        // Ads only sit between calm drops (never next to mature, hookup or vulnerable ones), like the
-        // website; a due ad waits for the next calm gap.
-        if (adDue && feedAds.length > 0 && [p, base[i + 1]].every(calmForAds)) {
-          const a = feedAds[aIdx % feedAds.length];
-          aIdx++;
+        // Ads sit between calm drops (never next to mature, hookup or vulnerable ones); adult offers may
+        // follow a mature drop about the same thing, never a vulnerable one. Same as the website.
+        const pair = [p, base[i + 1]];
+        if (!adDue || !feedAds.length || !pair.every(notVulnerable)) return;
+        const a = pickAd(feedAds, p.ad_context || [], shown, pair.every(calmForAds));
+        if (a) {
+          shown.set(a.id, (shown.get(a.id) || 0) + 1);
           adDue = false;
           out.push({ id: `ad-${a.id}-${n}`, __ad: a });
         }

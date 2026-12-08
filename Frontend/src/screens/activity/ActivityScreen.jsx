@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-  AtSign, Bell, Coins, DoorOpen, Gift, Heart, MessageCircle, Radio, Sparkles,
+  AtSign, Bell, Bookmark, Coins, DoorOpen, Gift, Heart, MessageCircle, Radio, Sparkles,
 } from 'lucide-react-native';
 import Avatar from '../../components/common/Avatar';
 import { useUnread } from '../../context/UnreadContext';
@@ -16,6 +16,7 @@ const BLUE = '#3b82f6';
 
 const KIND_ICON = {
   like: { Icon: Heart, color: T.primary },
+  save: { Icon: Bookmark, color: T.primary },
   comment_like: { Icon: Heart, color: T.primary },
   comment: { Icon: MessageCircle, color: BLUE },
   reply: { Icon: MessageCircle, color: BLUE },

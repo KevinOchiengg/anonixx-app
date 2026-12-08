@@ -40,9 +40,13 @@ export default function StudioScreen({ navigation }) {
   const [canStream, setCanStream] = useState(false);
   const [paid, setPaid] = useState(0);
   const [bestTimes, setBestTimes] = useState([]);
+  const [offerMeta, setOfferMeta] = useState(null);
 
   useEffect(() => {
-    authed('/admin/me').then((d) => setIsSuper(!!d.is_super_admin)).catch(() => {});
+    authed('/admin/me').then((d) => {
+      setIsSuper(!!d.is_super_admin);
+      if (d.is_super_admin) authed('/ads/admin/interests').then(setOfferMeta).catch(() => {});
+    }).catch(() => {});
     streamEnabled().then(setCanStream).catch(() => {});
     listDrafts().then(setDrafts).catch(() => {});
     const tz = -new Date().getTimezoneOffset();
@@ -114,13 +118,68 @@ export default function StudioScreen({ navigation }) {
     : st.format === 'photo' ? (st.photos.length ? '' : 'Add a photo.')
     : st.format === 'text' ? (st.text.trim() ? '' : 'Write something to post.')
     : !st.question.trim() ? 'Ask a question.' : opts.length < 2 ? 'Add at least two options.' : '';
-  const canPay = isSuper && canStream && st.format === 'video';
+  const isOffer = isSuper && st.offer?.on && (st.format === 'video' || st.format === 'photo');
+  const canPay = isSuper && canStream && st.format === 'video' && !isOffer;
+  const offerBad = !isOffer ? ''
+    : !st.offer.shop.trim() ? "Add the shop's name."
+    : !/^https:\/\/[^\s/]+\.[^\s]+$/.test(st.offer.link.trim()) ? 'Paste the full https:// link from the affiliate program.'
+    : !st.text.trim() ? 'Write a caption for the offer.'
+    : '';
+
+  // An affiliate offer: uploaded to R2 with its edit played live, then started as a Sponsored ad.
+  const publishOffer = async (at) => {
+    const layers = st.layers.filter((l) => l.text.trim()).map(({ id: _id, ...l }) => l);
+    let media;
+    if (st.format === 'video') {
+      const clip = st.clip;
+      const source = mediaOf(st, clip.media);
+      const coverAt = Math.min(st.coverAt, Math.max(0, total - 0.05));
+      let cover_url;
+      setBusy('Making the cover…');
+      try {
+        const { uri } = await VideoThumbnails.getThumbnailAsync(source.url, { time: Math.round((clip.start + coverAt) * 1000), quality: 0.8 });
+        cover_url = await uploadToR2(uri, 'image', 'image/jpeg');
+      } catch { /* the ad falls back to the video */ }
+      setBusy('Uploading the video…');
+      media = {
+        media_type: 'video', media_url: await uploadMedia(source),
+        video_edit: { start: clip.start, end: clip.end, overlays: layers, volume: st.volume }, ...(cover_url ? { cover_url } : {}),
+      };
+    } else {
+      setBusy('Uploading the photo…');
+      media = { media_type: 'image', media_url: await uploadMedia(st.media.find((m) => m.id === st.photos[0])) };
+    }
+    const o = st.offer;
+    setBusy(at ? 'Scheduling…' : 'Starting the offer…');
+    await authed('/ads/admin', {
+      body: {
+        ad_type: 'affiliate', title: st.text.trim(), link_url: o.link.trim(), cta: o.cta, advertiser_name: o.shop.trim(),
+        adult: o.adult, interests: o.interests, currency: o.currency,
+        commission_pct: o.commission.trim() ? Number(o.commission) : null,
+        starts_at: at, ends_at: o.until || null,
+        ...(st.sound ? {
+          sound_id: st.sound.id, sound_start: st.sound.start, sound_volume: st.sound.volume,
+          sound_mute_original: st.format === 'video' && st.volume === 0,
+        } : {}),
+        ...media,
+      },
+    });
+  };
 
   const publish = async () => {
-    if (blocker) { setError(blocker); return; }
+    if (blocker || offerBad) { setError(blocker || offerBad); return; }
     if (st.laterAt && new Date(st.laterAt).getTime() < Date.now() + 60e3) { setError('Pick a time at least a minute from now.'); return; }
     setError('');
     const at = st.laterAt || null;
+    if (isOffer) {
+      try {
+        await publishOffer(at);
+        if (draftId) deleteDraft(draftId).catch(() => {});
+        showToast({ type: 'success', title: at ? 'Offer queued.' : 'Offer running.', message: 'It shows as Sponsored, after drops it fits.' });
+        navigation.goBack();
+      } catch (e) { setError(e.message); } finally { setBusy(''); }
+      return;
+    }
     try {
       const layers = st.layers.filter((l) => l.text.trim()).map(({ id: _id, ...l }) => l);
       let media = {};
@@ -218,7 +277,7 @@ export default function StudioScreen({ navigation }) {
           <>
             <TouchableOpacity style={s.ghost} onPress={keep} disabled={!!busy}><Text style={s.ghostText}>Save draft</Text></TouchableOpacity>
             <TouchableOpacity style={[s.primary, !!busy && { opacity: 0.5 }]} onPress={next} disabled={!!busy}>
-              {busy && step === 'post' ? <ActivityIndicator color="#fff" size="small" /> : <Text style={s.primaryText}>{step === 'edit' ? 'Next' : st.laterAt ? 'Schedule' : 'Post'}</Text>}
+              {busy && step === 'post' ? <ActivityIndicator color="#fff" size="small" /> : <Text style={s.primaryText}>{step === 'edit' ? 'Next' : st.laterAt ? 'Schedule' : isOffer ? 'Run offer' : 'Post'}</Text>}
             </TouchableOpacity>
           </>
         ) : null}
@@ -279,7 +338,7 @@ export default function StudioScreen({ navigation }) {
           ? <StudioPhotos s={st} set={set} onAdd={browse} />
           : <StudioEdit s={st} set={set} onError={setError} />
       ) : (
-        <StudioPost s={st} set={set} isSuper={isSuper} paid={paid} onPaid={setPaid} canPay={canPay} bestTimes={bestTimes} />
+        <StudioPost s={st} set={set} isSuper={isSuper} offerMeta={offerMeta} paid={paid} onPaid={setPaid} canPay={canPay} bestTimes={bestTimes} />
       )}
 
     </SafeAreaView>
