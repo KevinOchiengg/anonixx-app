@@ -640,7 +640,7 @@ const VideoSlide = ({
   // A tap pauses or plays; a double tap likes (never unlikes) and drops a heart where the
   // finger landed. Quick extra taps keep adding hearts.
   const { gesture: tapGesture, hearts, removeHeart, cancelPending } = useDoubleTapLike({
-    onSingle: () => { playingRef.current ? player.pause() : player.play(); },
+    onSingle: () => { if (expanded) setExpanded(false); else if (playingRef.current) player.pause(); else player.play(); },
     onDoubleLike: () => { if (!likedRef.current) { likedRef.current = true; handleLikeWithAnim(); } },
     onLong: onHold,
     onLongEnd: () => setHeld(false),
@@ -872,7 +872,7 @@ const AudioSlide = ({
   const likedRef = useRef(liked);
   likedRef.current = liked;
   const { gesture: tapGesture, hearts, removeHeart } = useDoubleTapLike({
-    onSingle: togglePlay,
+    onSingle: () => (expanded ? setExpanded(false) : togglePlay()),
     onDoubleLike: () => { if (!likedRef.current) { likedRef.current = true; onLike(); } },
     onLong: onMore,
   });
@@ -1033,7 +1033,7 @@ const TextSlide = ({
 
   // Double tap likes (never unlikes) with a heart where the finger landed; hold for the menu.
   const { gesture: tapGesture, hearts, removeHeart } = useDoubleTapLike({
-    onSingle: null,
+    onSingle: expanded ? () => setExpanded(false) : null,
     onDoubleLike: () => { if (!likedRef.current) { likedRef.current = true; handleLikeWithAnim(); } },
     onLong: onMore,
   });
@@ -2082,7 +2082,7 @@ const ss = StyleSheet.create({
     fontFamily: 'Fraunces-SemiBoldItalic', fontSize: 17, lineHeight: 22, color: 'rgba(255,255,255,0.88)', letterSpacing: -0.1,
     textShadowColor: 'rgba(0,0,0,0.9)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6,
   },
-  moreText: { color: 'rgba(255,255,255,0.6)', fontSize: 13, fontWeight: '600' },   // reads as part of the caption
+  moreText: { color: '#fff', fontWeight: '800' },   // reads as part of the caption
   // Progress shown as a 3px line between the rail and the caption.
   progressWrap: {
     position: 'absolute', bottom: 4, left: 0, right: 0, height: 3,

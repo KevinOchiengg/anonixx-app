@@ -610,7 +610,7 @@
 /* ---------- captions: "… more" / "less" inline, reading as part of the text ---------- */
 .more-inline {
   display: inline; padding: 0; margin: 0; border: 0; background: none; cursor: pointer;
-  font: inherit; font-size: 0.88em; font-weight: 600; color: rgba(255, 255, 255, 0.6); text-shadow: inherit;
+  font: inherit; font-weight: 800; color: #fff; text-shadow: inherit;
 }
 .more-inline:hover { color: #fff; }
 /* hidden copy of the caption Slide.tsx measures to find how much fits on two lines */

@@ -413,7 +413,7 @@ export default function Slide({
         </span>
       ) : null}
       {hasMedia ? (
-        <div className="media" onClick={mediaTap}>
+        <div className="media" onClick={mediaTap} onClickCapture={expanded ? (e) => { e.stopPropagation(); e.preventDefault(); setExpanded(false); } : undefined}>
           {burst ? (
             <span
               key={burst.id}
