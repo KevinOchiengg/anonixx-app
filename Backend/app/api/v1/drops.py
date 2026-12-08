@@ -283,10 +283,14 @@ PROMO_HOURS = (6, 24, 72, 168)
 
 MAX_CLIP_SECONDS = 180
 MIN_CLIP_SECONDS = 1
-MAX_VIDEO_OVERLAYS = 5
+MAX_VIDEO_OVERLAYS = 10          # text and stickers
+MAX_CAPTION_LINES = 150          # auto-captions, timed lines
 MAX_OVERLAY_CHARS = 80
+MAX_CLIPS = 10
 OVERLAY_SIZES = ("s", "m", "l")
-OVERLAY_STYLES = ("shadow", "dark", "coral")
+OVERLAY_STYLES = ("shadow", "dark", "coral", "light")
+OVERLAY_KINDS = ("text", "sticker", "caption")
+VIDEO_FILTERS = ("none", "warm", "cool", "noir", "fade", "vivid", "dusk", "glow")
 
 
 class VideoOverlayInput(BaseModel):
@@ -295,44 +299,123 @@ class VideoOverlayInput(BaseModel):
     y: float = 0.5   # centre, 0–1 down the frame
     size: str = "m"
     style: str = "dark"
+    kind: str = "text"
+    at: Optional[float] = None      # seconds into the edited video it appears (None: from the start)
+    until: Optional[float] = None   # seconds into the edited video it goes (None: to the end)
+    rot: float = 0                  # degrees
+    scale: float = 1
+
+
+class VideoClipInput(BaseModel):
+    url: str
+    start: float = 0
+    end: float
+    speed: float = 1
+
+
+class VoiceTrackInput(BaseModel):
+    url: str
+    volume: float = 1
 
 
 class VideoEditInput(BaseModel):
     start: float = 0
     end: float
     overlays: List[VideoOverlayInput] = []
+    speed: float = 1
+    filter: str = "none"
+    volume: float = 1                       # the clip's own sound, 0–1
+    voice: Optional[VoiceTrackInput] = None
+    clips: Optional[List[VideoClipInput]] = None   # several clips played in order (app edits)
+
+
+def own_file(url: str) -> bool:
+    prefix = (settings.R2_PUBLIC_URL or "").rstrip("/") + "/"
+    return len(prefix) > 1 and url.startswith(prefix)
+
+
+def _speed(v: float) -> float:
+    return round(min(2.0, max(0.5, float(v or 1))), 2)
 
 
 def clean_video_edit(edit: Optional[VideoEditInput]) -> Optional[dict]:
-    """Validates a smart-trim edit and returns what gets stored (None if empty)."""
+    """Validates a video edit and returns what gets stored (None if empty).
+
+    Overlay times are on the edited video's own timeline: 0 is the first frame that plays.
+    """
     if not edit:
         return None
     start = max(0.0, float(edit.start))
     end = float(edit.end)
-    if end - start < MIN_CLIP_SECONDS:
+    speed = _speed(edit.speed)
+    if len(edit.clips or []) > MAX_CLIPS:
+        raise HTTPException(status_code=400, detail=f"Up to {MAX_CLIPS} clips fit in one video.")
+    clips = []
+    for c in edit.clips or []:
+        if not own_file(c.url):
+            raise HTTPException(status_code=400, detail="Every clip has to be uploaded first.")
+        cs, ce = max(0.0, float(c.start)), float(c.end)
+        if ce - cs < 0.3:
+            raise HTTPException(status_code=400, detail="Each clip must be at least a moment long.")
+        clips.append({"url": c.url, "start": round(cs, 2), "end": round(ce, 2), "speed": _speed(c.speed)})
+    length = sum((c["end"] - c["start"]) / c["speed"] for c in clips) if clips else (end - start) / speed
+    if length < MIN_CLIP_SECONDS:
         raise HTTPException(status_code=400, detail="A trimmed video must be at least 1 second long.")
-    if end - start > MAX_CLIP_SECONDS + 0.5:
+    if length > MAX_CLIP_SECONDS + 0.5:
         raise HTTPException(status_code=400, detail="Videos can play for 3 minutes at most. Trim it shorter.")
-    if len(edit.overlays) > MAX_VIDEO_OVERLAYS:
-        raise HTTPException(status_code=400, detail=f"Up to {MAX_VIDEO_OVERLAYS} texts fit on one video.")
 
-    overlays = []
+    overlays, plain, lines = [], 0, 0
     for o in edit.overlays:
         text = o.text.strip()[:MAX_OVERLAY_CHARS]
         if not text:
             continue
-        if contains_contact_info(text):
+        kind = o.kind if o.kind in OVERLAY_KINDS else "text"
+        if kind == "caption":
+            lines += 1
+        else:
+            plain += 1
+        if plain > MAX_VIDEO_OVERLAYS:
+            raise HTTPException(status_code=400, detail=f"Up to {MAX_VIDEO_OVERLAYS} texts and stickers fit on one video.")
+        if lines > MAX_CAPTION_LINES:
+            raise HTTPException(status_code=400, detail="That's too many caption lines. Trim the video shorter.")
+        if kind != "sticker" and contains_contact_info(text):
             raise HTTPException(status_code=400, detail=CONTACT_INFO_ERROR)
         if violates_policy(text):
             raise HTTPException(status_code=400, detail=MODERATION_ERROR)
-        overlays.append({
+        item = {
             "text":  text,
             "x":     min(1.0, max(0.0, float(o.x))),
             "y":     min(1.0, max(0.0, float(o.y))),
             "size":  o.size if o.size in OVERLAY_SIZES else "m",
             "style": o.style if o.style in OVERLAY_STYLES else "dark",
-        })
-    return {"start": round(start, 2), "end": round(end, 2), "overlays": overlays}
+        }
+        if kind != "text":
+            item["kind"] = kind
+        if o.at is not None and o.at > 0.05:
+            item["at"] = round(min(float(o.at), length), 2)
+        if o.until is not None and o.until < length - 0.05:
+            item["until"] = round(max(float(o.until), item.get("at", 0) + 0.2), 2)
+        if abs(o.rot) > 0.5:
+            item["rot"] = round(((float(o.rot) + 180) % 360) - 180, 1)
+        if abs(o.scale - 1) > 0.02:
+            item["scale"] = round(min(3.0, max(0.4, float(o.scale))), 2)
+        overlays.append(item)
+
+    out = {"start": round(start, 2), "end": round(end, 2), "overlays": overlays}
+    if clips:
+        out["clips"] = clips
+    elif speed != 1:
+        out["speed"] = speed
+    if edit.filter in VIDEO_FILTERS and edit.filter != "none":
+        out["filter"] = edit.filter
+    volume = round(min(1.0, max(0.0, float(edit.volume))), 2)
+    if volume < 1:
+        out["volume"] = volume
+    if edit.voice:
+        if not own_file(edit.voice.url):
+            raise HTTPException(status_code=400, detail="Upload the voiceover first.")
+        out["voice"] = {"url": edit.voice.url, "volume": round(min(1.0, max(0.0, float(edit.voice.volume))), 2)}
+    return out
 
 
 class CreateDropRequest(BaseModel):
@@ -378,6 +461,9 @@ class CreateDropRequest(BaseModel):
     sound_auto: bool = False                     # the composer's automatic pick, left as it was
     sound_off: bool = False
     sound_mute_original: bool = False            # video drops: play the track instead of the clip's own audio
+    sound_start: float = 0                       # seconds into the track it starts from
+    sound_volume: float = 1                      # 0–1 against the drop's own audio
+    images_auto: Optional[float] = None          # photo posts: seconds per photo when they play on their own
     promo_kind: Optional[str] = None             # "pin" | "boost"
     promo_hours: Optional[int] = None
 
@@ -793,7 +879,8 @@ async def create_drop(
         if not sound_doc:
             raise HTTPException(status_code=400, detail="That sound isn't available any more. Pick another.")
         sound = sound_match.as_drop_sound(sound_doc, auto=bool(data.sound_auto),
-                                          mute_original=bool(data.sound_mute_original) and data.media_type == "video")
+                                          mute_original=bool(data.sound_mute_original) and data.media_type == "video",
+                                          start=data.sound_start, volume=data.sound_volume)
     elif (not data.sound_off and kind in ("confession", "hookup") and not is_admin_drop
           and not data.media_url and not images_data and not poll_data):
         # Text confessions and hookups get the track that fits what they say.
@@ -828,6 +915,7 @@ async def create_drop(
         "media_type": ("image" if images_data else data.media_type) or None,
         "image_url": data.image_url or None,
         "images": images_data,
+        "images_auto": round(min(10.0, max(1.5, float(data.images_auto))), 1) if images_data and is_admin_drop and data.images_auto else None,
         "is_group": data.is_group,
         "group_size": data.group_size if data.is_group else None,
         "price": price,
@@ -2140,6 +2228,7 @@ async def batch_format_drops(drops: list, current_user_id: Optional[str], db) ->
             "image_url":        drop.get("image_url"),
             # Multi-image posts: the photos in order.
             "images":           drop.get("images") or None,
+            "images_auto":      drop.get("images_auto") if drop.get("images") else None,
             "card_image_url":   drop.get("card_image_url"),
             "poll":             poll_out,
             "tags":             drop.get("tags") or None,

@@ -269,6 +269,11 @@ export default function DropsComposeScreen({ navigation, route }) {
   const { isAuthenticated, user } = useAuth();
   const isAdmin = !!user?.is_admin;
 
+  // Admins post from the Post Studio.
+  useEffect(() => {
+    if (isAdmin) navigation.replace('Studio');
+  }, [isAdmin, navigation]);
+
   // Fresh balance so the cost line below isn't showing stale/zero numbers —
   // same per-screen pattern as the knock flow.
   useEffect(() => {

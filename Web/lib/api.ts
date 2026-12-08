@@ -48,11 +48,12 @@ export type Post = {
   video_url: string | null;
   video_edit?: VideoEdit | null;
   cover_url?: string | null;
-  sound?: { id: string; title: string; url: string; mute_original: boolean } | null;
+  sound?: { id: string; title: string; url: string; mute_original: boolean; start?: number; volume?: number } | null;
   promo_kind?: "pin" | "boost" | null;
   audio_url: string | null;
   image_url: string | null;
   images: string[] | null;
+  images_auto?: number | null;
   card_image_url: string | null;
   poll: Poll | null;
   thread_count: number;

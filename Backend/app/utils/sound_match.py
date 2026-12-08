@@ -171,9 +171,14 @@ async def best(db, text: str, kind: Optional[str]) -> tuple:
     return (ranked[0] if ranked else None), mood
 
 
-def as_drop_sound(sound: dict, auto: bool, mute_original: bool = False) -> dict:
-    return {"id": str(sound["_id"]), "title": sound.get("title", ""), "url": sound.get("url", ""),
-            "mute_original": mute_original, "auto": auto}
+def as_drop_sound(sound: dict, auto: bool, mute_original: bool = False, start: float = 0, volume: float = 1) -> dict:
+    out = {"id": str(sound["_id"]), "title": sound.get("title", ""), "url": sound.get("url", ""),
+           "mute_original": mute_original, "auto": auto}
+    if start and start > 0.05:
+        out["start"] = round(min(float(start), 600.0), 2)
+    if volume is not None and volume < 0.99:
+        out["volume"] = round(max(0.0, float(volume)), 2)
+    return out
 
 
 async def ensure_indexes(db) -> None:

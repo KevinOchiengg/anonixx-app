@@ -113,6 +113,19 @@ export default function Slide({
   }, [active, mature, post.id]);
 
   const slides = post.images && post.images.length > 1 ? post.images : null;
+  // Photo slideshows (studio): turn the page on their own while on screen; a swipe takes over.
+  const carouselRef = useRef<HTMLDivElement>(null);
+  const [handTurned, setHandTurned] = useState(false);
+  useEffect(() => { if (!active) setHandTurned(false); }, [active]);
+  useEffect(() => {
+    const el = carouselRef.current;
+    if (!slides || !post.images_auto || !active || mature || handTurned || !el) return;
+    const t = window.setInterval(() => {
+      const next = (Math.round(el.scrollLeft / el.clientWidth) + 1) % slides.length;
+      el.scrollTo({ left: next * el.clientWidth, behavior: next ? "smooth" : "auto" });
+    }, post.images_auto * 1000);
+    return () => window.clearInterval(t);
+  }, [slides, post.images_auto, active, mature, handTurned]);
   const videoSrc = post.video_url;
   // Paid drop: the preview stops at preview_seconds and the lock shows until it's unlocked.
   const pw = post.paywall;
@@ -422,7 +435,10 @@ export default function Slide({
           {slides ? (
             <>
               <div
+                ref={carouselRef}
                 className="carousel"
+                onPointerDown={() => setHandTurned(true)}
+                onTouchStart={() => setHandTurned(true)}
                 onScroll={(e) => {
                   const el = e.currentTarget;
                   setPage(Math.round(el.scrollLeft / el.clientWidth));
@@ -546,7 +562,7 @@ export default function Slide({
         {audioSrc && !audioOnly && near && !mature ? <audio className="voice" controls preload="none" src={audioSrc} /> : null}
       </div>
 
-      {ambient && near ? <AmbientSound src={ambient.url} play={active && !muted} /> : null}
+      {ambient && near ? <AmbientSound src={ambient.url} start={ambient.start} volume={ambient.volume} play={active && !muted} /> : null}
 
       <div className="rail">
         {!post.is_admin_drop && post.user_id ? (

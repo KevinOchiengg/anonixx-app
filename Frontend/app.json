@@ -95,6 +95,14 @@
           "photosPermission": "Anonixx needs access to your photos to share images and videos in chat.",
           "cameraPermission": "Anonixx needs your camera for anonymous video calls and to share photos in chat."
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Anonixx needs your camera for video calls and to record drops.",
+          "microphonePermission": "Anonixx needs your microphone for calls, voice notes and recording drops.",
+          "recordAudioAndroid": true
+        }
       ]
     ],
     "extra": {

@@ -45,6 +45,7 @@ import { rs, rf, rp, FONT, RADIUS, HIT_SLOP } from '../../utils/responsive';
 import { THEME } from '../../utils/theme';
 import { CARD_INTENTS, CARD_FONT_STYLES, DROP_THEMES } from '../../components/drops/DropCardRenderer';
 import VideoOverlays from '../../components/common/VideoOverlays';
+import { clipLength, editLength, filterTint, isTimed, locate } from '../../utils/videoEdit';
 import InlineMoreText from '../../components/common/InlineMoreText';
 import { barColor } from '../../components/common/VoiceWaveform';
 import { countryHeader } from '../../utils/country';
@@ -435,8 +436,32 @@ const VideoSlide = ({
   const [poster, setPoster] = useState(() => post.cover_url || post.card_image_url || posterCache.get(post.video_url) || null);
   const [slowLoad, setSlowLoad] = useState(false);
   // Smart trim: the full original is streamed, but only [start, end] plays (and loops).
-  const clipStart = post.video_edit?.start || 0;
-  const clipEnd = post.video_edit?.end || 0;
+  // An edit with several clips (made in the app) plays them in order, each at its own speed.
+  const edit = post.video_edit || null;
+  const clips = edit?.clips?.length ? edit.clips : null;
+  const [ci, setCi] = useState(0);
+  const ciRef = useRef(0);
+  ciRef.current = ci;
+  const clip = clips ? clips[Math.min(ci, clips.length - 1)] : null;
+  const clipStart = clip ? clip.start : edit?.start || 0;
+  const clipEnd = clip ? clip.end : edit?.end || 0;
+  const editSpeed = clip ? clip.speed || 1 : edit?.speed || 1;
+  const before = clips ? clips.slice(0, ci).reduce((n, c) => n + clipLength(c), 0) : 0;
+  const timed = !!edit?.overlays?.some(isTimed);
+  const tint = filterTint(edit?.filter);
+  const voice = edit?.voice?.url ? edit.voice : null;
+  const voicePlayer = useAudioPlayer(null);
+  const voiceLoaded = useRef(false);
+  const outRef = useRef(0);
+  const toClip = (i, at) => {
+    ciRef.current = i;
+    setCi(i);
+    player.replaceAsync({ uri: clips[i].url }).then(() => {
+      player.currentTime = at ?? clips[i].start;
+      player.playbackRate = (held ? 2 : speed) * (clips[i].speed || 1);
+      if (activeRef.current) player.play();
+    }).catch(() => {});
+  };
   // A track picked in the admin Post Studio plays over the clip, following its
   // play/pause; with mute_original it replaces the clip's own audio.
   const track = post.sound?.url ? post.sound : null;
@@ -463,6 +488,8 @@ const VideoSlide = ({
         trackLoaded.current = true;
         trackPlayer.replace({ uri: track.url });
         trackPlayer.loop = true;
+        trackPlayer.volume = track.volume ?? 1;
+        if (track.start) trackPlayer.seekTo(track.start).catch?.(() => {});
         if (track.mute_original) player.muted = true;
       }
       trackPlayer.play();
@@ -470,6 +497,32 @@ const VideoSlide = ({
       trackPlayer.pause();
     }
   }, [track, isActive, isPlaying, trackPlayer, player]);
+
+  // A voiceover recorded in the studio follows the video's clock.
+  useEffect(() => {
+    if (!voice) return;
+    if (isActive && isPlaying) {
+      if (!voiceLoaded.current) {
+        voiceLoaded.current = true;
+        voicePlayer.replace({ uri: voice.url });
+        voicePlayer.volume = voice.volume ?? 1;
+      }
+      voicePlayer.seekTo(outRef.current).catch?.(() => {});
+      voicePlayer.play();
+    } else {
+      voicePlayer.pause();
+    }
+  }, [voice, isActive, isPlaying, voicePlayer]);
+
+  useEffect(() => { player.volume = Math.min(1, Math.max(0, edit?.volume ?? 1)); }, [player, edit?.volume]);
+
+  useEffect(() => {
+    if (!clips) return undefined;
+    player.loop = false;
+    const sub = player.addListener('playToEnd', () => toClip((ciRef.current + 1) % clips.length));
+    return () => sub.remove();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player, clips]);
 
   useEffect(() => {
     const sub = player.addListener('statusChange', ({ status }) => setPlayerStatus(status));
@@ -482,16 +535,29 @@ const VideoSlide = ({
     const id = setInterval(() => {
       const ct = player.currentTime;
       const d = player.duration;
-      if (clipEnd && typeof ct === 'number' && (ct >= clipEnd || ct < clipStart - 0.25)) {
+      if (clips && typeof ct === 'number' && ct >= clipEnd - 0.05) {
+        toClip((ciRef.current + 1) % clips.length);
+        return;
+      }
+      if (!clips && clipEnd && typeof ct === 'number' && (ct >= clipEnd || ct < clipStart - 0.25)) {
         player.currentTime = clipStart;
         return;
       }
-      if (typeof ct === 'number' && !isNaN(ct)) setVideoCurrentTime(Math.max(0, ct - clipStart));
-      if (clipEnd) setVideoDuration(clipEnd - clipStart);
-      else if (typeof d === 'number' && !isNaN(d) && d > 0) setVideoDuration(d);
-    }, clipEnd ? 100 : 250);
+      if (typeof ct === 'number' && !isNaN(ct)) {
+        const out = before + Math.max(0, ct - clipStart) / editSpeed;
+        outRef.current = out;
+        setVideoCurrentTime(out);
+        if (voice && voiceLoaded.current && voicePlayer.playing && Math.abs((voicePlayer.currentTime || 0) - out) > 0.4) {
+          voicePlayer.seekTo(out).catch?.(() => {});
+        }
+      }
+      if (clips) setVideoDuration(editLength(edit));
+      else if (clipEnd) setVideoDuration((clipEnd - clipStart) / editSpeed);
+      else if (typeof d === 'number' && !isNaN(d) && d > 0) setVideoDuration(d / editSpeed);
+    }, clipEnd || timed ? 100 : 250);
     return () => clearInterval(id);
-  }, [isActive, player, clipStart, clipEnd]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isActive, player, clipStart, clipEnd, before, editSpeed, clips, timed, voice]);
 
   // Already unlocked: fetch the full video's link (free) before loading anything.
   const waitForFull = !!pw?.unlocked && !fullUrl;
@@ -506,7 +572,7 @@ const VideoSlide = ({
   useEffect(() => {
     if ((isActive || isNear) && !sourceLoaded.current && !waitForFull) {
       sourceLoaded.current = true;
-      player.replaceAsync({ uri: fullUrl || post.video_url }).then(() => {
+      player.replaceAsync({ uri: clips ? clips[0].url : fullUrl || post.video_url }).then(() => {
         if (clipStart) player.currentTime = clipStart;
         if (activeRef.current) player.play();   // a neighbour stays paused on its first frame
       }).catch(() => {});
@@ -516,6 +582,12 @@ const VideoSlide = ({
       if (sourceLoaded.current) player.play();
     } else if (wasEverActive.current) {
       player.pause();
+      voicePlayer.pause();
+      if (clips && ciRef.current !== 0) {
+        ciRef.current = 0;
+        setCi(0);
+        player.replaceAsync({ uri: clips[0].url }).then(() => { player.currentTime = clips[0].start; }).catch(() => {});
+      }
       setVideoCurrentTime(0);
       setVideoDuration(0);
       setPreviewDone(false);   // coming back replays the preview
@@ -583,7 +655,7 @@ const VideoSlide = ({
   const [held, setHeld] = useState(false);
   const slideW = useRef(1);
   useEffect(() => { if (!isActive) setHeld(false); }, [isActive]);
-  useEffect(() => { player.playbackRate = held ? 2 : speed; }, [player, held, speed]);
+  useEffect(() => { player.playbackRate = (held ? 2 : speed) * editSpeed; }, [player, held, speed, editSpeed]);
   const openMenu = () => onMore({ speed, onSpeed });
   const onHold = ({ x }) => {
     const w = slideW.current;
@@ -603,7 +675,11 @@ const VideoSlide = ({
     const dur = durRef.current;
     if (!dur) return;
     const r = Math.min(Math.max(0, (x / scrubWidth.current) * dur), dur - 0.05);
-    player.currentTime = clipStart + r;
+    if (clips) {
+      const loc = locate(clips, r);
+      if (loc.i !== ciRef.current) toClip(loc.i, loc.fileT);
+      else player.currentTime = loc.fileT;
+    } else player.currentTime = clipStart + r * editSpeed;
     setScrubT(r);
     setVideoCurrentTime(r);
   };
@@ -627,7 +703,7 @@ const VideoSlide = ({
         if (scrubResume.current) player.play();
       })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [player, clipStart]);
+  ), [player, clipStart, editSpeed, clips]);
 
   const handleLikeWithAnim = () => {
     Animated.sequence([
@@ -671,7 +747,8 @@ const VideoSlide = ({
         <View style={StyleSheet.absoluteFill} collapsable={false} />
       </GestureDetector>
 
-      <VideoOverlays overlays={post.video_edit?.overlays} />
+      {tint ? <View style={[StyleSheet.absoluteFill, { backgroundColor: tint[0], opacity: tint[1] }]} pointerEvents="none" /> : null}
+      <VideoOverlays overlays={post.video_edit?.overlays} time={timed ? videoCurrentTime : undefined} />
 
       {locked && previewDone && (
         <PaywallLock poster={poster} price={pw.price} busy={unlocking} onUnlock={handleUnlock} />
@@ -946,14 +1023,30 @@ const AudioSlide = ({
 };
 
 // ─── IMAGE CAROUSEL: swipe sideways through a post's photos; up/down moves between posts.
-const ImageSlideCarousel = React.memo(({ images }) => {
+// Photo slideshows from the studio (`auto` seconds per photo) turn on their own while on screen;
+// a swipe takes over.
+const ImageSlideCarousel = React.memo(({ images, auto = 0, active = false }) => {
   const [index, setIndex] = useState(0);
+  const [handTurned, setHandTurned] = useState(false);
+  const scroller = useRef(null);
   const onScrollEnd = useCallback((e) => {
     setIndex(Math.round(e.nativeEvent.contentOffset.x / width));
   }, []);
+  useEffect(() => { if (!active) setHandTurned(false); }, [active]);
+  useEffect(() => {
+    if (!auto || !active || handTurned || images.length < 2) return undefined;
+    const t = setTimeout(() => {
+      const next = (index + 1) % images.length;
+      scroller.current?.scrollTo({ x: next * width, animated: next !== 0 });
+      setIndex(next);
+    }, auto * 1000);
+    return () => clearTimeout(t);
+  }, [auto, active, handTurned, index, images.length]);
   return (
     <View style={StyleSheet.absoluteFill}>
       <ScrollView
+        ref={scroller}
+        onScrollBeginDrag={() => setHandTurned(true)}
         horizontal
         snapToInterval={width}
         snapToAlignment="start"
@@ -1005,6 +1098,8 @@ const TextSlide = ({
         trackLoaded.current = true;
         trackPlayer.replace({ uri: track.url });
         trackPlayer.loop = true;
+        trackPlayer.volume = track.volume ?? 1;
+        if (track.start) trackPlayer.seekTo(track.start).catch?.(() => {});
       }
       trackPlayer.play();
     } else {
@@ -1049,7 +1144,7 @@ const TextSlide = ({
         <View style={StyleSheet.absoluteFill} collapsable={false}>
           {hasImage ? (
             imageList.length > 1 ? (
-              <ImageSlideCarousel images={imageList} />
+              <ImageSlideCarousel images={imageList} auto={post.images_auto || 0} active={isActive} />
             ) : (
               // Phone-shaped photos fill; anything else is shown whole over
               // its own blur (components/feed/FitImage, utils/mediaFit).

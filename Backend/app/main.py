@@ -19,6 +19,7 @@ from app.api.v1 import publisher
 from app.api.v1 import chat_profile
 from app.api.v1 import ads
 from app.api.v1 import sounds
+from app.api.v1 import studio
 from app.api.v1 import drop_calls
 from app.api.v1 import unlock_requests
 from app.api.v1 import deception_reports
@@ -83,6 +84,8 @@ async def _ensure_indexes():
         await ranker_indexes(db)
         from app.utils.sound_match import ensure_indexes as sound_match_indexes
         await sound_match_indexes(db)
+        from app.api.v1.studio import ensure_indexes as studio_indexes
+        await studio_indexes(db)
         await db["drop_reactions"].create_index([("reactor_id", 1), ("updated_at", -1)], background=True)
         await db["drops"].create_index([("liked_by", 1)], background=True)
         await db["drop_messages"].create_index(
@@ -364,6 +367,7 @@ app.include_router(publisher.router,  prefix=settings.API_V1_PREFIX)
 app.include_router(chat_profile.router, prefix=settings.API_V1_PREFIX)
 app.include_router(ads.router,          prefix=settings.API_V1_PREFIX)
 app.include_router(sounds.router,       prefix=settings.API_V1_PREFIX)
+app.include_router(studio.router,       prefix=settings.API_V1_PREFIX)
 app.include_router(drop_calls.router,   prefix=settings.API_V1_PREFIX)
 app.include_router(unlock_requests.router, prefix=settings.API_V1_PREFIX)
 app.include_router(deception_reports.router, prefix=settings.API_V1_PREFIX)

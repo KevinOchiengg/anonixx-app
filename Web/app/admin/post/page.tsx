@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import PostStudio from "@/components/admin/PostStudio";
+import Studio from "@/components/admin/studio/Studio";
 
 export const metadata: Metadata = { title: "Post a drop", robots: { index: false } };
 
 export default function Page() {
-  return <PostStudio />;
+  return <Studio />;
 }

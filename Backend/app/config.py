@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     # Off (videos go to R2 as before) until the token and account id are set.
     CF_ACCOUNT_ID: str = ""
     CF_STREAM_TOKEN: str = ""          # API token with Stream: Edit
+    CF_AI_TOKEN: str = ""              # API token with Workers AI (auto-captions); falls back to CF_STREAM_TOKEN
     STREAM_WATERMARK_UID: str = ""     # from scripts/stream_setup.py
 
     # AUTH

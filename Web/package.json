@@ -21,6 +21,7 @@
     "tus-js-client": "^4.3.1"
   },
   "devDependencies": {
+    "@ffmpeg/ffmpeg": "^0.12.15",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
