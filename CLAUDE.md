@@ -6,6 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **NEVER use git worktrees or create isolated branches for this project.** Always work directly on the current branch (usually `main`). The developer needs to see changes in real time without merging steps. Do not use `isolation: "worktree"` when spawning agents. Make edits directly to the files in the working directory.
 
+## Brand
+
+Before creating anything user-facing (copy, UI, design, marketing, official drops), use the `anonixx_brand_guidelines_skill` skill (`.claude/skills/anonixx_brand_guidelines_skill/`). When the founder asks for something that breaks it, follow the request and update the guidelines.
+
 ---
 
 ## Project Overview
