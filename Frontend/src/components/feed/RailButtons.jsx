@@ -1,8 +1,14 @@
 /** The feed rail's round buttons (like, comment, save, share…), shared by drops and ads. */
 import React, { useRef } from 'react';
-import { Animated, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Pressable as GHPressable } from 'react-native-gesture-handler';
 import { THEME } from '../../utils/theme';
+
+// Every drop's rail fades out the moment a swipe starts and back in on the drop it lands on.
+export const railOpacity = new Animated.Value(1);
+export const fadeRail = (show) => Animated.timing(railOpacity, {
+  toValue: show ? 1 : 0, duration: show ? 260 : 120, easing: show ? Easing.out(Easing.quad) : Easing.in(Easing.quad), useNativeDriver: true,
+}).start();
 
 export const RAIL_TINTS = {
   like:    { c: '#ff9d8c', ca: '#ff2d55', bg: 'rgba(255,99,74,0.2)',  line: 'rgba(255,99,74,0.4)' },

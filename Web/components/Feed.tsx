@@ -493,7 +493,10 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
 
   const step = useCallback((dir: 1 | -1) => {
     const el = scroller.current;
-    if (el) el.scrollBy({ top: dir * el.clientHeight, behavior: "instant" });
+    if (!el) return;
+    el.classList.add("swiping");
+    el.scrollBy({ top: dir * el.clientHeight, behavior: "instant" });
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("swiping")));
   }, []);
 
   useEffect(() => {
@@ -535,7 +538,10 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
       if (!axis) {
         if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
         axis = Math.abs(dy) >= Math.abs(dx) ? "y" : "x";
-        if (axis === "y") el.style.scrollSnapType = "none"; // let it track the finger freely
+        if (axis === "y") {
+          el.style.scrollSnapType = "none"; // let it track the finger freely
+          el.classList.add("swiping");
+        }
       }
       if (axis === "y") el.scrollTop = top0 - dy;
     };
@@ -554,6 +560,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
       const last = Math.max(0, Math.round(el.scrollHeight / h) - 1);
       el.scrollTo({ top: Math.min(Math.max(0, next), last) * h, behavior: "instant" });
       el.style.scrollSnapType = "";
+      el.classList.remove("swiping");
     };
     el.addEventListener("touchstart", start, { passive: true });
     el.addEventListener("touchmove", move, { passive: true });

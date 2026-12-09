@@ -33,7 +33,7 @@ import { useToast } from '../../components/ui/Toast';
 import ReportSheet from '../../components/feed/ReportSheet';
 import PostMenuSheet from '../../components/feed/PostMenuSheet';
 import MediaMark from '../../components/feed/MediaMark';
-import { ActionBtn, AnimatedActionBtn, RAIL_TINTS, RailIcon } from '../../components/feed/RailButtons';
+import { ActionBtn, AnimatedActionBtn, RAIL_TINTS, RailIcon, fadeRail, railOpacity } from '../../components/feed/RailButtons';
 import { useLiveCount } from '../../utils/liveCount';
 import { HeartBursts, useDoubleTapLike } from '../../components/feed/DoubleTapLike';
 import { useAuth } from '../../context/AuthContext';
@@ -777,7 +777,7 @@ const VideoSlide = ({
             </View>
           )}
 
-          <View style={[ss.rail, ss.railMarked]}>
+          <Animated.View style={[ss.rail, ss.railMarked, { opacity: railOpacity }]}>
             <LiveRailBtn navigation={navigation} />
             <RailAvatar post={post} navigation={navigation} />
             <AnimatedActionBtn
@@ -795,7 +795,7 @@ const VideoSlide = ({
             />
             <EditRailBtn post={post} navigation={navigation} />
             <ViewsStat count={post.views_count} />
-          </View>
+          </Animated.View>
 
           <View style={ss.bottomInfo}>
             <View style={ss.authorRow}>
@@ -958,7 +958,7 @@ const AudioSlide = ({
           {isActive && duration > 0 && !playing && <PlayBadge />}
 
 
-          <View style={ss.rail}>
+          <Animated.View style={[ss.rail, { opacity: railOpacity }]}>
             <LiveRailBtn navigation={navigation} />
             <RailAvatar post={post} navigation={navigation} />
             <ActionBtn
@@ -973,7 +973,7 @@ const AudioSlide = ({
             <ActionBtn tint="share" icon={<Share2 size={28} color="#fff" />} count={null} onPress={onShare} />
             <EditRailBtn post={post} navigation={navigation} />
             <ViewsStat count={post.views_count} />
-          </View>
+          </Animated.View>
 
           <View style={ss.bottomInfo}>
             <View style={ss.authorRow}>
@@ -1152,7 +1152,7 @@ const TextSlide = ({
         <>
           <LinearGradient colors={['transparent', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0.75)']} style={ss.gradientBottom} pointerEvents="none" />
 
-          <View style={[ss.rail, hasImage && ss.railMarked]}>
+          <Animated.View style={[ss.rail, hasImage && ss.railMarked, { opacity: railOpacity }]}>
             <LiveRailBtn navigation={navigation} />
             <RailAvatar post={post} navigation={navigation} />
             <AnimatedActionBtn
@@ -1170,7 +1170,7 @@ const TextSlide = ({
             />
             <EditRailBtn post={post} navigation={navigation} />
             <ViewsStat count={post.views_count} />
-          </View>
+          </Animated.View>
 
           <View style={ss.bottomInfo}>
             <View style={ss.authorRow}>
@@ -1236,7 +1236,7 @@ const PollSlide = ({
         <>
           <LinearGradient colors={['transparent', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0.75)']} style={ss.gradientBottom} pointerEvents="none" />
 
-          <View style={ss.rail}>
+          <Animated.View style={[ss.rail, { opacity: railOpacity }]}>
             <LiveRailBtn navigation={navigation} />
             <RailAvatar post={post} navigation={navigation} />
             <ActionBtn
@@ -1250,7 +1250,7 @@ const PollSlide = ({
             />
             <EditRailBtn post={post} navigation={navigation} />
             <ViewsStat count={post.views_count} />
-          </View>
+          </Animated.View>
 
           <View style={ss.bottomInfo}>
             <View style={ss.authorRow}>
@@ -1837,6 +1837,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
       .onStart(() => {
         const r = swipeRef.current;
         r.from = r.index;
+        fadeRail(false);
       })
       .onUpdate((e) => {
         const r = swipeRef.current;
@@ -1854,6 +1855,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
       .onFinalize((_, ok) => {
         // cancelled mid-drag (e.g. a second finger for the declutter hold): settle back
         if (!ok) goTo(swipeRef.current.from * swipeRef.current.height);
+        fadeRail(true);
       })
   ), [goTo]);
   const feedGestures = useMemo(() => Gesture.Simultaneous(chromeLongPress, feedPan), [chromeLongPress, feedPan]);

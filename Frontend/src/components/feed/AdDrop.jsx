@@ -3,7 +3,7 @@
  * shares, the caption with a "Sponsored" tag and a full-width button. Double tap likes; hold for
  * "Not interested". Taps go through /ads/{id}/go so they're counted. */
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Linking, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Image, Linking, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { VideoView, useVideoPlayer } from 'expo-video';
@@ -17,7 +17,7 @@ import { confirm } from '../../utils/confirm';
 import { T } from '../../utils/theme';
 import { rf, rp, rs } from '../../utils/responsive';
 import AuthorAvatar from '../common/AuthorAvatar';
-import { ActionBtn, RAIL_TINTS } from './RailButtons';
+import { ActionBtn, RAIL_TINTS, railOpacity } from './RailButtons';
 import { HeartBursts, useDoubleTapLike } from './DoubleTapLike';
 import VideoOverlays from '../common/VideoOverlays';
 import { isTimed } from '../../utils/videoEdit';
@@ -168,7 +168,7 @@ export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topIn
       </GestureDetector>
       <HeartBursts hearts={hearts} color={RAIL_TINTS.like.ca} onDone={removeHeart} />
 
-      <View style={st.rail}>
+      <Animated.View style={[st.rail, { opacity: railOpacity }]}>
         <TouchableOpacity onPress={() => open(ad)} activeOpacity={0.8} accessibilityLabel={`Open ${name}`}>
           <View style={[st.avatar, { width: avatarSize, height: avatarSize, borderRadius: avatarSize / 2 }]}>
             {ad.advertiser_avatar || ad.ad_type !== 'house' ? (
@@ -184,7 +184,7 @@ export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topIn
         />
         <ActionBtn tint="comment" count={ad.comments_count || 0} onPress={() => onComment?.(ad)} icon={<MessageSquareMore size={28} color="#fff" />} />
         <ActionBtn tint="share" count={ad.shares_count || 0} onPress={share} icon={<Share2 size={28} color="#fff" />} />
-      </View>
+      </Animated.View>
 
       <View style={st.foot}>
         <TouchableOpacity onPress={() => open(ad)} activeOpacity={0.8}>
