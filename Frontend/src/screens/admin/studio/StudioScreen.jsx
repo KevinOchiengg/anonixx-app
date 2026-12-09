@@ -21,7 +21,6 @@ import StudioEdit from './StudioEdit';
 import StudioPhotos from './StudioPhotos';
 import StudioPost from './StudioPost';
 import { deleteDraft, listDrafts, openDraft, saveDraft, uploadMedia } from './drafts';
-import { dropFields } from '../../../utils/captionAi';
 import { MAX_PHOTOS, PAID_PREVIEW_SECONDS, authed, blank, clipLength, mediaOf, uid } from './model';
 
 const FORMATS = [
@@ -167,27 +166,6 @@ export default function StudioScreen({ navigation }) {
     });
   };
 
-  // AI captions read the source clip or the photos, so they're uploaded now; publishing reuses those copies.
-  const analyseCaptions = async (tones, regenerate) => {
-    if (st.format === 'photo') {
-      const picked = st.photos.map((id) => st.media.find((m) => m.id === id)).filter(Boolean);
-      if (!picked.length) throw new Error('Add a photo first.');
-      const urls = [];
-      for (const m of picked) {
-        const remote = await uploadMedia(m);
-        if (!m.remote) set((x) => ({ ...x, media: x.media.map((y) => (y.id === m.id ? { ...y, remote } : y)) }));
-        urls.push(remote);
-      }
-      return authed('/caption-ai/analyse', { body: { images: urls, tones, regenerate } });
-    }
-    const clip = st.clip;
-    const source = clip ? mediaOf(st, clip.media) : null;
-    if (!clip || !source) throw new Error('Add a video first.');
-    const url = await uploadMedia(source);
-    if (!source.remote) set((x) => ({ ...x, media: x.media.map((m) => (m.id === source.id ? { ...m, remote: url } : m)) }));
-    return authed('/caption-ai/analyse', { body: { media_url: url, start: clip.start, end: clip.end, tones, regenerate } });
-  };
-
   const publish = async () => {
     if (blocker || offerBad) { setError(blocker || offerBad); return; }
     if (st.laterAt && new Date(st.laterAt).getTime() < Date.now() + 60e3) { setError('Pick a time at least a minute from now.'); return; }
@@ -249,7 +227,6 @@ export default function StudioScreen({ navigation }) {
           sound_mute_original: st.format === 'video' && st.volume === 0,
         } : {}),
         ...(isSuper && st.promo ? { promo_kind: st.promo, promo_hours: st.promoHours } : {}),
-        ...(st.format === 'video' || st.format === 'photo' ? dropFields(st.ai, st.text) : {}),
         ...(canPay && paid && stream ? { paywall_price: paid, preview_seconds: PAID_PREVIEW_SECONDS } : {}),
         ...media,
       };
@@ -361,7 +338,7 @@ export default function StudioScreen({ navigation }) {
           ? <StudioPhotos s={st} set={set} onAdd={browse} />
           : <StudioEdit s={st} set={set} onError={setError} />
       ) : (
-        <StudioPost s={st} set={set} isSuper={isSuper} offerMeta={offerMeta} paid={paid} onPaid={setPaid} canPay={canPay} bestTimes={bestTimes} analyse={analyseCaptions} />
+        <StudioPost s={st} set={set} isSuper={isSuper} offerMeta={offerMeta} paid={paid} onPaid={setPaid} canPay={canPay} bestTimes={bestTimes} />
       )}
 
     </SafeAreaView>

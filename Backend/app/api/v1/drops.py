@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Header
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from typing import Optional, List
 from datetime import datetime, timedelta, timezone
 from bson import ObjectId
@@ -371,19 +371,6 @@ def clean_video_edit(edit: Optional[VideoEditInput]) -> Optional[dict]:
 
 
 OFFER_DISCLOSURE = "Anonixx may earn a commission if you buy through this link."
-_META_KEYS = ("analysis_id", "style", "emotion", "hook_type", "cta_type", "objective")
-
-
-def clean_caption_meta(meta: Optional[dict]) -> Optional[dict]:
-    """Which AI caption option an official drop used (for the caption report). Strings only, short."""
-    if not isinstance(meta, dict) or not meta.get("analysis_id"):
-        return None
-    out = {k: str(meta[k])[:40] for k in _META_KEYS if isinstance(meta.get(k), str) and meta[k]}
-    out["ai"] = True
-    out["edited"] = bool(meta.get("edited"))
-    return out
-
-
 class CreateDropRequest(BaseModel):
     kind: Optional[str] = None  # "hookup" | "confession"
     hookup: Optional[HookupDetails] = None
@@ -432,11 +419,6 @@ class CreateDropRequest(BaseModel):
     images_auto: Optional[float] = None          # photo posts: seconds per photo when they play on their own
     promo_kind: Optional[str] = None             # "pin" | "boost"
     promo_hours: Optional[int] = None
-    # Official drops captioned with AI (app/services/caption_intel.py): which option was used,
-    # an affiliate offer it carries, and a calm version for the social accounts.
-    caption_meta: Optional[dict] = None
-    offer_id: Optional[str] = None
-    social_caption: Optional[str] = Field(None, max_length=600)
 
     # Location, most to least specific. Country and county come from fixed lists; the rest is free text.
     location_country:    Optional[str] = None   # e.g. "Kenya"
@@ -833,12 +815,6 @@ async def create_drop(
     # Stream clip posted without a chosen cover, Stream's own thumbnail).
     r2_prefix = (settings.R2_PUBLIC_URL or "").rstrip("/") + "/"
     stream_uid = data.stream_uid if is_admin_drop and data.media_type == "video" else None
-    caption_meta = clean_caption_meta(data.caption_meta) if is_admin_drop else None
-    offer_id = None
-    if is_admin_drop and data.offer_id and ObjectId.is_valid(data.offer_id) and await db["feed_ads"].count_documents(
-        {"_id": ObjectId(data.offer_id), "ad_type": "affiliate", "active": True, "adult": {"$ne": True}}, limit=1,
-    ):
-        offer_id = data.offer_id
     cover_ok = data.cover_url and data.media_type == "video" and (
         (len(r2_prefix) > 1 and data.cover_url.startswith(r2_prefix))
         or (stream_uid and re.match(r"^https://[\w.-]+\.cloudflarestream\.com/", data.cover_url))
@@ -927,9 +903,6 @@ async def create_drop(
         "waveform_data": (data.waveform_data or None) if data.media_type == "voice" else None,
         "video_edit": video_edit_data,
         "cover_url": cover_url,
-        "caption_meta": caption_meta,
-        "offer_id": offer_id,
-        "social_caption": (data.social_caption or "").strip() or None if is_admin_drop else None,
         "stream_uid": stream_uid,
         "media_download_url": data.media_download_url if stream_uid and not paywall_doc else None,
         "paywall": paywall_doc,
@@ -996,9 +969,6 @@ async def create_drop(
             raise HTTPException(status_code=404, detail="User not found.")
 
     await db["drops"].insert_one(drop)
-    if caption_meta:
-        from app.services.caption_intel import mark_chosen
-        await mark_chosen(db, caption_meta["analysis_id"], drop.get("confession") or "")
     drop_id_str = str(drop["_id"])
 
     # ── Queue for Anonixx socials: opted in, public, visible, and never link-up or mature.

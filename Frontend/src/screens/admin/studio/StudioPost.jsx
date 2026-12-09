@@ -10,7 +10,6 @@ import { rf, rs, SPACING, RADIUS, HIT_SLOP } from '../../../utils/responsive';
 import T from '../../../utils/theme';
 import SoundPanel from './SoundPanel';
 import StudioOffer from './StudioOffer';
-import StudioCaptionAi from './StudioCaptionAi';
 import { MAX_TEXT, PAID_PREVIEW_SECONDS, PAID_PRICES, PROMO_HOURS, clipLength, mediaOf } from './model';
 
 const presets = () => {
@@ -84,7 +83,7 @@ function Preview({ st }) {
   );
 }
 
-export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPaid, canPay, bestTimes, analyse }) {
+export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPaid, canPay, bestTimes }) {
   const put = (k, v) => set((x) => ({ ...x, [k]: v }));
   const total = clipLength(st.clip);
   const later = !!st.laterAt;
@@ -122,11 +121,6 @@ export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPai
           ))}
           {st.options.length < 4 ? <Chip label="Add option" onPress={() => put('options', [...st.options, ''])} /> : null}
         </View>
-      ) : null}
-
-      {(st.format === 'video' || st.format === 'photo') && !offer && analyse ? (
-        <StudioCaptionAi run={analyse} pick={st.ai}
-          onPick={(ai, text) => set((x) => ({ ...x, ai, ...(text !== undefined ? { text: text.slice(0, MAX_TEXT) } : {}) }))} />
       ) : null}
 
       <View style={s.card}>

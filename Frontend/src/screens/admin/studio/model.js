@@ -12,7 +12,7 @@ export const blankOffer = () => ({
 export const blank = (format = 'video') => ({
   format, media: [], clip: null, photos: [], photoSeconds: 0, layers: [], volume: 1, sound: null, coverAt: 0,
   text: '', question: '', options: ['', ''], mature: false, share: false, guestPreview: false,
-  promo: '', promoHours: 24, laterAt: '', offer: blankOffer(), ai: null,
+  promo: '', promoHours: 24, laterAt: '', offer: blankOffer(),
 });
 
 export const OFFER_CTAS = ['Shop now', 'Book now', 'Order now', 'Get the deal', 'Learn more'];

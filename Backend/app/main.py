@@ -47,6 +47,7 @@ from app.tasks.publisher_worker import publisher_worker
 from app.tasks.drop_cleanup import drop_cleanup_worker
 from app.tasks import scheduled_publisher
 from app.tasks import auto_captioner
+from app.tasks import ai_captioner
 from app.tasks import search_worker
 from app.tasks import video_compressor
 from app.api.v1 import search as search_api
@@ -216,6 +217,7 @@ async def lifespan(app: FastAPI):
     await scheduled_publisher.start()       # publish admin drops scheduled for later
     await admin_monitor.start()             # alerts, morning digest, risk scores for flagged posts
     await auto_captioner.start()            # caption official media drops from the caption bank
+    await ai_captioner.start()              # when on: AI captions official photo and video drops
     await _ensure_search_indexes()
     try:
         from app.api.v1 import ads as ads_api
@@ -232,6 +234,7 @@ async def lifespan(app: FastAPI):
     await video_compressor.stop()
     await scheduled_publisher.stop()
     await auto_captioner.stop()
+    await ai_captioner.stop()
     await admin_monitor.stop()
     await drop_cleanup_worker.stop()        # clean shutdown
     await publisher_worker.stop()

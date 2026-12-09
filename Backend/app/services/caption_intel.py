@@ -1,13 +1,15 @@
-"""Caption intelligence for official video and photo drops.
+"""AI captions for official media drops, applied automatically after posting.
 
-Reads a video from sampled frames (plus its speech, when there is any) or a post's photos, names what is actually on
-screen and its emotional pull, and writes caption options in the Anonixx voice. For official drops
-it may attach one verified affiliate offer, but only when the video genuinely fits it.
+When switched on, a worker (app/tasks/ai_captioner.py) takes official video and photo drops newest first,
+reads each one (sampled video frames plus speech, or the post's photos), and lets the model choose the tone,
+write caption options and pick the best. The chosen caption replaces the drop's caption; the old one is
+kept in `caption_original` so it can be restored. A verified affiliate offer is attached when one fits.
 
 Rules kept in code, not left to the model:
-- Explicit videos and anyone who may be under 18 get no AI captions (explicit ones use the caption bank).
-- Only active, non-adult offers from the catalogue can be matched; the offer id must come back exactly.
-- Every caption passes the content filters; commercial captions carry the disclosure separately.
+- Explicit drops keep their caption (or get one from the caption bank if they have none).
+- Anyone who may be under 18: nothing is changed and the drop is flagged for review.
+- Only active, non-adult offers can be matched, and the offer id must come back exactly.
+- Every caption passes the content filters; near-copies of recent captions are dropped.
 """
 import asyncio
 import base64
@@ -15,7 +17,7 @@ import hashlib
 import json
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import anthropic
@@ -33,6 +35,7 @@ SETTINGS_ID = "caption_engine"
 DISCLOSURE = "Anonixx may earn a commission if you buy through this link."
 FRAME_EDGE = 768
 TRANSCRIPT_SECONDS = 120
+MAX_TRIES = 3
 # Sonnet 5.5 list prices per token, for the cost estimate stored with each analysis.
 PRICE_IN, PRICE_OUT = 2.0 / 1e6, 10.0 / 1e6
 _FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-fable-5-1", "claude-sonnet-5-5"}
@@ -50,17 +53,16 @@ TONES = [
     "emotional", "luxury", "casual", "direct",
 ]
 DEFAULTS = {
-    "enabled": True,
-    "tones": ["playful", "flirty"],
-    "objective": "auto",          # auto | engagement | desire | discovery | conversion
+    "auto": False,                # the switch: caption official media drops automatically
     "emoji": "light",             # none | light | lots
     "max_length": 220,
-    "options": 4,                 # 3-5
     "affiliate": True,
-    "categories": [],             # empty = every offer category
+    "categories": [],             # offer categories it may match; empty = all
+    "daily_limit": 200,           # drops per day, a cost ceiling
+    "options": 4,
     "frames": 8,
 }
-# Overused openers the brief calls out: allowed now and then, never the default.
+# Overused openers: allowed now and then, never the default.
 TIRED = ["things are heating up", "who's ready", "you deserve this", "be honest", "wait until you see", "it's getting hot"]
 _DEGRADING = re.compile(
     r"\b(slut|whore|bitch|hoe|thot|(her|his|my|your|their) property|property of|belongs? to (him|her|me|you)|"
@@ -70,11 +72,11 @@ REPEAT_LIMIT = 0.8
 
 
 class EngineUnavailable(Exception):
-    """No API key, or the caption engine is switched off."""
+    """No API key."""
 
 
 class EngineFailed(Exception):
-    """The video couldn't be read, or the model call failed."""
+    """The media couldn't be read, or the model call failed."""
 
 
 # ── settings ──────────────────────────────────────────────────────────
@@ -89,14 +91,12 @@ async def save_settings(db, patch: dict) -> dict:
     for k, v in patch.items():
         if k not in DEFAULTS or v is None:
             continue
-        if k == "tones":
-            v = [t for t in v if t in TONES][:3] or DEFAULTS["tones"]
-        elif k == "objective" and v not in ("auto", *OBJECTIVES):
+        if k == "emoji" and v not in ("none", "light", "lots"):
             continue
-        elif k == "emoji" and v not in ("none", "light", "lots"):
-            continue
-        elif k == "max_length":
+        if k == "max_length":
             v = max(60, min(500, int(v)))
+        elif k == "daily_limit":
+            v = max(0, min(2000, int(v)))
         elif k == "options":
             v = max(3, min(5, int(v)))
         elif k == "frames":
@@ -106,7 +106,7 @@ async def save_settings(db, patch: dict) -> dict:
     return await load_settings(db)
 
 
-# ── reading the video ─────────────────────────────────────────────────
+# ── reading the media ─────────────────────────────────────────────────
 
 async def _frame(url: str, at: Optional[float]) -> Optional[bytes]:
     """One JPEG, at most FRAME_EDGE wide: a video frame at `at` seconds, or a photo (at=None)."""
@@ -156,7 +156,7 @@ Voice: playful, flirtatious, confident, mysterious, cheeky, curious, now and the
 You are shown either frames sampled in order across one video (sometimes with a transcript of its speech) or the photos of one post, in order. Work only from what you can see and the transcript.
 - Report observed facts separately from interpretation. If something is unclear, say so in "uncertain" and write a more general caption instead of guessing.
 - Never invent dialogue, names, relationships, ages, prices, discounts, product benefits or what happens off screen.
-- Never imply that people in the video are a couple, are intimate, or consent to anything you cannot see.
+- Never imply that people in the post are a couple, are intimate, or consent to anything you cannot see.
 - Never use possessive, coercive or degrading language. Desire is always mutual and adult.
 - If anyone might be under 18, set minor_concern to true.
 - adult_status: "explicit" for nudity of genitals or sexual activity, "suggestive" for sensual or revealing but not explicit, "non_explicit" otherwise, "unclear" when you can't tell.
@@ -164,17 +164,21 @@ You are shown either frames sampled in order across one video (sometimes with a 
 
 Emotions: pick one primary and up to two secondary from: {", ".join(EMOTIONS)}.
 
-Captions: write the number asked for. Make them differ for real: different opening hook, emotional angle, sentence shape, tone, length and CTA. Styles:
-- curiosity: stops the scroll and makes people want to watch.
+Tone: choose one to three tones that suit this post best, from: {", ".join(TONES)}. Write every caption in them.
+
+Captions: write the number asked for. Make them differ for real: different opening hook, emotional angle, sentence shape, length and CTA. Styles:
+- curiosity: stops the scroll and makes people want to keep looking.
 - emotional: lets the viewer imagine being there.
 - flirty: playful tension, never explicit.
-- engagement: one honest question about this exact video that people will want to answer.
-- commercial: only when an offer from the catalogue truly fits the video. Use only that offer's approved claims; mention no prices or discounts.
+- engagement: one honest question about this exact post that people will want to answer.
+- commercial: only when an offer from the catalogue truly fits the post. Use only that offer's approved claims; mention no prices or discounts.
 Each caption gets one CTA that fits it, or none. Don't lean on tired openers like: {"; ".join(TIRED)}.
+
+best_index: the index of the one caption that will do best for this post on Anonixx. It is posted as the caption.
 
 social_caption: one calm version safe for Instagram, TikTok and X: no innuendo, no links, no offer.
 
-Write in English. Follow the tone, emoji and length settings in the request."""
+Write in English. Follow the emoji and length settings in the request."""
 
 
 def _schema(offer_ids: list[str]) -> dict:
@@ -188,9 +192,8 @@ def _schema(offer_ids: list[str]) -> dict:
                 "properties": {
                     "summary": s, "people_count": {"type": "integer"}, "setting": s,
                     "activities": strs, "objects": strs, "products": strs,
-                    "beginning": s, "middle": s, "end": s,
                 },
-                "required": ["summary", "people_count", "setting", "activities", "objects", "products", "beginning", "middle", "end"],
+                "required": ["summary", "people_count", "setting", "activities", "objects", "products"],
                 "additionalProperties": False,
             },
             "uncertain": strs,
@@ -198,9 +201,7 @@ def _schema(offer_ids: list[str]) -> dict:
             "minor_concern": {"type": "boolean"},
             "primary_emotion": {"type": "string", "enum": EMOTIONS},
             "secondary_emotions": {"type": "array", "items": {"type": "string", "enum": EMOTIONS}},
-            "audience_motivations": strs,
-            "content_category": s,
-            "confidence": {"type": "number"},
+            "tones": {"type": "array", "items": {"type": "string", "enum": TONES}},
             "captions": {
                 "type": "array",
                 "items": {
@@ -217,28 +218,24 @@ def _schema(offer_ids: list[str]) -> dict:
                     "additionalProperties": False,
                 },
             },
+            "best_index": {"type": "integer"},
             "offer_id": {"type": "string", "enum": ["", *offer_ids]},
-            "offer_reason": s,
             "social_caption": s,
         },
         "required": [
             "scene", "uncertain", "adult_status", "minor_concern", "primary_emotion", "secondary_emotions",
-            "audience_motivations", "content_category", "confidence", "captions", "offer_id", "offer_reason",
-            "social_caption",
+            "tones", "captions", "best_index", "offer_id", "social_caption",
         ],
         "additionalProperties": False,
     }
 
 
 def _request_text(cfg: dict, transcript: str, offers: list[dict], avoid: list[str], media_line: str) -> str:
-    count = cfg["options"]
     lines = [
         media_line,
         f"Transcript: {transcript}" if transcript else "Transcript: none.",
-        f"Write {count} captions. Tone: {' + '.join(cfg['tones'])}. Emoji: {cfg['emoji']}. Each caption at most {cfg['max_length']} characters.",
+        f"Write {cfg['options']} captions. Emoji: {cfg['emoji']}. Each caption at most {cfg['max_length']} characters.",
     ]
-    if cfg["objective"] != "auto":
-        lines.append(f"Main objective for this post: {cfg['objective']}.")
     if offers:
         lines.append("Offer catalogue (use at most one, only if it truly fits; otherwise offer_id empty and no commercial caption):")
         for o in offers:
@@ -275,7 +272,7 @@ async def _call(images: list[tuple[float, bytes]], text: str, offer_ids: list[st
     except (anthropic.RateLimitError, anthropic.APIConnectionError, anthropic.APIStatusError) as e:
         raise EngineFailed(f"The caption service didn't answer: {e}") from e
     if response.stop_reason == "refusal":
-        raise EngineFailed("The caption service declined this video.")
+        raise EngineFailed("The caption service declined this post.")
     raw = "".join(b.text for b in response.content if b.type == "text")
     try:
         data = json.loads(raw)
@@ -301,9 +298,9 @@ async def _offers(db, cfg: dict) -> list[dict]:
          "$and": [{"$or": [{"ends_at": None}, {"ends_at": {"$exists": False}}, {"ends_at": {"$gt": now}}]}]}
     if cfg["categories"]:
         q["interests"] = {"$in": cfg["categories"]}
-    docs = await db["feed_ads"].find(q, {"title": 1, "interests": 1, "approved_claims": 1, "cta": 1, "countries": 1}).limit(60).to_list(60)
+    docs = await db["feed_ads"].find(q, {"title": 1, "interests": 1, "approved_claims": 1}).limit(60).to_list(60)
     return [{"id": str(d["_id"]), "title": (d.get("title") or "").split("\n")[0][:120], "categories": d.get("interests") or [],
-             "approved_claims": d.get("approved_claims") or [], "cta": d.get("cta")} for d in docs]
+             "approved_claims": d.get("approved_claims") or []} for d in docs]
 
 
 def _opening(text: str) -> str:
@@ -328,9 +325,8 @@ async def _recent(db) -> tuple[list[str], list[set]]:
 
 def _repeat_score(text: str, history: list[set]) -> float:
     g = _grams(text)
-    if not g or not history:
-        return 0.0
-    return round(max((len(g & h) / len(g | h)) for h in history if h) if any(history) else 0.0, 2)
+    scores = [len(g & h) / len(g | h) for h in history if h]
+    return round(max(scores), 2) if g and scores else 0.0
 
 
 def _caption_ok(text: str, cfg: dict) -> bool:
@@ -338,26 +334,19 @@ def _caption_ok(text: str, cfg: dict) -> bool:
         and not contains_contact_info(text) and not _DEGRADING.search(text)
 
 
-# ── entry point ───────────────────────────────────────────────────────
+def caption_text(c: dict) -> str:
+    cta = (c.get("cta") or "").strip()
+    return f"{c['text']}\n{cta}" if cta and cta.lower() not in c["text"].lower() else c["text"]
 
-async def analyse(db, *, user_id: str, url: Optional[str] = None, photos: Optional[list[str]] = None,
-                  edit: Optional[dict] = None, overrides: Optional[dict] = None, regenerate: bool = False) -> dict:
-    """Full analysis of an official drop's video (url) or photos, cached per media and settings."""
-    cfg = await load_settings(db)
-    if not cfg["enabled"]:
-        raise EngineUnavailable()
-    if overrides:
-        cfg = {**cfg, **{k: v for k, v in overrides.items() if k in ("tones", "objective", "emoji") and v}}
-        cfg["tones"] = [t for t in cfg["tones"] if t in TONES][:3] or DEFAULTS["tones"]
+
+# ── reading one drop ──────────────────────────────────────────────────
+
+async def analyse(db, cfg: dict, *, url: Optional[str] = None, photos: Optional[list[str]] = None,
+                  edit: Optional[dict] = None, drop_id: Optional[str] = None) -> dict:
+    """Reads one post and returns the checked result: status, the chosen caption, offer, and the rest."""
     start = float((edit or {}).get("start") or 0)
     end_hint = float((edit or {}).get("end") or 0)
     photos = [p for p in (photos or []) if p][:10]
-    key = hashlib.sha1(json.dumps([url, photos, start, end_hint, cfg["tones"], cfg["objective"], cfg["emoji"]]).encode()).hexdigest()
-    if not regenerate:
-        cached = await db["caption_analyses"].find_one({"key": key}, sort=[("created_at", -1)])
-        if cached:
-            return _public(cached)
-
     if photos:
         images, transcript = [], ""
         for i, p in enumerate(photos):
@@ -379,47 +368,40 @@ async def analyse(db, *, user_id: str, url: Optional[str] = None, photos: Option
 
     offers = await _offers(db, cfg) if cfg["affiliate"] else []
     avoid, history = await _recent(db)
-    text = _request_text(cfg, transcript, offers, avoid, media_line)
-    data, usage = await _call(images, text, [o["id"] for o in offers])
+    data, usage = await _call(images, _request_text(cfg, transcript, offers, avoid, media_line), [o["id"] for o in offers])
 
     data["secondary_emotions"] = [e for e in data.get("secondary_emotions", []) if e != data.get("primary_emotion")][:2]
-    status = "ready"
-    captions = []
+    data["tones"] = [t for t in data.get("tones", []) if t in TONES][:3]
+    offer = next((o for o in offers if o["id"] == data.get("offer_id")), None)
+    status, chosen, captions = "ready", None, []
     if data.get("minor_concern"):
-        status, data["offer_id"] = "needs_review", ""
+        status = "needs_review"
     elif data.get("adult_status") == "explicit":
-        status, data["offer_id"] = "explicit", ""
+        status = "explicit"
     else:
-        offer = next((o for o in offers if o["id"] == data.get("offer_id")), None)
-        for c in data.get("captions", []):
-            c["text"] = c["text"].strip()
+        raw = data.get("captions") or []
+        best = data.get("best_index") if isinstance(data.get("best_index"), int) else 0
+        for i, c in enumerate(raw):
+            c["text"] = (c.get("text") or "").strip()
             if c["style"] == "commercial" and not offer:
                 continue
-            if not _caption_ok(c["text"], cfg):
+            if not _caption_ok(c["text"], cfg) or _repeat_score(c["text"], history) >= REPEAT_LIMIT:
                 continue
-            c["repeat_score"] = _repeat_score(c["text"], history)
-            if c["repeat_score"] >= REPEAT_LIMIT:
-                continue
-            if c["style"] == "commercial":
-                c["offer_id"], c["disclosure"] = offer["id"], DISCLOSURE
+            c["best"] = i == best
             captions.append(c)
-        if not offer or not any(c["style"] == "commercial" for c in captions):
-            data["offer_id"] = ""
-        else:
-            data["offer_title"] = offer["title"]
-        if not captions:
+        chosen = next((c for c in captions if c["best"]), captions[0] if captions else None)
+        if not chosen:
             status = "empty"
+    if not chosen or chosen["style"] != "commercial":
+        offer = None
     social = (data.get("social_caption") or "").strip()
-    safe_for_socials = status in ("ready", "empty") and data.get("adult_status") in ("non_explicit", "suggestive")
-    data["social_caption"] = social if safe_for_socials and _caption_ok(social, cfg) else ""
-    data["captions"] = captions
+    safe_social = status == "ready" and data.get("adult_status") in ("non_explicit", "suggestive") and _caption_ok(social, cfg)
 
     doc = {
-        "key": key, "url": url, "photos": photos or None, "kind": "photo" if photos else "video",
-        "requested_by": user_id, "status": status,
-        "settings": {k: cfg[k] for k in ("tones", "objective", "emoji", "max_length", "options")},
-        "analysis": data, "transcript": bool(transcript), "frames": len(images), "usage": usage,
-        "created_at": datetime.now(timezone.utc),
+        "drop_id": drop_id, "url": url, "photos": photos or None, "kind": "photo" if photos else "video",
+        "status": status, "analysis": data, "captions": captions, "chosen": chosen,
+        "offer_id": offer["id"] if offer else None, "social_caption": social if safe_social else None,
+        "transcript": bool(transcript), "frames": len(images), "usage": usage, "created_at": datetime.now(timezone.utc),
     }
     res = await db["caption_analyses"].insert_one(doc)
     doc["_id"] = res.inserted_id
@@ -427,34 +409,94 @@ async def analyse(db, *, user_id: str, url: Optional[str] = None, photos: Option
         now = datetime.now(timezone.utc)
         await db["caption_history"].insert_many([
             {"analysis_id": str(res.inserted_id), "text": c["text"], "opening": _opening(c["text"]),
-             "cta": c.get("cta") or "", "style": c["style"], "chosen": False, "at": now} for c in captions
+             "cta": c.get("cta") or "", "style": c["style"], "chosen": c is chosen, "at": now} for c in captions
         ])
-    return _public(doc)
+    return doc
 
 
-def _public(doc: dict) -> dict:
-    a = doc.get("analysis") or {}
+# ── applying it to drops (used by app/tasks/ai_captioner.py) ──────────
+
+def pending_query() -> dict:
+    """Official photo and video drops the AI hasn't captioned yet."""
     return {
-        "id": str(doc["_id"]),
-        "status": doc.get("status"),
-        "scene": a.get("scene"),
-        "uncertain": a.get("uncertain") or [],
-        "adult_status": a.get("adult_status"),
-        "primary_emotion": a.get("primary_emotion"),
-        "secondary_emotions": a.get("secondary_emotions") or [],
-        "audience_motivations": a.get("audience_motivations") or [],
-        "content_category": a.get("content_category"),
-        "confidence": a.get("confidence"),
-        "captions": a.get("captions") or [],
-        "offer_id": a.get("offer_id") or None,
-        "offer_reason": a.get("offer_reason") if a.get("offer_id") else None,
-        "offer_title": a.get("offer_title") if a.get("offer_id") else None,
-        "social_caption": a.get("social_caption") or None,
-        "cost_usd": (doc.get("usage") or {}).get("cost_usd"),
+        "is_admin_drop": True, "is_active": True, "caption_ai_at": {"$exists": False},
+        "caption_ai_tries": {"$not": {"$gte": MAX_TRIES}},
+        "$or": [
+            {"media_type": "video", "$or": [{"media_url": {"$nin": [None, ""]}}, {"media_download_url": {"$nin": [None, ""]}}]},
+            {"media_type": "image", "media_url": {"$nin": [None, ""]}},
+            {"images.0": {"$exists": True}},
+        ],
     }
 
 
-async def mark_chosen(db, analysis_id: str, text: str) -> None:
-    if ObjectId.is_valid(analysis_id):
-        await db["caption_history"].update_one({"analysis_id": analysis_id, "text": text}, {"$set": {"chosen": True}})
+async def used_today(db) -> int:
+    since = datetime.now(timezone.utc) - timedelta(days=1)
+    return await db["caption_analyses"].count_documents({"created_at": {"$gte": since}})
 
+
+def _media_of(drop: dict) -> tuple[Optional[str], Optional[list[str]]]:
+    if drop.get("images"):
+        return None, list(drop["images"])
+    if drop.get("media_type") == "image":
+        return None, [drop["media_url"]]
+    return drop.get("media_url") or drop.get("media_download_url"), None
+
+
+async def caption_drop(db, drop: dict, cfg: dict) -> str:
+    """Reads one official drop and applies the result. Returns the outcome stored on the drop."""
+    from app.utils.auto_caption import _topics, fill as bank_fill
+    now = datetime.now(timezone.utc)
+    url, photos = _media_of(drop)
+    try:
+        doc = await analyse(db, cfg, url=url, photos=photos, edit=drop.get("video_edit"), drop_id=str(drop["_id"]))
+    except EngineFailed as e:
+        log.warning("AI caption failed for %s: %s", drop["_id"], e)
+        tries = int(drop.get("caption_ai_tries") or 0) + 1
+        done = {"caption_ai_tries": tries, **({"caption_ai_at": now, "caption_ai_status": "failed"} if tries >= MAX_TRIES else {})}
+        await db["drops"].update_one({"_id": drop["_id"]}, {"$set": done})
+        return "failed"
+
+    status = doc["status"]
+    if status != "ready":
+        if status == "explicit" and not (drop.get("confession") or "").strip():
+            await bank_fill(db, drop)
+        await db["drops"].update_one({"_id": drop["_id"]}, {"$set": {"caption_ai_at": now, "caption_ai_status": status}})
+        return status
+
+    a, c = doc["analysis"], doc["chosen"]
+    text = caption_text(c)[:900]
+    update = {
+        "confession": text,
+        "topics": _topics(text, drop), "topics_auto": True,
+        "caption_ai_at": now, "caption_ai_status": "captioned",
+        "caption_meta": {
+            "ai": True, "auto": True, "analysis_id": str(doc["_id"]), "style": c["style"], "emotion": a.get("primary_emotion"),
+            "tones": a.get("tones"), "hook_type": c.get("hook_type"), "cta_type": c.get("cta_type"), "objective": c.get("objective"),
+        },
+    }
+    if "caption_original" not in drop:
+        update["caption_original"] = drop.get("confession") or ""
+    if doc["offer_id"]:
+        update["offer_id"] = doc["offer_id"]
+    if doc["social_caption"]:
+        update["social_caption"] = doc["social_caption"]
+    await db["drops"].update_one({"_id": drop["_id"]}, {"$set": update})
+    await db["publisher_queue"].update_many(
+        {"drop_id": str(drop["_id"]), "status": {"$in": ["queued", "failed"]}},
+        {"$set": {"confession": doc["social_caption"] or text}},
+    )
+    return "captioned"
+
+
+async def restore(db, drop_id: str) -> bool:
+    """Puts back the caption a drop had before the AI, and stops the AI touching it again."""
+    if not ObjectId.is_valid(drop_id):
+        return False
+    drop = await db["drops"].find_one({"_id": ObjectId(drop_id), "caption_original": {"$exists": True}})
+    if not drop:
+        return False
+    await db["drops"].update_one({"_id": drop["_id"]}, {
+        "$set": {"confession": drop["caption_original"], "caption_ai_status": "restored"},
+        "$unset": {"caption_meta": "", "offer_id": "", "social_caption": ""},
+    })
+    return True

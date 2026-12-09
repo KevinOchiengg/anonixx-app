@@ -44,6 +44,13 @@ def _topics(text: str, drop: dict):
     return detect_topics(text, drop.get("transcript")) or drop.get("topics") or None
 
 
+async def _ai_captions_on(db) -> bool:
+    """AI captions take over when on (they still use the bank for explicit drops with no caption)."""
+    from app.config import settings
+    doc = await db["admin_settings"].find_one({"_id": "caption_engine"}, {"auto": 1})
+    return bool(doc and doc.get("auto") and settings.ANTHROPIC_API_KEY)
+
+
 async def fill(db, drop: dict) -> str | None:
     """Give one drop a caption. Returns the caption, or None if the bank has none."""
     caption = await pick(db, drop.get("sensitivity") == "mature")
@@ -65,7 +72,7 @@ async def fill(db, drop: dict) -> str | None:
 
 
 async def fill_batch(db, limit: int = 50) -> int:
-    if not await is_on(db):
+    if not await is_on(db) or await _ai_captions_on(db):
         return 0
     drops = await db["drops"].find(uncaptioned_query(), {"sensitivity": 1}).sort("_id", -1).limit(limit).to_list(length=limit)
     filled = 0

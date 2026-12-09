@@ -9,8 +9,6 @@ import type { VoiceDraft } from "../../compose/VoiceRecorder";
 import { toLocalInput } from "../ScheduledDrops";
 import SoundPanel from "./SoundPanel";
 import OfferPanel, { type OfferMeta } from "./OfferPanel";
-import CaptionAiPanel from "./CaptionAiPanel";
-import type { CaptionAnalysis } from "@/lib/captionAi";
 import { MAX_TEXT, PROMO_HOURS, clipLength, mediaOf, type Studio } from "./model";
 
 type Props = {
@@ -25,10 +23,9 @@ type Props = {
   render: boolean;
   onRender: (v: boolean) => void;
   onError: (m: string) => void;
-  analyse: (tones: string[], regenerate: boolean) => Promise<CaptionAnalysis>;
 };
 
-export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoiceFile, bestTimes, topicNote, render, onRender, onError, analyse }: Props) {
+export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoiceFile, bestTimes, topicNote, render, onRender, onError }: Props) {
   const box = useRef<HTMLTextAreaElement>(null);
   const total = clipLength(s.clip);
   const coverAt = Math.min(s.coverAt, Math.max(0, total - 0.05));
@@ -106,11 +103,6 @@ export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoic
             ))}
             {s.options.length < 4 ? <button type="button" className="st-chip" onClick={() => put("options", [...s.options, ""])}>Add option</button> : null}
           </div>
-        ) : null}
-
-        {(s.format === "video" || s.format === "photo") && !offer ? (
-          <CaptionAiPanel run={analyse} pick={s.ai}
-            onPick={(ai, text) => set((x) => ({ ...x, ai, ...(text !== undefined ? { text: text.slice(0, MAX_TEXT) } : {}) }))} />
         ) : null}
 
         <div className="st-caption">
