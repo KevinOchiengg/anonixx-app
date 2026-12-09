@@ -19,9 +19,10 @@ import Sheet from "./Sheet";
 import { DROP_FONTS_HREF, dropFontStyle } from "@/lib/dropFonts";
 import ConfessionCard from "./ConfessionCard";
 import { CATEGORIES, categoryOf } from "@/lib/confession";
-import { Bookmark as LBookmark, Sparkles, EyeOff, Flag as LFlag, Gauge, Heart as HeartFill, Link2 as LLink2, Lock, Maximize, Pencil, Share2 } from "lucide-react";
+import { Activity as LActivity, Bookmark as LBookmark, Sparkles, EyeOff, Flag as LFlag, Gauge, Heart as HeartFill, Link2 as LLink2, Lock, Maximize, Pencil, Share2 } from "lucide-react";
 import KnockLabel from "./KnockLabel";
 import { askConfirm } from "@/lib/confirm";
+import { useLiveCount } from "@/lib/liveCount";
 
 type Props = {
   post: Post;
@@ -73,6 +74,17 @@ const LONG_PRESS_MS = 450;
 const LONG_PRESS_SLOP = 10;
 
 const GUEST_PREVIEW_SECONDS = 9;
+
+/** Super admin: people online now; opens Visitors on the Live tab. */
+function LiveNow() {
+  const router = useRouter();
+  const n = useLiveCount(true);
+  return (
+    <button onClick={() => router.push("/admin/visitors?tab=live")} aria-label={`${n} online now`} title={`${n} online now`} className={`r-act r-live${n ? "" : " none"}`}>
+      <LActivity aria-hidden />{compact(n)}
+    </button>
+  );
+}
 
 function Slide({
   post, index, active, near, muted, headline,
@@ -573,6 +585,7 @@ function Slide({
       {ambient && near ? <AmbientSound src={ambient.url} start={ambient.start} volume={ambient.volume} play={active && !muted} /> : null}
 
       <div className="rail">
+        {user?.is_super_admin ? <LiveNow /> : null}
         {!post.is_admin_drop && post.user_id ? (
           <button
             onClick={() => (user ? onProfile(post) : onGate("Sign in to see who"))}

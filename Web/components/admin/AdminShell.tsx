@@ -9,6 +9,7 @@ import {
   IcMenu, IcBell, IcClose, IcEye, IcTrendUp, IcCoin, IcPulse, IcBot, IcList, IcKnock, IcLive, IcCaptions, IcSearch,
 } from "./adminicons";
 import { useKeepPlace } from "./keepPlace";
+import { useLiveCount } from "@/lib/liveCount";
 import CommandPalette from "./CommandPalette";
 import "../../app/admin.css";
 
@@ -91,6 +92,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const [cmd, setCmd] = useState(false);
   const [alerts, setAlerts] = useState<Alerts>({ refunds: 0, chats: 0, system: 0 });
   const [scopes, setScopes] = useState<string[]>(["*"]);
+  const liveNow = useLiveCount(state === "ok" && isSuper);
   const can = (n: NavItem) => (n.superOnly ? isSuper : !n.scope || scopes.includes("*") || scopes.includes(n.scope));
 
   useEffect(() => {
@@ -175,11 +177,14 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                 <div className="adm-grouptitle">{g.title}</div>
                 {g.items.filter(can).map((n) => {
                   const b = badge(n.href);
+                  const isLive = n.href === "/admin/visitors";
+                  const title = isLive ? `${n.label}: ${liveNow} online now` : n.label;
                   return (
-                    <Link key={n.href} href={n.href} className={active(n.href) ? "on" : ""} title={n.label}>
+                    <Link key={n.href} href={isLive ? `${n.href}?tab=live` : n.href} className={active(n.href) ? "on" : ""} title={title}>
                       <span className="ic">{n.icon}</span>
                       <span className="lb">{n.label}</span>
-                      {b > 0 ? <span className="bd">{b}</span> : null}
+                      {isLive ? <span className={`bd live${liveNow ? "" : " none"}`} aria-label={`${liveNow} online now`}>{liveNow > 999 ? "999+" : liveNow}</span>
+                        : b > 0 ? <span className="bd">{b}</span> : null}
                     </Link>
                   );
                 })}

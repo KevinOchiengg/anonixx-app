@@ -46,6 +46,7 @@ import AdminDeceptionReportsScreen from '../screens/admin/AdminDeceptionReportsS
 import AdminAdsScreen from '../screens/admin/AdminAdsScreen';
 import AdminAdvertisersScreen from '../screens/admin/AdminAdvertisersScreen';
 import AdminCaptionAiScreen from '../screens/admin/AdminCaptionAiScreen';
+import AdminLiveScreen from '../screens/admin/AdminLiveScreen';
 import AdsManagerScreen from '../screens/ads/AdsManagerScreen';
 import AdminPostsScreen from '../screens/admin/AdminPostsScreen';
 import StudioScreen from '../screens/admin/studio/StudioScreen';
@@ -191,6 +192,7 @@ export default function AppNavigator({ fontsReady }) {
         <Stack.Screen name="AdminAds"        component={withBackdrop(AdminAdsScreen)} />
         <Stack.Screen name="AdminAdvertisers" component={withBackdrop(AdminAdvertisersScreen)} />
         <Stack.Screen name="AdminCaptionAi" component={withBackdrop(AdminCaptionAiScreen)} />
+        <Stack.Screen name="AdminLive" component={withBackdrop(AdminLiveScreen)} />
         <Stack.Screen name="AdsManager"      component={withBackdrop(AdsManagerScreen)} />
         <Stack.Screen name="AdminPosts"      component={withBackdrop(AdminPostsScreen)} />
         <Stack.Screen name="Studio"          component={withBackdrop(StudioScreen)} />

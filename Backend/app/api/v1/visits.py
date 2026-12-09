@@ -477,6 +477,17 @@ def _teaser(d) -> str:
     return (text[:90] + "…") if len(text) > 90 else (text or "(deleted or media-only)")
 
 
+@router.get("/admin/live/count", summary="How many people are here right now, not counting the admin asking")
+async def live_count(admin_id: str = Depends(require_super_admin), db=Depends(get_database)):
+    from app.websockets.events import online_users
+
+    app = len([u for u in online_users() if u != admin_id])
+    vids = await db[EVENTS].distinct("vid", {"created_at": {"$gte": _now() - timedelta(minutes=LIVE_MINUTES)}})
+    mine = await db[VISITORS].count_documents({"_id": {"$in": vids}, "user_id": admin_id}) if vids else 0
+    web = len(vids) - mine
+    return {"total": app + web, "app": app, "web": web}
+
+
 @router.get("/admin/live", summary="Who is here right now: site visitors and app users (super admin)")
 async def live_now(
     app_page: int = Query(0, ge=0),

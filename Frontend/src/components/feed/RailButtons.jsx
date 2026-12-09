@@ -11,6 +11,8 @@ export const RAIL_TINTS = {
   more:    { c: '#e8eaf2', ca: '#e8eaf2', bg: 'rgba(255,255,255,0.14)', line: 'rgba(255,255,255,0.28)' },
   share:   { c: '#8fe8de', ca: '#8fe8de', bg: 'rgba(143,232,222,0.16)', line: 'rgba(143,232,222,0.35)' },
   edit:    { c: '#ffd9a8', ca: '#ffd9a8', bg: 'rgba(255,217,168,0.16)', line: 'rgba(255,217,168,0.38)' },
+  live:    { c: '#6ee7b7', ca: '#6ee7b7', bg: 'rgba(110,231,183,0.16)', line: 'rgba(110,231,183,0.45)' },
+  liveOff: { c: 'rgba(255,255,255,0.6)', ca: 'rgba(255,255,255,0.6)', bg: 'rgba(255,255,255,0.1)', line: 'rgba(255,255,255,0.22)' },
   avatar:  { c: '#c6f08a', ca: '#c6f08a', bg: 'rgba(198,240,138,0.16)', line: 'rgba(198,240,138,0.4)' },
 };
 

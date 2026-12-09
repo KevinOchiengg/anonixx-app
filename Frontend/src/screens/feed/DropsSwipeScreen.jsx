@@ -19,7 +19,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
 import {
-  Bookmark, Eye, Heart, Link2, Lock, LockOpen, MapPin, Menu, MessageCircle, MessageSquareMore, Pause, Pencil, Play, Pointer, Search, Share2, ShieldCheck, VolumeX, Music,
+  Activity, Bookmark, Eye, Heart, Link2, Lock, LockOpen, MapPin, Menu, MessageCircle, MessageSquareMore, Pause, Pencil, Play, Pointer, Search, Share2, ShieldCheck, VolumeX, Music,
 } from 'lucide-react-native';
 
 import { CommentBottomSheet } from '../../components/feed/CommentBottomSheet';
@@ -34,6 +34,7 @@ import ReportSheet from '../../components/feed/ReportSheet';
 import PostMenuSheet from '../../components/feed/PostMenuSheet';
 import MediaMark from '../../components/feed/MediaMark';
 import { ActionBtn, AnimatedActionBtn, RAIL_TINTS, RailIcon } from '../../components/feed/RailButtons';
+import { useLiveCount } from '../../utils/liveCount';
 import { HeartBursts, useDoubleTapLike } from '../../components/feed/DoubleTapLike';
 import { useAuth } from '../../context/AuthContext';
 import { API_BASE_URL } from '../../config/api';
@@ -353,6 +354,14 @@ const useIsSuperAdmin = () => {
     return () => { live = false; };
   }, [user?.id, user?.is_admin, user?.is_super_admin]);
   return ok;
+};
+
+// Super admin only: people online now, at the top of the rail; opens the Live screen.
+const LiveRailBtn = ({ navigation }) => {
+  const isSuper = useIsSuperAdmin();
+  const n = useLiveCount(isSuper);
+  if (!isSuper) return null;
+  return <ActionBtn tint={n ? 'live' : 'liveOff'} icon={<Activity size={28} color="#fff" />} count={n} onPress={() => navigation.navigate('AdminLive')} />;
 };
 
 const EditRailBtn = ({ post, navigation }) => {
@@ -769,6 +778,7 @@ const VideoSlide = ({
           )}
 
           <View style={[ss.rail, ss.railMarked]}>
+            <LiveRailBtn navigation={navigation} />
             <RailAvatar post={post} navigation={navigation} />
             <AnimatedActionBtn
               icon={<Heart size={28} color={liked ? THEME.primary : '#fff'} fill={liked ? THEME.primary : 'none'} />}
@@ -949,6 +959,7 @@ const AudioSlide = ({
 
 
           <View style={ss.rail}>
+            <LiveRailBtn navigation={navigation} />
             <RailAvatar post={post} navigation={navigation} />
             <ActionBtn
               icon={<Heart size={28} color={liked ? THEME.primary : '#fff'} fill={liked ? THEME.primary : 'none'} />}
@@ -1142,6 +1153,7 @@ const TextSlide = ({
           <LinearGradient colors={['transparent', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0.75)']} style={ss.gradientBottom} pointerEvents="none" />
 
           <View style={[ss.rail, hasImage && ss.railMarked]}>
+            <LiveRailBtn navigation={navigation} />
             <RailAvatar post={post} navigation={navigation} />
             <AnimatedActionBtn
               icon={<Heart size={28} color={liked ? THEME.primary : '#fff'} fill={liked ? THEME.primary : 'none'} />}
@@ -1225,6 +1237,7 @@ const PollSlide = ({
           <LinearGradient colors={['transparent', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0.75)']} style={ss.gradientBottom} pointerEvents="none" />
 
           <View style={ss.rail}>
+            <LiveRailBtn navigation={navigation} />
             <RailAvatar post={post} navigation={navigation} />
             <ActionBtn
               icon={<Heart size={28} color={liked ? THEME.primary : '#fff'} fill={liked ? THEME.primary : 'none'} />}

@@ -513,6 +513,8 @@
 .r-cmt { --c: #cdd5ff; --cb: rgba(205, 213, 255, 0.32); }
 .r-save { --c: #ffd27a; --ca: #ffb81f; --cb: rgba(255, 210, 122, 0.4); --cg: rgba(255, 184, 31, 0.2); --cglow: rgba(255, 184, 31, 0.5); }
 .r-share { --c: #8fe8de; --cb: rgba(143, 232, 222, 0.35); }
+.r-live { --c: #6ee7b7; --cb: rgba(110, 231, 183, 0.45); }
+.r-live.none { --c: rgba(255, 255, 255, 0.6); --cb: rgba(255, 255, 255, 0.22); }
 /* share's dots sit in the icon's corners: more inset so they clear the ring */
 .rail button.r-share svg { padding: calc(var(--chip) * 0.26); overflow: visible; }
 @keyframes savedrop { 0% { transform: translateY(-9px) scale(0.85); } 100% { transform: none; } }
