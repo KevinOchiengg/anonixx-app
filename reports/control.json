@@ -17,7 +17,8 @@
       "at": "2026-12-09T14:21:35+00:00"
     },
     "revenue-manager": {
-      "paused": false
+      "paused": true,
+      "at": "2026-12-09T14:21:44+00:00"
     },
     "tiktok-manager": {
       "paused": true,
