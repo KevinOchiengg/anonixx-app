@@ -17,6 +17,7 @@ export default function AppShell({
   children,
   brand = true,
   header = true,
+  guest,
 }: {
   title: string;
   back?: string;
@@ -26,6 +27,8 @@ export default function AppShell({
   brand?: boolean;
   /** Hide the title bar (chats draw their own header with the back arrow). */
   header?: boolean;
+  /** Shown instead of the sign-in prompt to guests and to search engines (server-rendered). */
+  guest?: React.ReactNode;
 }) {
   const { user, ready } = useAuth();
   const path = usePathname() || "/";
@@ -42,7 +45,9 @@ export default function AppShell({
           <span className="apphead-right">{right}</span>
         </header> : null}
         <div className="pagebody">
-          {!ready ? (
+          {guest && (!ready || !user) ? (
+            guest
+          ) : !ready ? (
             <p className="muted center">Loading…</p>
           ) : !user ? (
             <div className="empty">

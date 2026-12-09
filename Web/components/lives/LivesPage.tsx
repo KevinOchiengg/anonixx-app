@@ -42,7 +42,7 @@ export function LiveTile({ live }: { live: LiveCard }) {
   );
 }
 
-export default function LivesPage() {
+export default function LivesPage({ intro }: { intro?: React.ReactNode }) {
   const { user } = useAuth();
   const [tab, setTab] = useKept<Tab>("tab", "live");
   const [lives, setLives] = useState<LiveCard[] | null>(null);
@@ -61,7 +61,7 @@ export default function LivesPage() {
   const empty = tab === "live" ? "Nobody is live right now. Be the first." : tab === "upcoming" ? "No lives scheduled yet." : "You haven't hosted a live yet.";
 
   return (
-    <AppShell title="Lives">
+    <AppShell title="Lives" guest={intro}>
       <div className="lv-page">
         <div className="lv-tabs" role="tablist">
           {TABS.map(([k, label]) => (

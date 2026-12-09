@@ -721,7 +721,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
                 active={active === i}
                 near={Math.abs(active - i) <= 1}
                 muted={muted}
-                headline={it.first}
+                headline={it.first && Boolean(startId)}
                 onToggleMute={() => setMuted((m) => !m)}
                 onGate={setGate}
                 onShare={(p) => { interested(p.id); share(p); }}

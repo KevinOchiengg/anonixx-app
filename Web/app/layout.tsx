@@ -14,6 +14,7 @@ import "./confession.css";
 import "./rooms.css";
 import "./messenger.css";
 import "./activity.css";
+import "./seo.css";
 import { SITE_URL } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
 import { ConfirmProvider } from "@/lib/confirm";
@@ -28,15 +29,15 @@ import KeyboardViewport from "@/components/KeyboardViewport";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Anonixx — anonymous confessions, real desire",
+    default: "Anonixx – Anonymous Confessions, Dating & Connections",
     template: "%s | Anonixx",
   },
   description:
-    "Read anonymous confessions people could never say out loud. Drop yours, stay hidden, and link up only if you both want to.",
+    "Read anonymous confessions, share your own, meet people and join Lives on Anonixx. Stay hidden and link up only when you both say yes. 18+.",
   applicationName: "Anonixx",
   openGraph: {
     siteName: "Anonixx", type: "website", locale: "en_US",
-    images: [{ url: "/og", width: 1200, height: 630, alt: "Anonixx: say what you can't say out loud." }],
+    images: [{ url: "/og", width: 1200, height: 630, alt: "Anonixx: anonymous confessions, dating and connections." }],
   },
   twitter: { card: "summary_large_image", images: ["/og"] },
   icons: { icon: "/icon.png", apple: "/icon.png" },

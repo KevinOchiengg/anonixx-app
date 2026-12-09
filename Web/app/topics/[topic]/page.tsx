@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { fetchPublicTopic, SITE_URL, teaser } from "@/lib/api";
+import SiteFooter from "@/components/SiteFooter";
 
 export const revalidate = 3600;
 // None at build time; each is built on its first visit, then cached (without this, every visit renders).
@@ -28,10 +29,22 @@ export default async function TopicPage({ params }: Params) {
   const { topic } = await params;
   const page = await fetchPublicTopic(topic);
   if (!page) notFound();
+  const url = `${SITE_URL}/topics/${topic}`;
+  const crumbs = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Anonixx", item: SITE_URL },
+      { "@type": "ListItem", position: 2, name: "Anonymous Confessions", item: `${SITE_URL}/confessions` },
+      { "@type": "ListItem", position: 3, name: `${page.label} confessions`, item: url },
+    ],
+  };
   return (
+    <>
     <main className="topic-page">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(crumbs) }} />
       <header>
-        <Link href="/" className="topic-brand">Anonixx</Link>
+        <nav className="land-crumbs" aria-label="Breadcrumb"><Link href="/">Anonixx</Link><span>/</span><Link href="/confessions">Confessions</Link><span>/</span><span>{page.label}</span></nav>
         <h1>{page.label} confessions</h1>
         <p>Said anonymously. Nobody knows who wrote them.</p>
       </header>
@@ -46,8 +59,10 @@ export default async function TopicPage({ params }: Params) {
         ))}
       </ol>
       <footer>
-        <Link href="/" className="topic-cta">Read more on Anonixx</Link>
+        <Link href="/confessions" className="topic-cta">More anonymous confessions</Link>
       </footer>
     </main>
+    <SiteFooter />
+    </>
   );
 }

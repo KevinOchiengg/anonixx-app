@@ -100,6 +100,13 @@ export const fetchPublicTopics = () => get<{ topics: PublicTopic[] }>("/public/t
 export const fetchPublicTopic = (id: string) =>
   get<{ topic: string; label: string; posts: Post[] }>(`/public/topics/${encodeURIComponent(id)}`, 3600);
 
+export type PublicPlace = { id: string; label: string };
+export const fetchPublicConfessions = () =>
+  get<{ posts: Post[]; topics: PublicTopic[]; places: PublicPlace[] }>("/public/confessions", 3600);
+export const fetchPublicPlaces = () => get<{ places: PublicPlace[] }>("/public/places", 3600);
+export const fetchPublicPlace = (id: string) =>
+  get<{ place: string; label: string; posts: Post[] }>(`/public/places/${encodeURIComponent(id)}`, 3600);
+
 // The visitor's country, as set by middleware.ts from the host's geolocation. Sent to the
 // API as X-Country so the feed can put local confessions first.
 export function viewerCountry(): string | null {

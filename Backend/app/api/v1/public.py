@@ -1,5 +1,6 @@
 """Public read API for the website (no login). Only `general` posts."""
 import asyncio
+import re
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -151,3 +152,60 @@ async def public_topic(topic: str, db = Depends(get_database)):
     docs.sort(key=lambda d: -engagement(d))
     posts = [_public_post(p) for p in await batch_format_drops(docs[:30], None, db)]
     return {"topic": topic, "label": TOPIC_LABELS[topic], "posts": posts}
+
+
+_SAFE_CONFESSION = {**_LIVE, **SAFE_FILTER, "kind": {"$ne": "hookup"}}
+PLACE_PAGE_MIN = 5
+PLACES = {
+    "nairobi": "Nairobi", "mombasa": "Mombasa", "kisumu": "Kisumu", "nakuru": "Nakuru", "eldoret": "Eldoret",
+    "thika": "Thika", "lagos": "Lagos", "abuja": "Abuja", "accra": "Accra", "kampala": "Kampala",
+    "dar-es-salaam": "Dar es Salaam", "kigali": "Kigali", "johannesburg": "Johannesburg", "cape-town": "Cape Town",
+    "london": "London", "new-york": "New York", "dubai": "Dubai",
+}
+
+
+def _place_query(name: str) -> dict:
+    word = {"$regex": rf"\b{re.escape(name)}\b", "$options": "i"}
+    return {"$and": [_SAFE_CONFESSION, _NOT_THIN, {"$or": [
+        {"confession": word}, {"location_detail.county": name}, {"location_detail.sub_county": name},
+    ]}]}
+
+
+async def _best(db, query: dict, scan: int, keep: int) -> list:
+    from app.utils.search_engine import engagement
+    docs = await db["drops"].find(query).sort("created_at", -1).limit(scan).to_list(scan)
+    docs.sort(key=lambda d: -engagement(d))
+    return [_public_post(p) for p in await batch_format_drops(docs[:keep], None, db)]
+
+
+async def _places_with_pages(db) -> list:
+    counts = await asyncio.gather(*(
+        db["drops"].count_documents(_place_query(name), limit=PLACE_PAGE_MIN) for name in PLACES.values()
+    ))
+    return [{"id": pid, "label": name} for (pid, name), n in zip(PLACES.items(), counts) if n >= PLACE_PAGE_MIN]
+
+
+@router.get("/places")
+async def public_places(db = Depends(get_database)):
+    """Places with enough safe confessions to make a page."""
+    return {"places": await _places_with_pages(db)}
+
+
+@router.get("/places/{place}")
+async def public_place(place: str, db = Depends(get_database)):
+    """Safe confessions that mention a place or were posted from it. Never mature, never hookups."""
+    name = PLACES.get(place)
+    if not name:
+        raise HTTPException(status_code=404, detail="Place not found")
+    return {"place": place, "label": name, "posts": await _best(db, _place_query(name), 150, 30)}
+
+
+@router.get("/confessions")
+async def public_confessions(db = Depends(get_database)):
+    """The confessions hub: the strongest recent safe confessions, plus topics and places that have pages."""
+    posts, topics, places = await asyncio.gather(
+        _best(db, {"$and": [_SAFE_CONFESSION, _NOT_THIN]}, 200, 12),
+        public_topics(db),
+        _places_with_pages(db),
+    )
+    return {"posts": posts, "topics": topics["topics"], "places": places}

@@ -103,7 +103,7 @@ Use our product words exactly as written, every time, on web and app. Never inve
 - Explicit sexual terms in product copy, ads or store listings.
 - Anything about youth or age next to desire: "young", "small", "schoolgirl", "student".
 - Algorithm language: "for you because", "learning", "your taste".
-- Local slang or one-country words in shared copy (Sheng, Swahili, city names, "shillings").
+- Local slang or one-country words in shared copy (Sheng, Swahili, city names, "shillings"). Exception: city confession pages (/confessions/<city>) name their own city.
 
 ## Name and logo
 

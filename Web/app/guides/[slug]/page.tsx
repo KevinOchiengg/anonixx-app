@@ -1,0 +1,71 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { SITE_URL } from "@/lib/api";
+import { GUIDES, guideBySlug } from "@/lib/guides";
+import SiteFooter from "@/components/SiteFooter";
+
+type Params = { params: Promise<{ slug: string }> };
+
+export function generateStaticParams() {
+  return GUIDES.map((g) => ({ slug: g.slug }));
+}
+export const dynamicParams = false;
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const g = guideBySlug((await params).slug);
+  if (!g) return { title: "Not found", robots: { index: false } };
+  return {
+    title: g.title,
+    description: g.description,
+    alternates: { canonical: `/guides/${g.slug}` },
+    ...(g.draft ? { robots: { index: false, follow: false } } : {}),
+    openGraph: { type: "article", title: g.title, description: g.description, url: `${SITE_URL}/guides/${g.slug}`, publishedTime: g.date, images: [{ url: "/og", width: 1200, height: 630 }] },
+  };
+}
+
+export default async function GuidePage({ params }: Params) {
+  const g = guideBySlug((await params).slug);
+  if (!g) notFound();
+  const url = `${SITE_URL}/guides/${g.slug}`;
+  const org = { "@type": "Organization", name: "Anonixx", url: SITE_URL, logo: `${SITE_URL}/icon.png` };
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "Article", "@id": url, headline: g.title, description: g.description, datePublished: g.date, url, author: org, publisher: org, image: `${SITE_URL}/og` },
+      { "@type": "BreadcrumbList", itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Anonixx", item: SITE_URL },
+        { "@type": "ListItem", position: 2, name: "Guides", item: `${SITE_URL}/guides` },
+        { "@type": "ListItem", position: 3, name: g.title, item: url },
+      ] },
+    ],
+  };
+  const date = new Date(g.date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+  return (
+    <>
+      <main className="land">
+        {g.draft ? null : <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />}
+        <nav className="land-crumbs" aria-label="Breadcrumb"><Link href="/">Anonixx</Link><span>/</span><Link href="/guides">Guides</Link></nav>
+        {g.draft ? <p className="guide-draft">Draft: not published or indexed yet.</p> : null}
+        <article className="guide-body">
+          <header className="land-hero">
+            <h1>{g.title}</h1>
+            <p className="guide-meta">Anonixx · {date}</p>
+            <p>{g.intro}</p>
+          </header>
+          {g.sections.map((s) => (
+            <section key={s.h}>
+              <h2>{s.h}</h2>
+              {s.p.map((p) => <p key={p.slice(0, 40)}>{p}</p>)}
+            </section>
+          ))}
+        </article>
+        <div className="land-end">
+          <Link href={g.cta.href.startsWith("/compose") ? "/signup?next=/compose" : g.cta.href} className="land-cta">{g.cta.label}</Link>
+        </div>
+      </main>
+      <SiteFooter />
+    </>
+  );
+}

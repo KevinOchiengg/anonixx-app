@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Feed from "@/components/Feed";
 import { fetchPublicFeed, SITE_URL } from "@/lib/api";
+import { HomeRail } from "@/components/SiteFooter";
 
 export const revalidate = 60;
 
@@ -9,7 +10,7 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const PLAY = process.env.NEXT_PUBLIC_PLAY_STORE_URL;
 const DESCRIPTION =
-  "Read anonymous confessions people could never say out loud. Drop yours, stay hidden, and link up only if you both want to.";
+  "Read anonymous confessions, share your own, meet people and join Lives on Anonixx. Stay hidden and link up only when you both say yes. 18+.";
 
 export default async function Home() {
   const page = await fetchPublicFeed();
@@ -30,8 +31,9 @@ export default async function Home() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       {/* no intro slide: the feed starts straight away; the h1 stays for search engines */}
-      <h1 className="sr-only">Anonixx: anonymous confessions</h1>
+      <h1 className="sr-only">Anonixx: anonymous confessions, dating and connections</h1>
       <Feed initialPosts={page?.posts ?? []} initialCursor={page?.next_cursor ?? null} />
+      <HomeRail />
     </>
   );
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SITE_URL } from "@/lib/api";
 import ExpText from "@/components/ExpText";
+import SiteFooter from "@/components/SiteFooter";
 
 const DESCRIPTION =
   "Anonixx is the anonymous confession app. Say what you can't say out loud, stay hidden, and link up only if you both want to. 18+.";
@@ -55,6 +56,7 @@ export default async function Join({ searchParams }: { searchParams: Promise<{ r
   };
 
   return (
+    <>
     <main className="page legal join">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       {/* A/B test "join_headline" on /admin/growth can swap this line; search engines see the default. */}
@@ -97,9 +99,8 @@ export default async function Join({ searchParams }: { searchParams: Promise<{ r
       <div className="cta">
         <Link href={signup} className="pill">Say it. Stay hidden.</Link>
       </div>
-      <p className="muted small">
-        18+ only. <Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy</Link>
-      </p>
     </main>
+    <SiteFooter />
+    </>
   );
 }
