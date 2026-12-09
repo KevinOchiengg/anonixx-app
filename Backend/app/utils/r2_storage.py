@@ -114,6 +114,14 @@ def upload_file(fileobj, resource_type: str, content_type: str) -> str:
     return public_url_for(key)
 
 
+def upload_path(path: str, resource_type: str, content_type: str) -> str:
+    """Stream a local file to R2 under a new random key. Returns the public URL."""
+    key = build_key(resource_type, content_type)
+    with open(path, "rb") as f:
+        _client().upload_fileobj(f, settings.R2_BUCKET_NAME, key, ExtraArgs={"ContentType": content_type})
+    return public_url_for(key)
+
+
 def upload_bytes_at(key: str, data: bytes, content_type: str) -> str:
     """Upload bytes to a fixed key, overwriting what's there (e.g. a teaser card)."""
     _client().put_object(

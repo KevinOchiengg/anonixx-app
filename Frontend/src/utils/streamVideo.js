@@ -3,6 +3,7 @@
 import { File, UploadType } from 'expo-file-system';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from '../config/api';
+import { compressVideo } from './videoCompress';
 
 export const STREAM_DIRECT_MAX_BYTES = 200 * 1024 * 1024;
 
@@ -30,7 +31,8 @@ export function streamEnabled() {
 }
 
 // Uploads a local video straight to Stream and returns its uid.
-export async function uploadToStream(uri) {
+export async function uploadToStream(original) {
+  const uri = await compressVideo(original);
   const res = await fetch(`${API_BASE_URL}/api/v1/upload/stream/direct`, {
     method: 'POST',
     headers: await authHeaders(true),

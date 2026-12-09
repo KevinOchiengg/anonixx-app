@@ -3,6 +3,7 @@
 import { File, UploadType } from 'expo-file-system';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from '../config/api';
+import { compressVideo } from './videoCompress';
 
 // Content type to extension (same as the backend), for named backend uploads.
 const EXT_BY_CONTENT_TYPE = {
@@ -22,7 +23,9 @@ async function authHeaders(json = false) {
 }
 
 /** Upload a local file to R2; returns its public URL. resourceType picks the folder. */
-export async function uploadToR2(uri, resourceType, contentType) {
+export async function uploadToR2(original, resourceType, givenType) {
+  const uri = resourceType === 'video' ? await compressVideo(original) : original;
+  const contentType = uri === original ? givenType : 'video/mp4';
   const signRes = await fetch(`${API_BASE_URL}/api/v1/upload/sign`, {
     method:  'POST',
     headers: await authHeaders(true),
@@ -47,7 +50,9 @@ export async function uploadToR2(uri, resourceType, contentType) {
 }
 
 /** Upload a local file through our backend (/upload/image | audio | video). */
-export async function uploadViaBackend(uri, resourceType, contentType) {
+export async function uploadViaBackend(original, resourceType, givenType) {
+  const uri = resourceType === 'video' ? await compressVideo(original) : original;
+  const contentType = uri === original ? givenType : 'video/mp4';
   const ext = EXT_BY_CONTENT_TYPE[contentType] || 'bin';
   const form = new FormData();
   form.append('file', { uri, name: `upload.${ext}`, type: contentType });

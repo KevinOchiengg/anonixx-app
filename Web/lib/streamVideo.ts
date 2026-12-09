@@ -1,6 +1,6 @@
 import { Upload } from "tus-js-client";
 import { api, API_URL, ApiError, getToken } from "./api";
-import { checkReadable, CANCELLED } from "./upload";
+import { checkReadable, CANCELLED, prepare } from "./upload";
 import type { VideoEdit } from "./videoEdit";
 
 // Video drops via Cloudflare Stream: resumable tus upload, then the backend clips, watermarks
@@ -14,8 +14,9 @@ export function streamEnabled(): Promise<boolean> {
 
 const CHUNK = 50 * 1024 * 1024; // Stream wants multiples of 256 KiB, at least 5 MB
 
-export async function uploadToStream(file: Blob, onProgress?: (pct: number) => void, signal?: AbortSignal): Promise<string> {
-  await checkReadable(file);
+export async function uploadToStream(original: Blob, report?: (pct: number) => void, signal?: AbortSignal): Promise<string> {
+  await checkReadable(original);
+  const { file, onProgress } = await prepare(original, "video", report, signal);
   const endpoint = `${API_URL}/upload/stream/tus`;
   return new Promise((resolve, reject) => {
     let uid = "";

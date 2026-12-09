@@ -1,5 +1,6 @@
 import { api, API_URL, ApiError, getToken } from "./api";
 import { UNREADABLE_FILE } from "./localCopy";
+import { compressVideo } from "./videoCompress";
 
 export type UploadKind = "image" | "video" | "voice";
 
@@ -76,13 +77,27 @@ export async function checkReadable(file: Blob): Promise<void> {
   }
 }
 
+// Videos are compressed first (the first 30% of the progress bar), then uploaded (the rest).
+export async function prepare(file: Blob | File, kind: UploadKind, report?: (pct: number) => void, signal?: AbortSignal) {
+  if (kind !== "video") return { file, onProgress: report };
+  let out: Blob;
+  try {
+    out = await compressVideo(file, (p) => report?.(Math.round(p * 0.3)), signal);
+  } catch {
+    throw cancelled();
+  }
+  if (signal?.aborted) throw cancelled();
+  return { file: out, onProgress: report && ((p: number) => report(30 + Math.round(p * 0.7))) };
+}
+
 // Uploads the file and returns its public URL. Tries storage directly first, then our server.
 // `signal` cancels it (rejects with CANCELLED).
-export async function uploadFile(file: Blob | File, kind: UploadKind, onProgress?: (pct: number) => void, signal?: AbortSignal): Promise<string> {
-  if (file.size > MAX_MB[kind] * 1024 * 1024) {
+export async function uploadFile(original: Blob | File, kind: UploadKind, report?: (pct: number) => void, signal?: AbortSignal): Promise<string> {
+  if (original.size > MAX_MB[kind] * 1024 * 1024) {
     throw new ApiError(400, `That file is too big. Max ${MAX_MB[kind]}MB.`);
   }
-  await checkReadable(file);
+  await checkReadable(original);
+  const { file, onProgress } = await prepare(original, kind, report, signal);
   const direct = await uploadDirect(file, kind, onProgress, signal);
   if ("url" in direct) return direct.url;
   if (signal?.aborted) throw cancelled();
