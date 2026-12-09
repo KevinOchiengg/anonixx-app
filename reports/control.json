@@ -25,7 +25,8 @@
       "at": "2026-12-09T14:21:38+00:00"
     },
     "chief-of-staff": {
-      "paused": false
+      "paused": true,
+      "at": "2026-12-09T14:21:52+00:00"
     },
     "marketing-manager": {
       "paused": false
