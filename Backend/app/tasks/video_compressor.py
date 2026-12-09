@@ -1,6 +1,6 @@
 """Prepares video drops on R2 for the feed, one at a time, one ffmpeg thread:
 
-1. Heavy videos are re-encoded (1080p max, H.264 ~4 Mbps, AAC sound, fast start).
+1. Heavy videos are re-encoded (1080p max, H.264 ~4 Mbps, AAC sound, fast start), when VIDEO_SERVER_REENCODE is on.
 2. Every video is cut into 4-second HLS pieces (no re-encode), so players load only what's next.
 
 The smaller copy goes under a new key and the drop points to
@@ -29,6 +29,7 @@ SKIP_BELOW_BITRATE = 5_000_000
 MAX_BYTES = 500 * 1024 * 1024
 ENCODE_TIMEOUT = 1800
 IDLE_SLEEP = 300
+STARTUP_DELAY = 180
 BETWEEN = 20
 
 _DURATION = re.compile(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)")
@@ -157,6 +158,7 @@ async def _package(url: str) -> str | None:
 
 async def _loop():
     from app.database import get_database
+    await asyncio.sleep(STARTUP_DELAY)   # let the server finish starting before any ffmpeg work
     db = await get_database()
     prefix = (settings.R2_PUBLIC_URL or "").rstrip("/") + "/"
     while True:
@@ -173,7 +175,7 @@ async def _loop():
                 await asyncio.sleep(IDLE_SLEEP)
                 continue
             url = drop["media_url"]
-            if not drop.get("video_compressed"):
+            if settings.VIDEO_SERVER_REENCODE and not drop.get("video_compressed"):
                 outcome = await _compress_one(db, url)
                 if outcome == "compressed":
                     url = (await db["drops"].find_one({"_id": drop["_id"]}, {"media_url": 1}))["media_url"]

@@ -109,6 +109,9 @@ class Settings(BaseSettings):
     # Server-side only; leave empty to switch the AI writer off.
     ANTHROPIC_API_KEY: str = ""
     ANTHROPIC_MODEL: str = "claude-opus-5-5"
+    # Re-encode heavy video drops on the server (app/tasks/video_compressor.py). Off by default:
+    # x264 needs a few hundred MB, too much for a 512 MB instance; devices compress before upload.
+    VIDEO_SERVER_REENCODE: bool = False
     CAPTION_AI_MODEL: str = "claude-sonnet-5-5"   # video caption engine (app/services/caption_intel.py)
 
     # SEARCH (app/utils/search_engine.py). Each extra is off until its key is set.
