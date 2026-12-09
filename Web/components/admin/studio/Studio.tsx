@@ -184,8 +184,20 @@ export default function Studio() {
     return uploadFile(m.file, m.kind === "video" ? "video" : "image", (p) => setBusy(`${label} ${p}%`));
   }
 
-  // AI captions read the source clip, so it's uploaded now; publishing reuses that copy.
+  // AI captions read the source clip or the photos, so they're uploaded now; publishing reuses those copies.
   async function analyseCaptions(tones: string[], regenerate: boolean) {
+    if (s.format === "photo") {
+      const picked = s.photos.map((id) => s.media.find((m) => m.id === id)).filter((m): m is Media => !!m);
+      if (!picked.length) throw new Error("Add a photo first.");
+      const urls: string[] = [];
+      for (const m of picked) {
+        const remote = m.remote || (m.file ? await uploadFile(m.file, "image") : "");
+        if (!remote) throw new Error("A file is missing. Add it again.");
+        if (!m.remote) set((x) => ({ ...x, media: x.media.map((y) => (y.id === m.id ? { ...y, remote } : y)) }));
+        urls.push(remote);
+      }
+      return analyseVideo({ images: urls, start: 0, end: 0, tones, regenerate });
+    }
     const clip = s.clip;
     const source = clip ? mediaOf(s, clip.media) : null;
     if (!clip || !source) throw new Error("Add a video first.");
@@ -319,7 +331,7 @@ export default function Studio() {
           sound_mute_original: s.format === "video" && !render && s.volume === 0,
         } : {}),
         ...(isSuper && s.promo ? { promo_kind: s.promo, promo_hours: s.promoHours } : {}),
-        ...(s.format === "video" ? dropFields(s.ai, s.text) : {}),
+        ...(s.format === "video" || s.format === "photo" ? dropFields(s.ai, s.text) : {}),
         ...media,
       };
 

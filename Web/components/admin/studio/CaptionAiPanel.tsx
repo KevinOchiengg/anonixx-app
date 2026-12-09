@@ -9,7 +9,7 @@ type Props = {
   onPick: (p: AiPick | null, text?: string) => void;
 };
 
-/** Post Studio, video posts: AI reads the clip and offers captions, plus a verified offer when one fits. */
+/** Post Studio, video and photo posts: AI reads the media and offers captions, plus a verified offer when one fits. */
 export default function CaptionAiPanel({ run, pick, onPick }: Props) {
   const [tones, setTones] = useState<string[]>(["playful", "flirty"]);
   const [res, setRes] = useState<CaptionAnalysis | null>(null);
@@ -30,7 +30,7 @@ export default function CaptionAiPanel({ run, pick, onPick }: Props) {
         {TONES.map((t) => <button key={t} type="button" className={tones.includes(t) ? "on" : ""} onClick={() => toggle(t)}>{t}</button>)}
       </div>
       <button type="button" className="st-btn primary" disabled={busy || !tones.length} onClick={() => go(!!res)}>
-        {res ? <><RefreshCw size={16} strokeWidth={2} aria-hidden /> {busy ? "Writing…" : "Try again"}</> : busy ? "Watching the video…" : "Write captions"}
+        {res ? <><RefreshCw size={16} strokeWidth={2} aria-hidden /> {busy ? "Writing…" : "Try again"}</> : busy ? "Looking at it…" : "Write captions"}
       </button>
       {error ? <p className="st-ai-err">{error}</p> : null}
 
@@ -41,10 +41,10 @@ export default function CaptionAiPanel({ run, pick, onPick }: Props) {
         </p>
       ) : null}
 
-      {res?.status === "needs_review" ? <p className="st-ai-warn">Someone in this video may be under 18. Check it before posting. No captions were written.</p> : null}
+      {res?.status === "needs_review" ? <p className="st-ai-warn">Someone in this post may be under 18. Check it before posting. No captions were written.</p> : null}
       {res?.status === "explicit" ? (
         <div className="st-ai-warn">
-          Explicit video: AI captions are off for these.
+          Explicit post: AI captions are off for these.
           {res.bank_caption ? <><br />From the caption bank: “{res.bank_caption}” <button type="button" className="st-chip" onClick={() => onPick(null, res.bank_caption!)}>Use</button></> : null}
         </div>
       ) : null}

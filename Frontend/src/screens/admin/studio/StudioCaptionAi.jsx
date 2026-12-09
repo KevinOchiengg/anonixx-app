@@ -1,4 +1,4 @@
-/** Post Studio, video posts: AI reads the clip and offers captions, plus a verified offer when one fits.
+/** Post Studio, video and photo posts: AI reads the media and offers captions, plus a verified offer when one fits.
  * Web twin: Web/components/admin/studio/CaptionAiPanel.tsx. */
 import React, { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -35,7 +35,7 @@ export default function StudioCaptionAi({ run, pick, onPick }) {
       </View>
       <TouchableOpacity style={[s.primary, (busy || !tones.length) && { opacity: 0.5 }]} disabled={busy || !tones.length} onPress={() => go(!!res)}>
         {busy ? <ActivityIndicator color="#fff" size="small" /> : res ? <RefreshCw size={rs(16)} color="#fff" strokeWidth={2} /> : null}
-        <Text style={s.primaryText}>{busy ? (res ? 'Writing…' : 'Watching the video…') : res ? 'Try again' : 'Write captions'}</Text>
+        <Text style={s.primaryText}>{busy ? (res ? 'Writing…' : 'Looking at it…') : res ? 'Try again' : 'Write captions'}</Text>
       </TouchableOpacity>
       {error ? <Text style={s.err}>{error}</Text> : null}
 
@@ -46,10 +46,10 @@ export default function StudioCaptionAi({ run, pick, onPick }) {
         </Text>
       ) : null}
 
-      {res?.status === 'needs_review' ? <Text style={s.warn}>Someone in this video may be under 18. Check it before posting. No captions were written.</Text> : null}
+      {res?.status === 'needs_review' ? <Text style={s.warn}>Someone in this post may be under 18. Check it before posting. No captions were written.</Text> : null}
       {res?.status === 'explicit' ? (
         <View style={s.warnBox}>
-          <Text style={s.warnText}>Explicit video: AI captions are off for these.{res.bank_caption ? `\nFrom the caption bank: “${res.bank_caption}”` : ''}</Text>
+          <Text style={s.warnText}>Explicit post: AI captions are off for these.{res.bank_caption ? `\nFrom the caption bank: “${res.bank_caption}”` : ''}</Text>
           {res.bank_caption ? <TouchableOpacity style={s.use} onPress={() => onPick(null, res.bank_caption)}><Text style={s.useText}>Use</Text></TouchableOpacity> : null}
         </View>
       ) : null}

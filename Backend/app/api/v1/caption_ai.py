@@ -1,4 +1,4 @@
-"""AI captions for official video drops (Post Studio), with settings and performance for super admins.
+"""AI captions for official video and photo drops (Post Studio), with settings and performance for super admins.
 Engine: app/services/caption_intel.py. The caption bank stays at /admin/captions."""
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -21,7 +21,8 @@ MIN_POSTS, MIN_VIEWS = 5, 500
 
 
 class AnalyseBody(BaseModel):
-    media_url: str = Field(..., max_length=2000)
+    media_url: Optional[str] = Field(None, max_length=2000)       # a video
+    images: Optional[list[str]] = Field(None, max_length=10)      # or the photos of one post, in order
     start: float = 0
     end: float = 0
     tones: Optional[list[str]] = None
@@ -45,11 +46,15 @@ class SettingsBody(BaseModel):
 @router.post("/analyse")
 async def analyse(body: AnalyseBody, user_id: str = Depends(require_scope("content")), db = Depends(get_database)):
     """Official drops: scene, emotions, caption options and at most one verified offer."""
-    if not own_file(body.media_url):
-        raise HTTPException(400, "Upload the video first.")
+    photos = [p for p in body.images or [] if p]
+    if not photos and not body.media_url:
+        raise HTTPException(400, "Add a video or photos first.")
+    if not all(own_file(u) for u in (photos or [body.media_url])):
+        raise HTTPException(400, "Upload the media first.")
     try:
         out = await engine.analyse(
-            db, url=body.media_url, user_id=user_id, edit={"start": body.start, "end": body.end},
+            db, user_id=user_id, url=None if photos else body.media_url, photos=photos or None,
+            edit={"start": body.start, "end": body.end},
             regenerate=body.regenerate, overrides={"tones": body.tones, "objective": body.objective, "emoji": body.emoji},
         )
     except engine.EngineUnavailable:

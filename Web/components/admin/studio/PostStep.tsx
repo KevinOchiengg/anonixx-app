@@ -108,7 +108,7 @@ export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoic
           </div>
         ) : null}
 
-        {s.format === "video" && !offer ? (
+        {(s.format === "video" || s.format === "photo") && !offer ? (
           <CaptionAiPanel run={analyse} pick={s.ai}
             onPick={(ai, text) => set((x) => ({ ...x, ai, ...(text !== undefined ? { text: text.slice(0, MAX_TEXT) } : {}) }))} />
         ) : null}

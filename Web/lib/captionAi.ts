@@ -49,7 +49,7 @@ export const TONES = ["playful", "cheeky", "flirty", "romantic", "mysterious", "
 
 export const words = (s: string) => s.replace(/_/g, " ");
 
-export const analyseVideo = (body: { media_url: string; start: number; end: number; tones?: string[]; regenerate?: boolean }) =>
+export const analyseVideo = (body: { media_url?: string; images?: string[]; start: number; end: number; tones?: string[]; regenerate?: boolean }) =>
   api<CaptionAnalysis>("/caption-ai/analyse", { body });
 
 export function captionText(c: CaptionOption) {

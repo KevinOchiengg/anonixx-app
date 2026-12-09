@@ -124,7 +124,7 @@ export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPai
         </View>
       ) : null}
 
-      {st.format === 'video' && !offer && analyse ? (
+      {(st.format === 'video' || st.format === 'photo') && !offer && analyse ? (
         <StudioCaptionAi run={analyse} pick={st.ai}
           onPick={(ai, text) => set((x) => ({ ...x, ai, ...(text !== undefined ? { text: text.slice(0, MAX_TEXT) } : {}) }))} />
       ) : null}

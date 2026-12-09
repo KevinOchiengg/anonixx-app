@@ -1183,6 +1183,7 @@ const TextSlide = ({
                 <View style={[sw.liveChip, { flexDirection: 'row', alignItems: 'center', gap: 4 }]}>{trackMuted ? <VolumeX size={rs(12)} color="#fff" strokeWidth={2} /> : <Music size={rs(12)} color="#fff" strokeWidth={2} />}<Text style={{ color: '#fff', fontSize: rf(11), fontWeight: '700' }} numberOfLines={1}>{track.title}</Text></View>
               </TouchableOpacity>
             )}
+            {hasImage && post.offer ? <DropOffer offer={post.offer} postId={post.id} /> : null}
             {hasImage && !isOwnPost && !post.is_admin_drop && post.kind !== 'confession' && <LinkUpButton heart={post.kind === 'hookup'} onPress={onLinkUp} name={post.anonymous_name} wide />}
           </View>
         </>

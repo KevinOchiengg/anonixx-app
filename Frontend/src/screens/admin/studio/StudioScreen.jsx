@@ -167,8 +167,19 @@ export default function StudioScreen({ navigation }) {
     });
   };
 
-  // AI captions read the source clip, so it's uploaded now; publishing reuses that copy.
+  // AI captions read the source clip or the photos, so they're uploaded now; publishing reuses those copies.
   const analyseCaptions = async (tones, regenerate) => {
+    if (st.format === 'photo') {
+      const picked = st.photos.map((id) => st.media.find((m) => m.id === id)).filter(Boolean);
+      if (!picked.length) throw new Error('Add a photo first.');
+      const urls = [];
+      for (const m of picked) {
+        const remote = await uploadMedia(m);
+        if (!m.remote) set((x) => ({ ...x, media: x.media.map((y) => (y.id === m.id ? { ...y, remote } : y)) }));
+        urls.push(remote);
+      }
+      return authed('/caption-ai/analyse', { body: { images: urls, tones, regenerate } });
+    }
     const clip = st.clip;
     const source = clip ? mediaOf(st, clip.media) : null;
     if (!clip || !source) throw new Error('Add a video first.');
@@ -238,7 +249,7 @@ export default function StudioScreen({ navigation }) {
           sound_mute_original: st.format === 'video' && st.volume === 0,
         } : {}),
         ...(isSuper && st.promo ? { promo_kind: st.promo, promo_hours: st.promoHours } : {}),
-        ...(st.format === 'video' ? dropFields(st.ai, st.text) : {}),
+        ...(st.format === 'video' || st.format === 'photo' ? dropFields(st.ai, st.text) : {}),
         ...(canPay && paid && stream ? { paywall_price: paid, preview_seconds: PAID_PREVIEW_SECONDS } : {}),
         ...media,
       };

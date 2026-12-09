@@ -1,6 +1,6 @@
-"""Caption intelligence for video drops.
+"""Caption intelligence for official video and photo drops.
 
-Reads a video from sampled frames (plus its speech, when there is any), names what is actually on
+Reads a video from sampled frames (plus its speech, when there is any) or a post's photos, names what is actually on
 screen and its emotional pull, and writes caption options in the Anonixx voice. For official drops
 it may attach one verified affiliate offer, but only when the video genuinely fits it.
 
@@ -108,9 +108,11 @@ async def save_settings(db, patch: dict) -> dict:
 
 # ── reading the video ─────────────────────────────────────────────────
 
-async def _frame(url: str, at: float) -> Optional[bytes]:
+async def _frame(url: str, at: Optional[float]) -> Optional[bytes]:
+    """One JPEG, at most FRAME_EDGE wide: a video frame at `at` seconds, or a photo (at=None)."""
+    seek = ["-ss", f"{at:.2f}"] if at is not None else []
     proc = await asyncio.create_subprocess_exec(
-        _ffmpeg(), "-hide_banner", "-nostdin", "-ss", f"{at:.2f}", "-i", url, "-frames:v", "1",
+        _ffmpeg(), "-hide_banner", "-nostdin", *seek, "-i", url, "-frames:v", "1",
         "-vf", f"scale='min({FRAME_EDGE},iw)':-2", "-q:v", "5", "-f", "image2pipe", "-vcodec", "mjpeg", "-",
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
     )
@@ -151,7 +153,7 @@ SYSTEM = f"""You write captions for Anonixx, an anonymous app for confessions, d
 
 Voice: playful, flirtatious, confident, mysterious, cheeky, curious, now and then provocative. Sounds like a sharp, warm person typing at night, never like marketing. Short sentences. Specific to what is on screen.
 
-You are shown frames sampled in order across one video, sometimes with a transcript of its speech. Work only from what you can see and the transcript.
+You are shown either frames sampled in order across one video (sometimes with a transcript of its speech) or the photos of one post, in order. Work only from what you can see and the transcript.
 - Report observed facts separately from interpretation. If something is unclear, say so in "uncertain" and write a more general caption instead of guessing.
 - Never invent dialogue, names, relationships, ages, prices, discounts, product benefits or what happens off screen.
 - Never imply that people in the video are a couple, are intimate, or consent to anything you cannot see.
@@ -228,11 +230,11 @@ def _schema(offer_ids: list[str]) -> dict:
     }
 
 
-def _request_text(cfg: dict, transcript: str, offers: list[dict], avoid: list[str], times: list[float]) -> str:
+def _request_text(cfg: dict, transcript: str, offers: list[dict], avoid: list[str], media_line: str) -> str:
     count = cfg["options"]
     lines = [
-        f"Frames at seconds: {', '.join(str(t) for t in times)}.",
-        f"Transcript: {transcript}" if transcript else "Transcript: none (no clear speech).",
+        media_line,
+        f"Transcript: {transcript}" if transcript else "Transcript: none.",
         f"Write {count} captions. Tone: {' + '.join(cfg['tones'])}. Emoji: {cfg['emoji']}. Each caption at most {cfg['max_length']} characters.",
     ]
     if cfg["objective"] != "auto":
@@ -338,9 +340,9 @@ def _caption_ok(text: str, cfg: dict) -> bool:
 
 # ── entry point ───────────────────────────────────────────────────────
 
-async def analyse(db, *, url: str, user_id: str, edit: Optional[dict] = None,
-                  overrides: Optional[dict] = None, regenerate: bool = False) -> dict:
-    """Full analysis of an official drop's video, cached per video and settings."""
+async def analyse(db, *, user_id: str, url: Optional[str] = None, photos: Optional[list[str]] = None,
+                  edit: Optional[dict] = None, overrides: Optional[dict] = None, regenerate: bool = False) -> dict:
+    """Full analysis of an official drop's video (url) or photos, cached per media and settings."""
     cfg = await load_settings(db)
     if not cfg["enabled"]:
         raise EngineUnavailable()
@@ -349,23 +351,35 @@ async def analyse(db, *, url: str, user_id: str, edit: Optional[dict] = None,
         cfg["tones"] = [t for t in cfg["tones"] if t in TONES][:3] or DEFAULTS["tones"]
     start = float((edit or {}).get("start") or 0)
     end_hint = float((edit or {}).get("end") or 0)
-    key = hashlib.sha1(json.dumps([url, start, end_hint, cfg["tones"], cfg["objective"], cfg["emoji"]]).encode()).hexdigest()
+    photos = [p for p in (photos or []) if p][:10]
+    key = hashlib.sha1(json.dumps([url, photos, start, end_hint, cfg["tones"], cfg["objective"], cfg["emoji"]]).encode()).hexdigest()
     if not regenerate:
         cached = await db["caption_analyses"].find_one({"key": key}, sort=[("created_at", -1)])
         if cached:
             return _public(cached)
 
-    duration, _ = await probe(url)
-    if not duration:
-        raise EngineFailed("Couldn't read that video.")
-    end = min(end_hint, duration) if end_hint > start else duration
-    images, transcript = await asyncio.gather(_frames(url, start, end, cfg["frames"]), _transcript(url, start, end))
-    if len(images) < 2:
-        raise EngineFailed("Couldn't read enough of that video.")
+    if photos:
+        images, transcript = [], ""
+        for i, p in enumerate(photos):
+            jpg = await _frame(p, None)
+            if jpg:
+                images.append((float(i), jpg))
+        if not images:
+            raise EngineFailed("Couldn't read those photos.")
+        media_line = f"Photos: {len(images)}, in the order they are posted."
+    else:
+        duration, _ = await probe(url)
+        if not duration:
+            raise EngineFailed("Couldn't read that video.")
+        end = min(end_hint, duration) if end_hint > start else duration
+        images, transcript = await asyncio.gather(_frames(url, start, end, cfg["frames"]), _transcript(url, start, end))
+        if len(images) < 2:
+            raise EngineFailed("Couldn't read enough of that video.")
+        media_line = f"Video frames at seconds: {', '.join(str(t) for t, _ in images)}."
 
     offers = await _offers(db, cfg) if cfg["affiliate"] else []
     avoid, history = await _recent(db)
-    text = _request_text(cfg, transcript, offers, avoid, [t for t, _ in images])
+    text = _request_text(cfg, transcript, offers, avoid, media_line)
     data, usage = await _call(images, text, [o["id"] for o in offers])
 
     data["secondary_emotions"] = [e for e in data.get("secondary_emotions", []) if e != data.get("primary_emotion")][:2]
@@ -401,7 +415,8 @@ async def analyse(db, *, url: str, user_id: str, edit: Optional[dict] = None,
     data["captions"] = captions
 
     doc = {
-        "key": key, "url": url, "requested_by": user_id, "status": status,
+        "key": key, "url": url, "photos": photos or None, "kind": "photo" if photos else "video",
+        "requested_by": user_id, "status": status,
         "settings": {k: cfg[k] for k in ("tones", "objective", "emoji", "max_length", "options")},
         "analysis": data, "transcript": bool(transcript), "frames": len(images), "usage": usage,
         "created_at": datetime.now(timezone.utc),
