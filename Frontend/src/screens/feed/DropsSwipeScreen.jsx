@@ -186,6 +186,22 @@ const fmtClock = (s) => {
 // ─── Shared: Link Up button, pinned near the bottom of the slide.
 // heart: hookup posts get the 🖤 version.
 // cost: what Let In costs this viewer (0 with Premium). Knocking itself is free.
+// Official drop carrying an affiliate offer: one labelled link, the disclosure right under it.
+const DropOffer = React.memo(({ offer, postId }) => {
+  const open = async () => {
+    const device = await getDeviceId().catch(() => '');
+    Linking.openURL(`${API_BASE_URL}/api/v1/ads/${offer.id}/go?d=${postId}&v=${encodeURIComponent(device || '')}`).catch(() => {});
+  };
+  return (
+    <View style={ss.offerWrap}>
+      <TouchableOpacity style={ss.offerBtn} onPress={open} activeOpacity={0.85} accessibilityRole="link">
+        <Text style={ss.offerBtnText}>{offer.cta}</Text>
+      </TouchableOpacity>
+      <Text style={ss.offerNote}>Sponsored · {offer.name}. {offer.disclosure}</Text>
+    </View>
+  );
+});
+
 const LinkUpButton = React.memo(({ onPress, name, wide, heart }) => {
   const glow = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -789,6 +805,7 @@ const VideoSlide = ({
             ) : null}
 
             <LiveChips post={post} isOwnPost={isOwnPost} />
+            {post.offer ? <DropOffer offer={post.offer} postId={post.id} /> : null}
             {!isOwnPost && !post.is_admin_drop && post.kind !== 'confession' && <LinkUpButton heart={post.kind === 'hookup'} onPress={onLinkUp} name={post.anonymous_name} />}
           </View>
 
@@ -2148,6 +2165,10 @@ const ss = StyleSheet.create({
     textShadowColor: 'rgba(0,0,0,0.9)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6,
   },
   moreText: { color: '#fff', fontWeight: '800' },   // reads as part of the caption
+  offerWrap: { marginTop: 8, gap: 4, alignItems: 'flex-start' },
+  offerBtn: { height: 36, paddingHorizontal: 16, borderRadius: 999, backgroundColor: THEME.primary, justifyContent: 'center' },
+  offerBtnText: { color: '#fff', fontSize: 14, fontFamily: 'DMSans-Bold' },
+  offerNote: { color: 'rgba(255,255,255,0.75)', fontSize: 11, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4 },
   // Progress shown as a 3px line between the rail and the caption.
   progressWrap: {
     position: 'absolute', bottom: 4, left: 0, right: 0, height: 3,

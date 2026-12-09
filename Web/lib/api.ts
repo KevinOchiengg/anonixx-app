@@ -49,6 +49,8 @@ export type Post = {
   video_url: string | null;
   // The same video cut into HLS pieces on R2, once the server has prepared it.
   hls_url?: string | null;
+  // Official drop carrying an affiliate offer: a labelled link with its disclosure.
+  offer?: { id: string; cta: string; name: string; disclosure: string } | null;
   video_edit?: VideoEdit | null;
   cover_url?: string | null;
   sound?: { id: string; title: string; url: string; mute_original: boolean; start?: number; volume?: number } | null;

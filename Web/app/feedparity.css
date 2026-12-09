@@ -763,3 +763,8 @@
 
 /* Off-screen slides skip layout and paint; each has a fixed height, so scroll-snap is unchanged. */
 .scroller > .slide { content-visibility: auto; }
+
+/* Affiliate offer on an official drop: one labelled link, the disclosure right under it. */
+.drop-offer { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 8px; pointer-events: auto; }
+.drop-offer-btn { display: inline-flex; align-items: center; min-height: 36px; padding: 0 16px; border-radius: 999px; background: var(--rose); color: #fff; font-weight: 800; font-size: 14px; }
+.drop-offer small { font-size: 11px; color: rgba(255, 255, 255, 0.75); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); max-width: 90%; }

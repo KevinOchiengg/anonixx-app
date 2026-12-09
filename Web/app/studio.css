@@ -189,3 +189,19 @@
   .st-formats button { padding: 12px 2px; font-size: 12px; }
   .st-top .st-btn { padding: 0 12px; }
 }
+
+/* AI captions (CaptionAiPanel) */
+.st-ai { width: 100%; padding: 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+.st-ai > b { display: inline-flex; align-items: center; gap: 6px; }
+.st-ai > b svg { color: var(--rose); }
+.st-ai-read { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.st-ai-emo { color: var(--rose); font-weight: 700; text-transform: capitalize; }
+.st-ai-warn { margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(251, 191, 36, 0.1); color: var(--gold); font-size: 13px; line-height: 1.5; }
+.st-ai-err { margin: 0; color: #fca5a5; font-size: 13px; }
+.st-ai-list { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.st-ai-list li { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; border-radius: 14px; background: var(--surface-alt); border: 1px solid var(--line); }
+.st-ai-list li.on { border-color: var(--rose); }
+.st-ai-list p { margin: 0; white-space: pre-line; line-height: 1.5; font-size: 15px; }
+.st-ai-list small { color: var(--muted); font-size: 12px; }
+.st-ai-tag { font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--rose); }
+.st-ai-offer { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--fg); }

@@ -20,6 +20,7 @@ type Ad = {
   places?: string[]; place_labels?: Record<string, string>; interests?: string[];
   hours_start?: number | null; hours_end?: number | null;
   commission_pct?: number | null; currency?: string; earned?: number; per_1000?: number;
+  approved_claims?: string[]; merchant_rules?: string;
 };
 
 type Draft = {
@@ -180,9 +181,10 @@ function Editor({ ad, interests, onClose, onSaved }: { ad?: Ad; interests: Inter
   );
 }
 
-function AdCard({ ad, interests, busy, onPreview, onEdit, onToggle, onDelete, onEarning }: {
+function AdCard({ ad, interests, busy, onPreview, onEdit, onToggle, onDelete, onEarning, onClaims }: {
   ad: Ad; interests: Interest[]; busy: boolean; onPreview: () => void; onEdit: () => void; onToggle: () => void; onDelete: () => void;
   onEarning: () => void;
+  onClaims: () => void;
 }) {
   const affiliate = ad.ad_type === "affiliate";
   const state = stateOf(ad);
@@ -226,6 +228,7 @@ function AdCard({ ad, interests, busy, onPreview, onEdit, onToggle, onDelete, on
         <div className="adc-actions">
           <button className="adm-btn" disabled={busy} onClick={onEdit}><Pencil size={14} /> Edit</button>
           {affiliate ? <button className="adm-btn" disabled={busy} onClick={onEarning}><Coins size={14} /> Add sales</button> : null}
+          {affiliate ? <button className="adm-btn" disabled={busy} onClick={onClaims}>Claims{ad.approved_claims?.length ? ` · ${ad.approved_claims.length}` : ""}</button> : null}
           {state !== "ended" ? (
             <button className="adm-btn" disabled={busy} onClick={onToggle}>{ad.active ? <><Pause size={14} /> Pause</> : <><Play size={14} /> Run</>}</button>
           ) : null}
@@ -283,6 +286,22 @@ export default function AdminAds() {
     run(ad.id, () => api(`/ads/admin/${ad.id}/earnings`, { body: { amount: Number(v.amount), note: v.note || null } }));
   }
 
+  // What AI captions may say about the offer: only the merchant's approved claims.
+  async function editClaims(ad: Ad) {
+    const v = await askPrompt({
+      title: `What we may say about ${ad.advertiser_name || "this offer"}`,
+      message: "AI captions use only these claims, word for word in spirit. Leave empty and it names the offer only.",
+      confirmLabel: "Save",
+      fields: [
+        { name: "claims", label: "Approved claims, separated by ;", placeholder: "Made with lavender oil; Free delivery in Nairobi", initial: (ad.approved_claims || []).join("; "), maxLength: 1200 },
+        { name: "rules", label: "Merchant rules (for you)", placeholder: "e.g. No before/after claims", initial: ad.merchant_rules || "", maxLength: 1000 },
+      ],
+    });
+    if (!v) return;
+    const approved_claims = (v.claims || "").split(";").map((c) => c.trim()).filter(Boolean);
+    run(ad.id, () => api(`/ads/admin/${ad.id}`, { method: "PATCH", body: { approved_claims, merchant_rules: v.rules || "" } }));
+  }
+
   const counts = useMemo(() => {
     const c: Record<Tab, number> = { all: 0, running: 0, paused: 0, ended: 0 };
     for (const a of ads || []) { c.all++; c[stateOf(a)]++; }
@@ -323,6 +342,7 @@ export default function AdminAds() {
               onPreview={() => setPreview(ad)} onEdit={() => setEditing(ad)} onDelete={() => remove(ad)}
               onToggle={() => run(ad.id, () => api(`/ads/admin/${ad.id}`, { method: "PATCH", body: { active: !ad.active } }))}
               onEarning={() => addEarning(ad)}
+              onClaims={() => editClaims(ad)}
             />
           ))}
         </div>

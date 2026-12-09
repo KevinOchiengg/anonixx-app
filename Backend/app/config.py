@@ -109,6 +109,7 @@ class Settings(BaseSettings):
     # Server-side only; leave empty to switch the AI writer off.
     ANTHROPIC_API_KEY: str = ""
     ANTHROPIC_MODEL: str = "claude-opus-5-5"
+    CAPTION_AI_MODEL: str = "claude-sonnet-5-5"   # video caption engine (app/services/caption_intel.py)
 
     # SEARCH (app/utils/search_engine.py). Each extra is off until its key is set.
     SEARCH_AI_PARSE: bool = True            # Haiku turns long searches into filters (needs ANTHROPIC_API_KEY)

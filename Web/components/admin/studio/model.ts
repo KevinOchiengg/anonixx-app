@@ -1,4 +1,5 @@
 import type { VideoOverlay } from "@/lib/videoEdit";
+import type { AiPick } from "@/lib/captionAi";
 
 export type Format = "video" | "photo" | "text" | "voice" | "poll";
 export type Step = "pick" | "edit" | "post";
@@ -55,6 +56,7 @@ export type Studio = {
   promoHours: number;
   laterAt: string;           // local datetime input value; "" posts now
   offer: Offer;
+  ai: AiPick | null;         // the AI caption option used, if any
 };
 
 export const blankOffer = (): Offer => ({
@@ -64,7 +66,7 @@ export const blankOffer = (): Offer => ({
 export const blank = (format: Format = "video"): Studio => ({
   format, media: [], clip: null, photos: [], photoSeconds: 0, layers: [], volume: 1, sound: null, coverAt: 0,
   text: "", question: "", options: ["", ""], mature: false, share: false, guestPreview: false,
-  promo: "", promoHours: 24, laterAt: "", offer: blankOffer(),
+  promo: "", promoHours: 24, laterAt: "", offer: blankOffer(), ai: null,
 });
 
 export const OFFER_CTAS = ["Shop now", "Book now", "Order now", "Get the deal", "Learn more"];

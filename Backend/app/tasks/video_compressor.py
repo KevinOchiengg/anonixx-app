@@ -51,7 +51,7 @@ async def _run(*args: str, timeout: int, cwd: str | None = None) -> tuple[int, s
     return proc.returncode, err.decode("utf-8", "ignore")
 
 
-async def _probe(path: str) -> tuple[float, int]:
+async def probe(path: str) -> tuple[float, int]:
     """(duration in seconds, longest edge in pixels); zeros when unreadable."""
     _, out = await _run("-i", path, timeout=60)
     d, s = _DURATION.search(out), _SIZE.search(out)
@@ -84,7 +84,7 @@ async def _compress_one(db, url: str) -> str:
         # Header and length first, straight from the URL: most videos are already light.
         async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
             size = int((await client.head(url)).headers.get("content-length") or 0)
-        seconds, edge = await _probe(url)
+        seconds, edge = await probe(url)
         if not seconds or not edge or not size:
             return "failed"
         if edge <= MAX_EDGE and size * 8 / seconds <= SKIP_BELOW_BITRATE:

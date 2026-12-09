@@ -2,13 +2,27 @@
 import { useKept } from "@/lib/pageMemory";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { Badge, usePaged } from "@/components/admin/bits";
+import { Badge, Tabs, usePaged } from "@/components/admin/bits";
+import { CaptionAiReport, CaptionAiSettings } from "@/components/admin/CaptionAi";
 import { askConfirm } from "@/lib/confirm";
 
 type Caption = { id: string; text: string; mature: boolean; uses: number };
 type Bank = { on: boolean; captions: Caption[]; waiting: { general: number; mature: number } };
 
+const TABS = ["bank", "ai captions", "performance"] as const;
+
 export default function AdminCaptions() {
+  const [tab, setTab] = useKept<(typeof TABS)[number]>("tab", "bank");
+  return (
+    <>
+      <h2>Captions</h2>
+      <Tabs value={tab} options={TABS} onChange={setTab} />
+      {tab === "bank" ? <CaptionBank /> : tab === "ai captions" ? <CaptionAiSettings /> : <CaptionAiReport />}
+    </>
+  );
+}
+
+function CaptionBank() {
   const [bank, setBank] = useState<Bank | null>(null);
   const [draft, setDraft] = useState("");
   const [mature, setMature] = useState(false);
@@ -98,7 +112,6 @@ export default function AdminCaptions() {
 
   return (
     <>
-      <h2>Captions</h2>
       <p className="muted small">Official media posts with no caption get a random one from here. User posts are never touched.</p>
       {error ? <p className="err">{error}</p> : null}
       {note ? <p className="muted small">{note}</p> : null}

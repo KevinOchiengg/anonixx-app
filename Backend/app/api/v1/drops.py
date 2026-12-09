@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Header
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, List
 from datetime import datetime, timedelta, timezone
 from bson import ObjectId
@@ -370,6 +370,20 @@ def clean_video_edit(edit: Optional[VideoEditInput]) -> Optional[dict]:
     return out
 
 
+OFFER_DISCLOSURE = "Anonixx may earn a commission if you buy through this link."
+_META_KEYS = ("analysis_id", "style", "emotion", "hook_type", "cta_type", "objective")
+
+
+def clean_caption_meta(meta: Optional[dict]) -> Optional[dict]:
+    """Which AI caption option an official drop used (for the caption report). Strings only, short."""
+    if not isinstance(meta, dict) or not meta.get("analysis_id"):
+        return None
+    out = {k: str(meta[k])[:40] for k in _META_KEYS if isinstance(meta.get(k), str) and meta[k]}
+    out["ai"] = True
+    out["edited"] = bool(meta.get("edited"))
+    return out
+
+
 class CreateDropRequest(BaseModel):
     kind: Optional[str] = None  # "hookup" | "confession"
     hookup: Optional[HookupDetails] = None
@@ -418,6 +432,11 @@ class CreateDropRequest(BaseModel):
     images_auto: Optional[float] = None          # photo posts: seconds per photo when they play on their own
     promo_kind: Optional[str] = None             # "pin" | "boost"
     promo_hours: Optional[int] = None
+    # Official drops captioned with AI (app/services/caption_intel.py): which option was used,
+    # an affiliate offer it carries, and a calm version for the social accounts.
+    caption_meta: Optional[dict] = None
+    offer_id: Optional[str] = None
+    social_caption: Optional[str] = Field(None, max_length=600)
 
     # Location, most to least specific. Country and county come from fixed lists; the rest is free text.
     location_country:    Optional[str] = None   # e.g. "Kenya"
@@ -814,6 +833,12 @@ async def create_drop(
     # Stream clip posted without a chosen cover, Stream's own thumbnail).
     r2_prefix = (settings.R2_PUBLIC_URL or "").rstrip("/") + "/"
     stream_uid = data.stream_uid if is_admin_drop and data.media_type == "video" else None
+    caption_meta = clean_caption_meta(data.caption_meta) if is_admin_drop else None
+    offer_id = None
+    if is_admin_drop and data.offer_id and ObjectId.is_valid(data.offer_id) and await db["feed_ads"].count_documents(
+        {"_id": ObjectId(data.offer_id), "ad_type": "affiliate", "active": True, "adult": {"$ne": True}}, limit=1,
+    ):
+        offer_id = data.offer_id
     cover_ok = data.cover_url and data.media_type == "video" and (
         (len(r2_prefix) > 1 and data.cover_url.startswith(r2_prefix))
         or (stream_uid and re.match(r"^https://[\w.-]+\.cloudflarestream\.com/", data.cover_url))
@@ -902,6 +927,9 @@ async def create_drop(
         "waveform_data": (data.waveform_data or None) if data.media_type == "voice" else None,
         "video_edit": video_edit_data,
         "cover_url": cover_url,
+        "caption_meta": caption_meta,
+        "offer_id": offer_id,
+        "social_caption": (data.social_caption or "").strip() or None if is_admin_drop else None,
         "stream_uid": stream_uid,
         "media_download_url": data.media_download_url if stream_uid and not paywall_doc else None,
         "paywall": paywall_doc,
@@ -968,6 +996,9 @@ async def create_drop(
             raise HTTPException(status_code=404, detail="User not found.")
 
     await db["drops"].insert_one(drop)
+    if caption_meta:
+        from app.services.caption_intel import mark_chosen
+        await mark_chosen(db, caption_meta["analysis_id"], drop.get("confession") or "")
     drop_id_str = str(drop["_id"])
 
     # ── Queue for Anonixx socials: opted in, public, visible, and never link-up or mature.
@@ -1003,7 +1034,7 @@ async def create_drop(
             "sender_id":         current_user_id,
             "theme":             drop.get("theme"),
             "media_type":        drop.get("media_type"),
-            "confession":        drop.get("confession"),
+            "confession":        drop.get("social_caption") or drop.get("confession"),
             "media_url":         drop.get("media_download_url") or drop.get("media_url"),   # socials need a plain file
             "teaser_image_url":  teaser_image_url,
             "submitted_at":      drop["published_at"],
@@ -1271,6 +1302,8 @@ async def share_drop(
     db = Depends(get_database),
 ):
     await taste.record_id(db, _viewer_key(current_user_id, x_device_id), drop_id, "share")
+    if ObjectId.is_valid(drop_id):
+        await db["drops"].update_one({"_id": ObjectId(drop_id)}, {"$inc": {"shares_count": 1}})
     return {"ok": True}
 
 
@@ -2192,6 +2225,15 @@ async def batch_format_drops(drops: list, current_user_id: Optional[str], db) ->
     saved_set = {r["drop_id"] for r in saved_rows}
     liked_set = {str(r["_id"]) for r in liked_rows}
     voted_map: dict[str, int] = {v["drop_id"]: v["option_index"] for v in vote_rows}
+    offer_oids = list({ObjectId(d["offer_id"]) for d in drops if d.get("offer_id") and ObjectId.is_valid(d["offer_id"])})
+    offers = {
+        str(o["_id"]): {"id": str(o["_id"]), "cta": o.get("cta") or "Discover more",
+                        "name": o.get("advertiser_name") or ((o.get("title") or "").splitlines() or [""])[0][:60],
+                        "disclosure": OFFER_DISCLOSURE}
+        async for o in db["feed_ads"].find(
+            {"_id": {"$in": offer_oids}, "active": True}, {"cta": 1, "advertiser_name": 1, "title": 1},
+        )
+    } if offer_oids else {}
 
     formatted = []
     for drop in drops:
@@ -2247,6 +2289,8 @@ async def batch_format_drops(drops: list, current_user_id: Optional[str], db) ->
             "media_type":       drop.get("media_type"),
             "video_url":        drop.get("media_url") if drop.get("media_type") == "video" else None,
             "hls_url":          drop.get("hls_url") if drop.get("media_type") == "video" else None,
+            # Official drop carrying an affiliate offer: shown as a labelled link with its disclosure.
+            "offer":            offers.get(drop.get("offer_id") or ""),
             # Paid drop: video_url is the clear preview. The full video comes from POST /drops/{id}/unlock.
             "paywall":          paywall_out(drop, did in unlocked_set or drop.get("sender_id") == current_user_id),
             "guest_preview":    bool(drop.get("guest_preview")) and drop.get("media_type") == "video",

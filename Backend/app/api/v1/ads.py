@@ -463,10 +463,11 @@ async def open_ad(
     ad_id: str,
     v: Optional[str] = Query(None, max_length=80),
     c: Optional[str] = Query(None, max_length=1),
+    d: Optional[str] = Query(None, max_length=24),
     db = Depends(get_database),
 ):
     """The ad's tracking link: counts the tap, then sends the viewer on to the shop.
-    The feed counts its own taps first (with the viewer) and passes c=0."""
+    The feed counts its own taps first (with the viewer) and passes c=0. d = the drop the offer sat on."""
     ad = await db["feed_ads"].find_one({"_id": _oid(ad_id)}, {"link_url": 1})
     url = (ad or {}).get("link_url") or ""
     if not url.startswith(("https://", "http://")):
@@ -474,6 +475,8 @@ async def open_ad(
     if c != "0":
         viewer = f"d:{v}" if v and 8 <= len(v) <= 80 else None
         await _log_event(db, ad_id, viewer, "tap", _taste_key(None, v) if viewer else None)
+    if d and ObjectId.is_valid(d):
+        await db["drops"].update_one({"_id": ObjectId(d), "offer_id": ad_id}, {"$inc": {"offer_taps": 1}})
     return RedirectResponse(url, status_code=302)
 
 
@@ -506,6 +509,9 @@ class AdminAdBody(BaseModel):
     hours_end:   Optional[int] = Field(None, ge=0, le=23)
     commission_pct: Optional[float] = Field(None, ge=0, le=100)
     currency:   Optional[str] = Field(None, max_length=3)
+    # What the merchant lets us say about it (captions may use only these) and their posting rules.
+    approved_claims: Optional[list[str]] = None
+    merchant_rules: Optional[str] = Field(None, max_length=1000)
 
 
 class AdminAdPatch(BaseModel):
@@ -529,6 +535,9 @@ class AdminAdPatch(BaseModel):
     hours_end:   Optional[int] = Field(None, ge=0, le=23)
     commission_pct: Optional[float] = Field(None, ge=0, le=100)
     currency:   Optional[str] = Field(None, max_length=3)
+    # What the merchant lets us say about it (captions may use only these) and their posting rules.
+    approved_claims: Optional[list[str]] = None
+    merchant_rules: Optional[str] = Field(None, max_length=1000)
 
 
 def _shop_link(url: str) -> str:
@@ -567,6 +576,10 @@ def _clean_ad(fields: dict, affiliate: bool = False) -> dict:
         out["countries"] = sorted({c.strip() for c in out["countries"] if isinstance(c, str) and c.strip()})[:50]
     if out.get("places") is not None:
         out["places"] = tg.clean_places(out["places"])
+    if out.get("approved_claims") is not None:
+        out["approved_claims"] = [c.strip()[:200] for c in out["approved_claims"] if isinstance(c, str) and c.strip()][:12]
+        if any(tg.text_problem(c, None) for c in out["approved_claims"]):
+            raise HTTPException(status_code=400, detail="One of the approved claims can't run on Anonixx.")
     if out.get("interests") is not None:
         out["interests"] = tg.clean_interests(out["interests"])
         if set(out["interests"]) & tg.ADULT_INTERESTS:
@@ -653,6 +666,7 @@ async def list_all_ads(admin_id: str = Depends(require_super_admin), db = Depend
             "comments": comments.get(a.get("thread_id"), 0),
             "tap_rate": round(st["tap"] / st["seen"] * 100, 1) if st["seen"] else 0.0,
             "commission_pct": a.get("commission_pct"), "currency": a.get("currency") or "USD",
+            "approved_claims": a.get("approved_claims") or [], "merchant_rules": a.get("merchant_rules") or "",
             "earned": earned, "per_1000": round(earned / st["seen"] * 1000, 2) if st["seen"] else 0.0,
         })
     return {"ads": out}

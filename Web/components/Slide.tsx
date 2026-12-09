@@ -540,6 +540,13 @@ function Slide({
           <button className="read-full" onClick={() => setFullText(true)}>Read full confession</button>
         ) : null}
         {card ? null : liveChips}
+        {post.offer ? (
+          <div className="drop-offer">
+            <a href={`${API_URL}/ads/${post.offer.id}/go?d=${post.id}&v=${encodeURIComponent(getDeviceId())}`}
+              target="_blank" rel="sponsored noopener noreferrer" className="drop-offer-btn">{post.offer.cta}</a>
+            <small>Sponsored · {post.offer.name}. {post.offer.disclosure}</small>
+          </div>
+        ) : null}
         {canLinkUp && !hasMedia && !card ? linkBtn : null}
 
         {post.poll ? (

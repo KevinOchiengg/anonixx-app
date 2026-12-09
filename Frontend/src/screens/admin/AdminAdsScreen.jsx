@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { Coins, Eye, Megaphone, Pause, Pencil, Play, Plus, Trash2, X } from 'lucide-react-native';
+import { Coins, Eye, Megaphone, Pause, Pencil, Play, Plus, Quote, Trash2, X } from 'lucide-react-native';
 import { useToast } from '../../components/ui/Toast';
 import AdPreview from '../../components/admin/AdPreview';
 import AdResults from '../../components/ads/AdResults';
@@ -170,7 +170,7 @@ function Editor({ ad, interests, onClose, onSaved }) {
   );
 }
 
-function AdCard({ ad, interests, busy, onPreview, onEdit, onToggle, onDelete, onEarning }) {
+function AdCard({ ad, interests, busy, onPreview, onEdit, onToggle, onDelete, onEarning, onClaims }) {
   const state = stateOf(ad);
   const affiliate = ad.ad_type === 'affiliate';
   const [results, setResults] = useState(false);
@@ -219,6 +219,7 @@ function AdCard({ ad, interests, busy, onPreview, onEdit, onToggle, onDelete, on
         <View style={s.actions}>
           <IconBtn Icon={Pencil} label="Edit" onPress={onEdit} disabled={busy} />
           {affiliate ? <IconBtn Icon={Coins} label="Add sales" onPress={onEarning} disabled={busy} /> : null}
+          {affiliate ? <IconBtn Icon={Quote} label={`Claims${ad.approved_claims?.length ? ` · ${ad.approved_claims.length}` : ''}`} onPress={onClaims} disabled={busy} /> : null}
           {state !== 'ended' ? <IconBtn Icon={ad.active ? Pause : Play} label={ad.active ? 'Pause' : 'Run'} onPress={onToggle} disabled={busy} /> : null}
           <IconBtn Icon={Eye} label={results ? 'Hide results' : 'Results'} onPress={() => setResults((v) => !v)} />
           <IconBtn Icon={Trash2} label="Delete" onPress={onDelete} disabled={busy} danger />
@@ -280,6 +281,22 @@ export default function AdminAdsScreen({ navigation }) {
     if (v) run(ad.id, `/ads/admin/${ad.id}/earnings`, 'POST', { amount: Number(v.amount), note: v.note || null });
   };
 
+  // What AI captions may say about the offer: only the merchant's approved claims.
+  const editClaims = async (ad) => {
+    const v = await prompt({
+      title: `What we may say about ${ad.advertiser_name || 'this offer'}`,
+      message: 'AI captions use only these claims. Leave empty and it names the offer only.',
+      confirmLabel: 'Save',
+      fields: [
+        { name: 'claims', label: 'Approved claims, separated by ;', placeholder: 'Made with lavender oil; Free delivery', initial: (ad.approved_claims || []).join('; '), maxLength: 1200 },
+        { name: 'rules', label: 'Merchant rules (for you)', placeholder: 'e.g. No before/after claims', initial: ad.merchant_rules || '', maxLength: 1000 },
+      ],
+    });
+    if (!v) return;
+    const approved_claims = (v.claims || '').split(';').map((c) => c.trim()).filter(Boolean);
+    run(ad.id, `/ads/admin/${ad.id}`, 'PATCH', { approved_claims, merchant_rules: v.rules || '' });
+  };
+
   const counts = useMemo(() => {
     const c = { all: 0, running: 0, paused: 0, ended: 0 };
     for (const x of ads || []) { c.all += 1; c[stateOf(x)] += 1; }
@@ -312,6 +329,7 @@ export default function AdminAdsScreen({ navigation }) {
             onPreview={() => setPreview(ad)} onEdit={() => setEditing(ad)} onDelete={() => remove(ad)}
             onToggle={() => run(ad.id, `/ads/admin/${ad.id}`, 'PATCH', { active: !ad.active })}
             onEarning={() => addEarning(ad)}
+            onClaims={() => editClaims(ad)}
           />
         ))}
       </ScrollView>

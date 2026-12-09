@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ArrowLeft, BadgeCheck, Users, Flag, TrendingUp, Megaphone, AlertTriangle, FileText, MessageCircle, RotateCcw, Search, HeartHandshake } from 'lucide-react-native';
+import { ArrowLeft, BadgeCheck, Users, Flag, TrendingUp, Megaphone, AlertTriangle, FileText, MessageCircle, RotateCcw, Search, HeartHandshake, Sparkles } from 'lucide-react-native';
 
 import { rs, rf, rp, SPACING, FONT, RADIUS, HIT_SLOP } from '../../utils/responsive';
 import { useToast } from '../../components/ui/Toast';
@@ -194,6 +194,16 @@ export default function AdminDashboardScreen({ navigation }) {
             <View style={{ flex: 1 }}>
               <Text style={s.navCardTitle}>Advertisers</Text>
               <Text style={s.navCardDesc}>Verify advertisers, review paid ads, payments and refunds</Text>
+            </View>
+          </TouchableOpacity>
+        ) : null}
+
+        {role.is_super_admin ? (
+          <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminCaptionAi')} activeOpacity={0.85}>
+            <Sparkles size={rs(20)} color={T.primary} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.navCardTitle}>AI captions</Text>
+              <Text style={s.navCardDesc}>Caption tone and offers, and which captions perform</Text>
             </View>
           </TouchableOpacity>
         ) : null}

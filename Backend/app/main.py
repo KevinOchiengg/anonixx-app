@@ -20,6 +20,7 @@ from app.api.v1 import publisher
 from app.api.v1 import chat_profile
 from app.api.v1 import ads
 from app.api.v1 import ad_manager
+from app.api.v1 import caption_ai
 from app.api.v1 import sounds
 from app.api.v1 import studio
 from app.api.v1 import drop_calls
@@ -221,6 +222,7 @@ async def lifespan(app: FastAPI):
         from app.database import get_database
         await ads_api.ensure_indexes(await get_database())
         await ad_manager.ensure_indexes(await get_database())
+        await caption_ai.ensure_indexes(await get_database())
     except Exception as exc:
         logging.getLogger(__name__).warning("Ad indexes skipped: %s", exc)
     await search_worker.start()             # search learning, auto-tags, saved-search alerts
@@ -375,6 +377,7 @@ app.include_router(publisher.router,  prefix=settings.API_V1_PREFIX)
 app.include_router(chat_profile.router, prefix=settings.API_V1_PREFIX)
 app.include_router(ads.router,          prefix=settings.API_V1_PREFIX)
 app.include_router(ad_manager.router,   prefix=settings.API_V1_PREFIX)
+app.include_router(caption_ai.router,   prefix=settings.API_V1_PREFIX)
 app.include_router(sounds.router,       prefix=settings.API_V1_PREFIX)
 app.include_router(studio.router,       prefix=settings.API_V1_PREFIX)
 app.include_router(drop_calls.router,   prefix=settings.API_V1_PREFIX)
