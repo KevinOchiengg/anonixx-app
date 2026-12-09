@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import time
 import socketio
@@ -134,6 +135,8 @@ async def _ensure_indexes():
         )
         from app.utils import activity
         await activity.ensure_indexes(db)
+        await db["drop_threads"].create_index([("user_id", 1), ("drop_id", 1), ("created_at", -1)], background=True)
+        asyncio.create_task(drops.remove_duplicate_comments(db))   # one-off, in the background
         await db["user_activity_days"].create_index([("user_id", 1), ("day", 1)], background=True)
         await db["user_activity_days"].create_index([("day", 1)], background=True)
         await db["admin_audit"].create_index([("created_at", -1)], background=True)

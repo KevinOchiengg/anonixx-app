@@ -294,6 +294,7 @@ export const CommentBottomSheet = React.memo(({
   // Unsent comment stays put per post (hooks/useDraft.js); sending sets it back to '' which clears it.
   const [text,           setText]           = useDraft(postId ? `comment:${postId}` : null, '');
   const [submitting,     setSubmitting]     = useState(false);
+  const sendingRef = useRef(false);   // a second tap before the first send finishes is ignored
   const [replyingTo,     setReplyingTo]     = useState(null);
   const [sortBy,         setSortBy]         = useState('new');
   const [picker,         setPicker]         = useState(null);
@@ -445,6 +446,8 @@ export const CommentBottomSheet = React.memo(({
       navigation?.navigate?.('AuthNav', { screen: 'Login' });
       return;
     }
+    if (sendingRef.current) return;
+    sendingRef.current = true;
     const optimisticId = `opt_${Date.now()}`;
     const optimistic = {
       id: optimisticId,
@@ -545,6 +548,7 @@ export const CommentBottomSheet = React.memo(({
         return next;
       });
     } finally {
+      sendingRef.current = false;
       setSubmitting(false);
     }
   };

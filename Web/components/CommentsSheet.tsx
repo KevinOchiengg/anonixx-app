@@ -127,6 +127,7 @@ export default function CommentsSheet({
   const focusDone = useRef(false);
   const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false);   // a second click or Enter before the first send finishes is ignored
   const [gifOpen, setGifOpen] = useState(false);
   const [gifQ, setGifQ] = useState("");
   const [gifs, setGifs] = useState<GifItem[]>([]);
@@ -189,7 +190,8 @@ export default function CommentsSheet({
     e?.preventDefault();
     if (!user) { onNeedAuth(); return; }
     const content = media ? "" : text.trim();
-    if ((!content && !media) || (busy && !media)) return;
+    if ((!content && !media) || sending.current) return;
+    sending.current = true;
     const parent = replyTo;
     const temp: Comment = {
       id: `tmp-${Date.now()}`, content, anonymous_name: "You", avatar_url: user.avatar_url, time_ago: "just now",
@@ -221,6 +223,7 @@ export default function CommentsSheet({
       setReplyTo(parent);
       setError((err as Error).message);
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }

@@ -1436,6 +1436,76 @@ async def get_saved_drops(
     return {"saved_drops": saved, "total": len(saved)}
 
 
+DUPLICATE_COMMENT_WINDOW = timedelta(seconds=60)
+
+
+def _same_media(parent_id, gif_url, image_url, voice_url) -> dict:
+    """Matches a comment with the same parent and attachments (absent ones absent)."""
+    return {k: (v if v else {"$exists": False})
+            for k, v in (("parent_id", parent_id), ("gif_url", gif_url), ("image_url", image_url), ("voice_url", voice_url))}
+
+
+def _comment_out(doc: dict, user: dict) -> dict:
+    out = {
+        "id":             str(doc["_id"]),
+        "content":        doc.get("content", ""),
+        "anonymous_name": user.get("anonymous_name", "Anonymous"),
+        "avatar_url":     user.get("avatar_url"),
+        "gender":         user.get("gender") if user.get("gender") in AUTHOR_GENDERS else None,
+        "time_ago":       "just now",
+        "likes_count":    doc.get("likes_count", 0),
+        "liked_by_me":    False,
+        "replies":        [],
+    }
+    for k in ("gif_url", "image_url", "voice_url", "voice_duration"):
+        if doc.get(k):
+            out[k] = doc[k]
+    return out
+
+
+async def remove_duplicate_comments(db) -> None:
+    """One-off: removes copies of a comment the same person posted on the same drop within a minute
+    of the first, unless the copy has likes or replies. Runs once (marked in app_migrations)."""
+    from pymongo.errors import DuplicateKeyError
+    try:
+        await db["app_migrations"].insert_one({"_id": "dedupe_comments_v1", "at": now_utc()})
+    except DuplicateKeyError:
+        return
+    try:
+        removed = await _dedupe_comments(db)
+    except Exception as exc:
+        print(f"⚠️ Duplicate comment clean-up stopped: {exc}")
+        await db["app_migrations"].delete_one({"_id": "dedupe_comments_v1"})   # try again on the next start
+        return
+    await db["app_migrations"].update_one({"_id": "dedupe_comments_v1"}, {"$set": {"removed": removed}})
+
+
+async def _dedupe_comments(db) -> int:
+    removed = 0
+    groups = db["drop_threads"].aggregate([
+        {"$group": {
+            "_id": {"d": "$drop_id", "u": "$user_id", "c": "$content", "p": "$parent_id",
+                    "g": "$gif_url", "i": "$image_url", "v": "$voice_url"},
+            "docs": {"$push": {"id": "$_id", "at": "$created_at", "likes": "$likes_count"}}, "n": {"$sum": 1},
+        }},
+        {"$match": {"n": {"$gt": 1}}},
+    ], allowDiskUse=True)
+    async for g in groups:
+        docs = sorted(g["docs"], key=lambda x: x["at"])
+        kept = docs[0]
+        for d in docs[1:]:
+            close = d["at"] and kept["at"] and d["at"] - kept["at"] <= DUPLICATE_COMMENT_WINDOW
+            if not close or (d.get("likes") or 0) > 0 or await db["drop_threads"].count_documents({"parent_id": str(d["id"])}, limit=1):
+                kept = d
+                continue
+            await db["drop_threads"].delete_one({"_id": d["id"]})
+            await db["activity"].delete_many({"comment_id": str(d["id"])})
+            if ObjectId.is_valid(g["_id"]["d"] or ""):
+                await db["drops"].update_one({"_id": ObjectId(g["_id"]["d"]), "thread_count": {"$gt": 0}}, {"$inc": {"thread_count": -1}})
+            removed += 1
+    return removed
+
+
 @router.post("/{drop_id}/thread")
 async def add_to_drop_thread(
     drop_id: str,
@@ -1474,6 +1544,15 @@ async def add_to_drop_thread(
     user = await db["users"].find_one({"_id": ObjectId(current_user_id)})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+
+    # A double tap or a retry after a slow response sends the same comment again: hand back the first.
+    same = await db["drop_threads"].find_one({
+        "drop_id": drop_id, "user_id": current_user_id, "content": content,
+        "created_at": {"$gte": now_utc() - DUPLICATE_COMMENT_WINDOW},
+        **_same_media(parent_id, gif_url, image_url, voice_url),
+    })
+    if same:
+        return {**_comment_out(same, user), "message": "Reply added"}
 
     thread_doc = {
         "drop_id":        drop_id,
@@ -1541,25 +1620,7 @@ async def add_to_drop_thread(
                 body_override=f"{user.get('anonymous_name', 'Someone')} tagged you in a comment.",
             )
 
-    response = {
-        "id":             str(result.inserted_id),
-        "content":        content,
-        "anonymous_name": user.get("anonymous_name", "Anonymous"),
-        "avatar_url":     user.get("avatar_url"),
-        "gender":         user.get("gender") if user.get("gender") in AUTHOR_GENDERS else None,
-        "time_ago":       "just now",
-        "likes_count":    0,
-        "liked_by_me":    False,
-        "replies":        [],
-        "message":        "Reply added",
-    }
-    if gif_url:
-        response["gif_url"] = gif_url
-    if image_url:
-        response["image_url"] = image_url
-    if voice_url:
-        response["voice_url"] = voice_url
-        response["voice_duration"] = voice_duration
+    response = {**_comment_out({**thread_doc, "_id": result.inserted_id}, user), "message": "Reply added"}
 
     # Push the new comment to everyone with this drop's comments open.
     broadcast = {k: v for k, v in response.items() if k != "message"}
