@@ -1,7 +1,8 @@
 {
   "agents": {
     "growth-hacker": {
-      "paused": false
+      "paused": true,
+      "at": "2026-12-09T14:21:16+00:00"
     },
     "researcher": {
       "paused": false
