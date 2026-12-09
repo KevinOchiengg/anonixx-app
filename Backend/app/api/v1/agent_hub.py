@@ -61,6 +61,8 @@ async def _gh(method: str, url: str, **kw) -> dict:
         r = await c.request(method, f"{API}{url}", headers=_headers(), **kw)
     if r.status_code == 401:
         raise HTTPException(502, "GitHub refused the token. Check GITHUB_TOKEN on the server.")
+    if r.status_code == 403:
+        raise HTTPException(502, "The GitHub token can read the repo but not save to it. Give it Contents: Read and write.")
     if r.status_code == 404:
         raise HTTPException(404, "Not found on GitHub (check GITHUB_REPO and that the token can read it).")
     if r.status_code >= 400:
