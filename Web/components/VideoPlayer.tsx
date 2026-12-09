@@ -7,6 +7,8 @@ import { Play } from "lucide-react";
 
 type Props = {
   src: string;
+  // Played instead when the HLS pieces can't load (e.g. storage refuses the request).
+  fallback?: string | null;
   poster?: string | null;
   active: boolean;
   near: boolean;
@@ -30,7 +32,7 @@ const PlayIcon = () => <Play fill="currentColor" strokeWidth={0} aria-hidden />;
 const KEY_JUMP = 5;
 export const TAP_GAP = 250;
 
-export default function VideoPlayer({ src, poster, active, near, muted, edit, rate = 1, holding = false, stopAt, onStop, resumeAt }: Props) {
+export default function VideoPlayer({ src: preferred, fallback, poster, active, near, muted, edit, rate = 1, holding = false, stopAt, onStop, resumeAt }: Props) {
   const resumed = useRef(false);
   const ref = useRef<HTMLVideoElement>(null);
   const bar = useRef<HTMLSpanElement>(null);
@@ -58,7 +60,10 @@ export default function VideoPlayer({ src, poster, active, near, muted, edit, ra
   const [now, setNow] = useState(0);
 
   // Stream videos are HLS: native in Safari, hls.js elsewhere. Only the active slide loads segments.
+  const [hlsFailed, setHlsFailed] = useState(false);
+  const src = hlsFailed && fallback ? fallback : preferred;
   const hls = src.includes(".m3u8");
+  const giveUpHls = () => { if (hls && fallback) setHlsFailed(true); };
   const hlsRef = useRef<{ startLoad(): void; stopLoad(): void; destroy(): void } | null>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -80,6 +85,7 @@ export default function VideoPlayer({ src, poster, active, near, muted, edit, ra
         h.startLoad(start);
         if (activeRef.current) v.play().catch(() => {});
       });
+      h.on(Hls.Events.ERROR, (_e, data) => { if (data.fatal) giveUpHls(); });
       h.on(Hls.Events.FRAG_BUFFERED, () => {
         if (!activeRef.current) h.stopLoad();
       });
@@ -117,7 +123,7 @@ export default function VideoPlayer({ src, poster, active, near, muted, edit, ra
       v.currentTime = start;
       if (bar.current) bar.current.style.width = "0%";
     }
-  }, [active, near, start]);
+  }, [active, near, start, src]);
 
   const windowEnd = (v: HTMLVideoElement) => end || v.duration || 0;
 
@@ -230,6 +236,7 @@ export default function VideoPlayer({ src, poster, active, near, muted, edit, ra
         loop={!end}
         playsInline
         preload={active ? "auto" : "metadata"}
+        onError={giveUpHls}
         onWaiting={stalled}
         onStalled={stalled}
         onPlaying={flowing}

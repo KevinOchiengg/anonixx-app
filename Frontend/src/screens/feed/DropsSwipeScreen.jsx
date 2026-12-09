@@ -482,9 +482,22 @@ const VideoSlide = ({
     }
   }, [track, isActive, isPlaying, trackPlayer, player]);
 
+  // HLS pieces first; if they fail to load, the plain video file plays instead.
+  const onHls = useRef(false);
   useEffect(() => {
-    const sub = player.addListener('statusChange', ({ status }) => setPlayerStatus(status));
+    const sub = player.addListener('statusChange', ({ status }) => {
+      if (status === 'error' && onHls.current) {
+        onHls.current = false;
+        player.replaceAsync({ uri: post.video_url }).then(() => {
+          if (clipStart) player.currentTime = clipStart;
+          if (activeRef.current) player.play();
+        }).catch(() => {});
+        return;
+      }
+      setPlayerStatus(status);
+    });
     return () => sub.remove();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [player]);
 
   useEffect(() => { player.volume = Math.min(1, Math.max(0, post.video_edit?.volume ?? 1)); }, [player, post.video_edit?.volume]);
@@ -519,7 +532,8 @@ const VideoSlide = ({
   useEffect(() => {
     if ((isActive || isNear) && !sourceLoaded.current && !waitForFull) {
       sourceLoaded.current = true;
-      player.replaceAsync({ uri: fullUrl || post.video_url }).then(() => {
+      onHls.current = !fullUrl && !!post.hls_url;
+      player.replaceAsync({ uri: fullUrl || post.hls_url || post.video_url }).then(() => {
         if (clipStart) player.currentTime = clipStart;
         if (activeRef.current) player.play();   // a neighbour stays paused on its first frame
       }).catch(() => {});

@@ -47,6 +47,8 @@ export type Post = {
   media_url: string | null;
   media_type: "image" | "video" | "voice" | null;
   video_url: string | null;
+  // The same video cut into HLS pieces on R2, once the server has prepared it.
+  hls_url?: string | null;
   video_edit?: VideoEdit | null;
   cover_url?: string | null;
   sound?: { id: string; title: string; url: string; mute_original: boolean; start?: number; volume?: number } | null;

@@ -1,6 +1,9 @@
-"""Re-encodes heavy video drops already on R2: 1080p max, H.264 ~4 Mbps, AAC sound, fast start.
+"""Prepares video drops on R2 for the feed, one at a time, one ffmpeg thread:
 
-One video at a time, one ffmpeg thread. The smaller copy goes under a new key and the drop points to
+1. Heavy videos are re-encoded (1080p max, H.264 ~4 Mbps, AAC sound, fast start).
+2. Every video is cut into 4-second HLS pieces (no re-encode), so players load only what's next.
+
+The smaller copy goes under a new key and the drop points to
 it; the original stays in R2 (`video_original_url`) so any drop can be rolled back. Videos already
 within the target, and files that would not shrink by at least 10%, are left as they are. New
 uploads are compressed on the device first, so this mostly catches older drops and older apps."""
@@ -8,7 +11,9 @@ import asyncio
 import logging
 import os
 import re
+import shutil
 import tempfile
+import uuid
 from datetime import datetime, timezone
 
 import httpx
@@ -23,7 +28,7 @@ MAX_EDGE = 1920
 SKIP_BELOW_BITRATE = 5_000_000
 MAX_BYTES = 500 * 1024 * 1024
 ENCODE_TIMEOUT = 1800
-IDLE_SLEEP = 3600
+IDLE_SLEEP = 300
 BETWEEN = 20
 
 _DURATION = re.compile(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)")
@@ -33,10 +38,10 @@ _SCALE = f"scale='if(gt(iw,ih),min({MAX_EDGE},iw),-2)':'if(gt(iw,ih),-2,min({MAX
 _task: asyncio.Task | None = None
 
 
-async def _run(*args: str, timeout: int) -> tuple[int, str]:
+async def _run(*args: str, timeout: int, cwd: str | None = None) -> tuple[int, str]:
     proc = await asyncio.create_subprocess_exec(
         _ffmpeg(), "-hide_banner", "-nostdin", *args,
-        stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE, cwd=cwd,
     )
     try:
         _, err = await asyncio.wait_for(proc.communicate(), timeout)
@@ -117,6 +122,39 @@ async def _compress_one(db, url: str) -> str:
                 pass
 
 
+HLS_SECONDS = "4"
+_HLS_TYPES = {".m3u8": "application/vnd.apple.mpegurl", ".m4s": "video/iso.segment", ".mp4": "video/mp4"}
+
+
+async def _package(url: str) -> str | None:
+    """Cuts the video into HLS pieces on R2 and returns the playlist URL, or None."""
+    work = tempfile.mkdtemp(prefix="hls-")
+    try:
+        code, _ = await _run(
+            "-y", "-threads", "1", "-i", url, "-map", "0:v:0", "-map", "0:a:0?",
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
+            "-f", "hls", "-hls_time", HLS_SECONDS, "-hls_playlist_type", "vod",
+            "-hls_segment_type", "fmp4", "-hls_fmp4_init_filename", "init.mp4",
+            "-hls_segment_filename", "seg_%04d.m4s", "index.m3u8",
+            timeout=ENCODE_TIMEOUT, cwd=work,
+        )
+        names = sorted(os.listdir(work))
+        if code != 0 or not {"index.m3u8", "init.mp4"} <= set(names) or not any(n.endswith(".m4s") for n in names):
+            log.warning("HLS packaging failed for %s", url)
+            return None
+        base = f"anonixx/hls/{uuid.uuid4().hex}"
+        # Pieces first, playlist last: a playlist never points at a piece that isn't there yet.
+        for name in sorted(names, key=lambda n: n == "index.m3u8"):
+            ctype = _HLS_TYPES.get(os.path.splitext(name)[1], "application/octet-stream")
+            await asyncio.to_thread(r2_storage.upload_path_at, os.path.join(work, name), f"{base}/{name}", ctype)
+        return r2_storage.public_url_for(f"{base}/index.m3u8")
+    except Exception as exc:
+        log.warning("HLS packaging failed for %s: %s", url, exc)
+        return None
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 async def _loop():
     from app.database import get_database
     db = await get_database()
@@ -128,16 +166,24 @@ async def _loop():
                 continue
             drop = await db["drops"].find_one(
                 {"media_type": "video", "media_url": {"$regex": f"^{re.escape(prefix)}"},
-                 "video_compressed": {"$exists": False}, "is_active": True},
-                {"media_url": 1}, sort=[("created_at", -1)],
+                 "hls_status": {"$exists": False}, "paywall": {"$exists": False}, "is_active": True},
+                {"media_url": 1, "video_compressed": 1}, sort=[("created_at", -1)],
             )
             if not drop:
                 await asyncio.sleep(IDLE_SLEEP)
                 continue
             url = drop["media_url"]
-            outcome = await _compress_one(db, url)
-            if outcome != "compressed":
-                await db["drops"].update_many({"media_url": url}, {"$set": {"video_compressed": outcome}})
+            if not drop.get("video_compressed"):
+                outcome = await _compress_one(db, url)
+                if outcome == "compressed":
+                    url = (await db["drops"].find_one({"_id": drop["_id"]}, {"media_url": 1}))["media_url"]
+                else:
+                    await db["drops"].update_many({"media_url": url}, {"$set": {"video_compressed": outcome}})
+            hls = await _package(url)
+            await db["drops"].update_many(
+                {"media_url": url},
+                {"$set": {"hls_status": "ready" if hls else "failed", **({"hls_url": hls} if hls else {})}},
+            )
             await asyncio.sleep(BETWEEN)
         except asyncio.CancelledError:
             raise

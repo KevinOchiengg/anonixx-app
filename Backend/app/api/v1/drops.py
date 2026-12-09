@@ -2246,6 +2246,7 @@ async def batch_format_drops(drops: list, current_user_id: Optional[str], db) ->
             "media_url":        drop.get("media_url"),
             "media_type":       drop.get("media_type"),
             "video_url":        drop.get("media_url") if drop.get("media_type") == "video" else None,
+            "hls_url":          drop.get("hls_url") if drop.get("media_type") == "video" else None,
             # Paid drop: video_url is the clear preview. The full video comes from POST /drops/{id}/unlock.
             "paywall":          paywall_out(drop, did in unlocked_set or drop.get("sender_id") == current_user_id),
             "guest_preview":    bool(drop.get("guest_preview")) and drop.get("media_type") == "video",

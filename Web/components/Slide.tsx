@@ -457,7 +457,8 @@ function Slide({
             </>
           ) : videoSrc ? (
             <VideoPlayer
-              src={fullUrl || videoSrc}
+              src={fullUrl || post.hls_url || videoSrc}
+              fallback={fullUrl ? null : videoSrc}
               poster={post.cover_url || post.card_image_url}
               edit={post.video_edit}
               active={active && !mature && !(locked && previewDone) && !(guestGate && gateDone)}
