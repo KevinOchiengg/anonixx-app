@@ -23,7 +23,7 @@ import ServerDown from "@/components/ServerDown";
 import VisitTracker from "@/components/VisitTracker";
 import CookieBanner from "@/components/CookieBanner";
 import ScrollMemory from "@/components/ScrollMemory";
-import IncomingCall from "@/components/IncomingCall";
+import IncomingCall from "@/components/LazyIncomingCall";
 import KeyboardViewport from "@/components/KeyboardViewport";
 
 export const metadata: Metadata = {

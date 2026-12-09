@@ -760,3 +760,6 @@
 /* A comment opened from a notification glows for a moment (CommentsSheet focusId). */
 .cmt.focus { background: rgba(255, 99, 74, 0.12); border-radius: 12px; margin-inline: -8px; padding-inline: 8px; transition: background 0.6s; }
 .cmt-gone { font-size: 13px; padding: 6px 0; }
+
+/* Off-screen slides skip layout and paint; each has a fixed height, so scroll-snap is unchanged. */
+.scroller > .slide { content-visibility: auto; }

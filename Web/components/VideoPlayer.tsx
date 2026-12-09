@@ -229,7 +229,7 @@ export default function VideoPlayer({ src, poster, active, near, muted, edit, ra
         muted
         loop={!end}
         playsInline
-        preload="auto"
+        preload={active ? "auto" : "metadata"}
         onWaiting={stalled}
         onStalled={stalled}
         onPlaying={flowing}

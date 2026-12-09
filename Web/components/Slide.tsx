@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { splitHook } from "@/lib/captionHook";
 import { appendSegs, hasMarks, Marks, parseMarks, plainOf, sliceSegs } from "@/lib/captionMarks";
 import { api, API_URL, compact, getDeviceId, getToken, type Post } from "@/lib/api";
@@ -74,7 +74,7 @@ const LONG_PRESS_SLOP = 10;
 
 const GUEST_PREVIEW_SECONDS = 9;
 
-export default function Slide({
+function Slide({
   post, index, active, near, muted, headline,
   onToggleMute, onGate, onShare, onPatch, onComments, onLinkUp, onProfile, onReport, onToast,
   speed, onSpeed, clear, onClear, onCopyLink, onNotInterested,
@@ -666,3 +666,5 @@ export default function Slide({
     </article>
   );
 }
+
+export default memo(Slide);

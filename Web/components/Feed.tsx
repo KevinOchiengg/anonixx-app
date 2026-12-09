@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { api, API_URL, getDeviceId, getToken, loadMoreClient, type FeedAd, type Post } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import Slide from "./Slide";
@@ -10,16 +11,17 @@ import { livesApi, type LiveCard } from "@/lib/lives";
 import { Lock, MapPin, MenuIcon, SearchIcon, ShieldIcon } from "./feedicons";
 import BottomNav from "./BottomNav";
 import AdultWelcome from "./AdultWelcome";
-import CommentsSheet from "./CommentsSheet";
 import { linkedChat } from "@/lib/linkup";
 import { useRouter } from "next/navigation";
 import { useKnock } from "./KnockPay";
-import AuthorSheet from "./AuthorSheet";
-import ReportSheet from "./ReportSheet";
 import { Eye, Pointer, SatelliteDish } from "lucide-react";
 import AdDrop from "./AdDrop";
 import { pickAd } from "@/lib/adPick";
-import { SignupForm } from "./AuthForms";
+// Opened on demand, so they stay out of the first download.
+const CommentsSheet = dynamic(() => import("./CommentsSheet"));
+const AuthorSheet = dynamic(() => import("./AuthorSheet"));
+const ReportSheet = dynamic(() => import("./ReportSheet"));
+const SignupForm = dynamic(() => import("./AuthForms").then((m) => m.SignupForm));
 
 type Item =
   | { kind: "post"; post: Post; first: boolean; key?: string }
@@ -657,6 +659,25 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     setAds((cur) => cur.map((a) => (a.id === id ? { ...a, ...p } : a)));
   }, []);
 
+  // Slides are memoised; their callbacks stay the same object and always call the latest code.
+  const latest = useRef({ interested, share, patch, linkUp, openProfile, flash, copyLink, notInterested });
+  latest.current = { interested, share, patch, linkUp, openProfile, flash, copyLink, notInterested };
+  const slideHandlers = useMemo(() => ({
+    onToggleMute: () => setMuted((m) => !m),
+    onGate: setGate,
+    onShare: (p: Post) => { latest.current.interested(p.id); latest.current.share(p); },
+    onPatch: (id: string, p: Partial<Post>) => { if (p.is_liked || p.is_saved) latest.current.interested(id); latest.current.patch(id, p); },
+    onComments: (p: Post) => { latest.current.interested(p.id); setCommentsFor(p); },
+    onLinkUp: (p: Post) => latest.current.linkUp(p),
+    onProfile: (p: Post) => { latest.current.openProfile(p); },
+    onReport: setReportFor,
+    onToast: (msg: string) => latest.current.flash(msg),
+    onSpeed: setSpeed,
+    onClear: () => setClear(true),
+    onCopyLink: (p: Post) => latest.current.copyLink(p),
+    onNotInterested: (p: Post) => latest.current.notInterested(p),
+  }), []);
+
   const commentsId = commentsFor?.id;
   const onCount = useCallback((n: number) => {
     if (commentsId) patch(commentsId, { thread_count: n });
@@ -722,21 +743,9 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
                 near={Math.abs(active - i) <= 1}
                 muted={muted}
                 headline={it.first && Boolean(startId)}
-                onToggleMute={() => setMuted((m) => !m)}
-                onGate={setGate}
-                onShare={(p) => { interested(p.id); share(p); }}
-                onPatch={(id, p) => { if (p.is_liked || p.is_saved) interested(id); patch(id, p); }}
-                onComments={(p) => { interested(p.id); setCommentsFor(p); }}
-                onLinkUp={linkUp}
-                onProfile={openProfile}
-                onReport={setReportFor}
-                onToast={flash}
                 speed={speed}
-                onSpeed={setSpeed}
                 clear={clear}
-                onClear={() => setClear(true)}
-                onCopyLink={copyLink}
-                onNotInterested={notInterested}
+                {...slideHandlers}
               />
             );
           })}
