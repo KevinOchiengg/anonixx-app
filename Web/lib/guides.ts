@@ -15,7 +15,6 @@ export const GUIDES: Guide[] = [
     title: "How to confess something anonymously, and keep it anonymous",
     description: "A practical guide to sharing a secret online without it leading back to you: what to leave out, where to post, and what to expect after.",
     date: "2026-12-09",
-    draft: true,
     intro: "Some things are easier to say to strangers than to anyone who knows you. A confession lets you put the weight down. The hard part is making sure it can't be traced back to you.",
     sections: [
       {
@@ -61,7 +60,6 @@ export const GUIDES: Guide[] = [
     title: "Why people tell strangers what they can't tell anyone else",
     description: "Why anonymous confessions feel easier than talking to friends, and what people get from saying it out loud to someone who doesn't know them.",
     date: "2026-12-09",
-    draft: true,
     intro: "People have always told secrets to strangers: on trains, in letters never sent, to the person next to them at the bar. Anonymous confession sites are just the newest version of something very old.",
     sections: [
       {
@@ -104,7 +102,6 @@ export const GUIDES: Guide[] = [
     title: "How to meet new people online safely",
     description: "Simple habits for meeting people online without oversharing: protecting your details, reading the signs, and moving at your own pace.",
     date: "2026-12-09",
-    draft: true,
     intro: "Meeting people online is normal now. Doing it safely mostly comes down to a few habits: control what you share, take your time, and trust the feeling when something is off.",
     sections: [
       {
@@ -148,7 +145,6 @@ export const GUIDES: Guide[] = [
     title: "What to say first: opening messages that actually get replies",
     description: "How to start a conversation with someone new online: why \"hey\" fails, what works instead, and examples you can adapt.",
     date: "2026-12-09",
-    draft: true,
     intro: "Most first messages fail for the same reason: they give the other person nothing to answer. A good opener is specific, short and easy to reply to.",
     sections: [
       {
@@ -191,7 +187,6 @@ export const GUIDES: Guide[] = [
     title: "Setting boundaries when you meet someone online",
     description: "How to decide your limits before you start talking to someone new, say them clearly, and notice when they aren't respected.",
     date: "2026-12-09",
-    draft: true,
     intro: "Boundaries aren't walls. They're the rules that let you enjoy meeting someone without feeling pushed. They're easier to keep when you decide them before you need them.",
     sections: [
       {
