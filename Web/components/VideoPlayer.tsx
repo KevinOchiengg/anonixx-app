@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { fillsFrame } from "@/lib/mediaFit";
+import { videoFills } from "@/lib/mediaFit";
 import { fmtTime, isTimed, type VideoEdit } from "@/lib/videoEdit";
 import VideoOverlays from "./VideoOverlays";
 import { Play } from "lucide-react";
@@ -38,6 +38,11 @@ export default function VideoPlayer({ src: preferred, fallback, poster, active, 
   const bar = useRef<HTMLSpanElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const [landscape, setLandscape] = useState(false);
+  // Upright videos fill the frame; square and sideways ones are letterboxed (lib/mediaFit).
+  const refit = () => {
+    const v = ref.current;
+    if (v?.videoWidth) setLandscape(!videoFills(v.videoWidth, v.videoHeight));
+  };
   const [paused, setPaused] = useState(false);
   const [scrub, setScrub] = useState<number | null>(null); // seconds into the clip while dragging
   const [len, setLen] = useState(0);
@@ -244,7 +249,7 @@ export default function VideoPlayer({ src: preferred, fallback, poster, active, 
         onPause={flowing}
         onLoadedMetadata={(e) => {
           const v = e.currentTarget;
-          setLandscape(!fillsFrame(v.videoWidth, v.videoHeight, v.parentElement));
+          refit();
           if (resumeAt && !resumed.current) { resumed.current = true; v.currentTime = resumeAt; }
           else if (start && v.currentTime < start) v.currentTime = start;
           // A paused neighbour: seeking makes the browser decode and paint its first

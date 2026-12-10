@@ -9,3 +9,7 @@ export function fillsFrame(mediaW: number, mediaH: number, frame: Element | null
   const r = mediaW / mediaH / (fw / fh);
   return r <= TOLERANCE && r >= 1 / TOLERANCE;
 }
+
+/** Videos, the TikTok way: anything upright (3:4 or taller) fills the frame, trimming the edges;
+ * square and sideways videos are shown whole over a blurred copy. */
+export const videoFills = (w: number, h: number): boolean => Boolean(w && h && h / w >= 1.3);

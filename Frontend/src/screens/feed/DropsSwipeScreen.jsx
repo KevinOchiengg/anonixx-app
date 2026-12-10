@@ -56,7 +56,7 @@ import { countryHeader } from '../../utils/country';
 import { timeLeft } from '../../config/linkup';
 import FitImage, { FitBackdrop } from '../../components/feed/FitImage';
 import AuthorAvatar from '../../components/common/AuthorAvatar';
-import { fillsFrame } from '../../utils/mediaFit';
+import { videoFills } from '../../utils/mediaFit';
 import * as Clipboard from 'expo-clipboard';
 import { fetchBalance } from '../../store/slices/coinsSlice';
 import LivePromoCard from '../../components/lives/LivePromoCard';
@@ -477,8 +477,7 @@ const VideoSlide = ({
   const [frameReady, setFrameReady] = useState(false);
   // Fill vs. whole-over-blur (utils/mediaFit) — decided once the track's size and the slide's are known.
   const [videoSize, setVideoSize] = useState(null);
-  const [slideSize, setSlideSize] = useState(null);
-  const fillVideo = !!videoSize && !!slideSize && fillsFrame(videoSize.width, videoSize.height, slideSize.width, slideSize.height);
+  const fillVideo = !!videoSize && videoFills(videoSize.width, videoSize.height);
   const [poster, setPoster] = useState(() => post.cover_url || post.card_image_url || posterCache.get(post.video_url) || null);
   const [slowLoad, setSlowLoad] = useState(false);
   // Smart trim: the full original is streamed, but only [start, end] plays (and loops).
@@ -716,7 +715,7 @@ const VideoSlide = ({
 
 
   return (
-    <View style={ss.slide} onLayout={(e) => { setSlideSize(e.nativeEvent.layout); slideW.current = e.nativeEvent.layout.width || 1; }}>
+    <View style={ss.slide} onLayout={(e) => { slideW.current = e.nativeEvent.layout.width || 1; }}>
       {!fillVideo && <FitBackdrop uri={poster} />}
       <VideoView
         player={player}
