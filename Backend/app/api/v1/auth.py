@@ -132,14 +132,14 @@ def generate_anonymous_name(words: int = 2) -> str:
 
 
 async def generate_unique_anonymous_name(db, attempts: int = 12) -> str:
-    """A random name nobody has: two words, then three, then (only if those run out) a number."""
+    """A random name nobody has: two words, then three, then four. Letters only, like chosen names."""
     for words in (2, 3):
         for _ in range(attempts):
             name = generate_anonymous_name(words)
             if not await db["users"].find_one({"anonymous_name": name}, {"_id": 1}):
                 return name
     while True:
-        name = f"{generate_anonymous_name(3)} {random.randint(10, 9999)}"
+        name = generate_anonymous_name(4)
         if not await db["users"].find_one({"anonymous_name": name}, {"_id": 1}):
             return name
 
@@ -543,19 +543,10 @@ def _premium_running(user: dict) -> bool:
 
 
 # ─── Anonymous name helpers ───────────────────────────────────
-# 3-30 characters with at least one letter. Letters, numbers and emoji (with joiners, so flags
-# and skin tones work); - and _ only between them, never doubled; single spaces between words.
-_ANON_CHARS = (
-    r'[a-zA-Z0-9'
-    r'\U0001F300-\U0001FAFF'   # symbols & pictographs (incl. extended-A)
-    r'\U00002600-\U000027BF'   # misc symbols & dingbats
-    r'\U0001F1E6-\U0001F1FF'   # regional indicators (flag emoji)
-    r'\U0000FE0F\U0000200D'    # variation selector-16 + zero-width joiner
-    r']'
-)
-_ANON_WORD = rf'{_ANON_CHARS}+(?:[_\-]{_ANON_CHARS}+)*'
-_ANON_NAME_RE = re.compile(rf'^(?=.{{3,30}}$)(?=.*[a-zA-Z]){_ANON_WORD}(?: {_ANON_WORD})*$')
-ANON_NAME_HINT = "3–30 characters with at least one letter. Dashes and underscores only between letters or numbers."
+# 3-30 English letters; - and _ only between letters, never doubled; single spaces between words.
+_ANON_WORD = r'[a-zA-Z]+(?:[_\-][a-zA-Z]+)*'
+_ANON_NAME_RE = re.compile(rf'^(?=.{{3,30}}$){_ANON_WORD}(?: {_ANON_WORD})*$')
+ANON_NAME_HINT = "Letters only, 3–30 characters. Spaces, - and _ go between words."
 
 # Reserved for official Anonixx-posted drops (see drops.py's ADMIN_DROP_NAME)
 # — no regular user may claim it as their anonymous_name.

@@ -26,10 +26,9 @@ function nextPath(): string {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Mirrors Frontend/src/utils/anonymousName.js (and the backend's _ANON_NAME_RE).
-const NAME_CHARS = `[a-zA-Z0-9\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}]`;
-const NAME_WORD = `${NAME_CHARS}+(?:[_\\-]${NAME_CHARS}+)*`;
-const NAME_RE = new RegExp(`^(?=.{3,30}$)(?=.*[a-zA-Z])${NAME_WORD}(?: ${NAME_WORD})*$`, "u");
-const NAME_HINT = "3–30 characters with at least one letter. Dashes and underscores only between letters or numbers.";
+const NAME_WORD = "[a-zA-Z]+(?:[_-][a-zA-Z]+)*";
+const NAME_RE = new RegExp(`^(?=.{3,30}$)${NAME_WORD}(?: ${NAME_WORD})*$`);
+const NAME_HINT = "Letters only, 3–30 characters. Spaces, - and _ go between words.";
 
 const GENDERS = [
   { id: "male", label: "Male", symbol: "♂" },
