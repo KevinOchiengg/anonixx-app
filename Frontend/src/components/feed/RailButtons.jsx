@@ -17,7 +17,8 @@ export const RAIL_TINTS = {
   more:    { c: '#e8eaf2', ca: '#e8eaf2', bg: 'rgba(255,255,255,0.14)', line: 'rgba(255,255,255,0.28)' },
   share:   { c: '#8fe8de', ca: '#8fe8de', bg: 'rgba(143,232,222,0.16)', line: 'rgba(143,232,222,0.35)' },
   edit:    { c: '#ffd9a8', ca: '#ffd9a8', bg: 'rgba(255,217,168,0.16)', line: 'rgba(255,217,168,0.38)' },
-  whatsapp:{ c: '#25d366', ca: '#25d366', bg: 'rgba(37,211,102,0.16)', line: 'rgba(37,211,102,0.45)' },
+  // WhatsApp as people know it: white logo on a solid green circle.
+  whatsapp:{ c: '#ffffff', ca: '#ffffff', bg: 'rgba(37,211,102,0.16)', line: '#25d366', fill: '#25d366', scale: 0.62 },
   live:    { c: '#6ee7b7', ca: '#6ee7b7', bg: 'rgba(110,231,183,0.16)', line: 'rgba(110,231,183,0.45)' },
   liveOff: { c: 'rgba(255,255,255,0.6)', ca: 'rgba(255,255,255,0.6)', bg: 'rgba(255,255,255,0.1)', line: 'rgba(255,255,255,0.22)' },
   avatar:  { c: '#c6f08a', ca: '#c6f08a', bg: 'rgba(198,240,138,0.16)', line: 'rgba(198,240,138,0.4)' },
@@ -35,13 +36,13 @@ export const RailIcon = ({ icon, tint, active }) => {
     <View
       style={{
         width: chip, height: chip, borderRadius: chip / 2, alignItems: 'center', justifyContent: 'center',
-        borderWidth: 1.5, borderColor: t.line, backgroundColor: 'rgba(10,12,18,0.5)',
+        borderWidth: 1.5, borderColor: t.line, backgroundColor: t.fill || 'rgba(10,12,18,0.5)',
       }}
     >
       {/* The icon draws in its own square (the Svg) inside the circle. Share's dots touch that
           square's edges, so it's a touch smaller and its square doesn't clip what pokes out. */}
       {React.cloneElement(icon, {
-        size: Math.round(chip * (tint === 'share' ? 0.46 : 0.54)), color,
+        size: Math.round(chip * (t.scale || (tint === 'share' ? 0.46 : 0.54))), color,
         ...(filled ? { fill: color } : null),
         ...(tint === 'share' ? { style: { overflow: 'visible' } } : null),
       })}
