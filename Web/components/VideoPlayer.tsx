@@ -228,7 +228,7 @@ export default function VideoPlayer({ src: preferred, fallback, poster, active, 
 
   return (
     <div
-      className={`vp ${landscape ? "land" : "port"}`}
+      className={`vp ${landscape ? "wide" : "tall"}`}
       onClick={tap}
     >
       {landscape && poster ? <div className="vp-blur" style={{ backgroundImage: `url(${poster})` }} /> : null}

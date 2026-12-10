@@ -6,7 +6,7 @@
   background: #000; touch-action: none; user-select: none; -webkit-user-select: none;
 }
 .vx-stage video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.vx-stage.land video { object-fit: contain; }
+.vx-stage.wide video { object-fit: contain; }
 .vx-handle { pointer-events: auto; cursor: grab; touch-action: none; }
 .vx-handle:active { cursor: grabbing; }
 .vx-handle.on { outline: 1.5px dashed rgba(255, 255, 255, 0.9); outline-offset: 4px; }

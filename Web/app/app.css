@@ -195,7 +195,7 @@
 .media .fit > img.fit-blur { position: absolute; z-index: 0; inset: -30px; width: calc(100% + 60px); height: calc(100% + 60px); object-fit: cover; filter: blur(28px) brightness(0.55); }
 .vp { position: relative; width: 100%; height: 100%; overflow: hidden; background: #000; }
 .vp video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.vp.land video { position: relative; object-fit: contain; z-index: 1; }
+.vp.wide video { position: relative; object-fit: contain; z-index: 1; }
 .vp-blur {
   position: absolute; inset: -30px; background-size: cover; background-position: center;
   filter: blur(28px) brightness(0.55);

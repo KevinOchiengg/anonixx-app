@@ -105,7 +105,7 @@ export default function VideoEditor({ src, duration, value, onChange, onNoPrevie
     <div className="vx">
       <div
         ref={stage}
-        className={`vx-stage ${landscape ? "land" : "port"}`}
+        className={`vx-stage ${landscape ? "wide" : "tall"}`}
         onPointerMove={move}
         onPointerUp={() => { drag.current = null; }}
         onPointerCancel={() => { drag.current = null; }}
