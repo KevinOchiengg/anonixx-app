@@ -23,7 +23,7 @@ export default function CookieBanner() {
   return (
     <div className="cookie-bar" role="dialog" aria-label="Cookies">
       <p>
-        We use cookies to keep you signed in and to improve Anonixx.{" "}
+        Cookies help us make your experience seamless. What happens here stays here.{" "}
         <Link href="/privacy">Privacy</Link>
       </p>
       <div className="cookie-actions">
