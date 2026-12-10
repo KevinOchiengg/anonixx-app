@@ -31,6 +31,7 @@ import {
   User, Mail, Lock, Eye, EyeOff, CheckCircle2, Check, Gift, ArrowLeft, Camera, TriangleAlert,
 } from 'lucide-react-native';
 import { API_BASE_URL } from '../../config/api';
+import { storedInvite } from '../../utils/shareLink';
 import { THEME } from '../../utils/theme';
 import { ANONYMOUS_NAME_RE, ANONYMOUS_NAME_HINT, normalizeNameSpaces } from '../../utils/anonymousName';
 
@@ -109,6 +110,12 @@ export default function SignUpScreen({ navigation, route }) {
   const passwordRef     = useRef(null);
   const confirmPassRef  = useRef(null);
   const referralRef     = useRef(null);
+
+  useEffect(() => {
+    storedInvite().then((code) => {
+      if (code) setFormData((f) => (f.referralCode ? f : { ...f, referralCode: code }));
+    });
+  }, []);
 
   useEffect(() => {
     Animated.parallel([

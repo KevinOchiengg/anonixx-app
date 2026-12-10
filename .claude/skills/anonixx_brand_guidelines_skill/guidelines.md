@@ -199,6 +199,7 @@ The interface steps back so the confession can speak: full-screen drops, few con
 **Icons**
 
 - Lucide only (`lucide-react` on web, `lucide-react-native` in the app, same version), stroke 2.
+- One exception: WhatsApp's own logo, in WhatsApp green, on the temporary quick-share button in the feed rail (added December 2026 while traffic grows; it goes when the button does).
 - Menu and settings rows: a coral icon in a soft rounded coral tile.
 - The current tab gets a soft coral fill. Liked and saved icons are solid.
 - No emoji as icons, anywhere in the interface.

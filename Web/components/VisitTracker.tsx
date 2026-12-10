@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { CONSENT_EVENT } from "@/lib/consent";
+import { rememberInvite } from "@/lib/shareLink";
 import { flush, rememberFirstTouch, startsSession, track, trackingAllowed } from "@/lib/track";
 
 // Links worth knowing about when clicked: the doors into Anonixx.
@@ -39,6 +40,9 @@ export default function VisitTracker() {
     window.addEventListener(CONSENT_EVENT, check);
     return () => window.removeEventListener(CONSENT_EVENT, check);
   }, []);
+
+  // An invite code in the link is kept whatever the stats choice: it only credits the friend who shared.
+  useEffect(() => { if (path) rememberInvite(); }, [path]);
 
   // A page view on every route change; the previous page gets its time on page.
   useEffect(() => {

@@ -35,6 +35,8 @@ import PostMenuSheet from '../../components/feed/PostMenuSheet';
 import MediaMark from '../../components/feed/MediaMark';
 import { ActionBtn, AnimatedActionBtn, RAIL_TINTS, RailIcon, fadeRail, railOpacity } from '../../components/feed/RailButtons';
 import { useLiveCount } from '../../utils/liveCount';
+import { QUICK_WHATSAPP, dropShareUrl, myInviteCode, rememberInvite } from '../../utils/shareLink';
+import WhatsAppIcon from '../../components/feed/WhatsAppIcon';
 import { HeartBursts, useDoubleTapLike } from '../../components/feed/DoubleTapLike';
 import { useAuth } from '../../context/AuthContext';
 import { API_BASE_URL } from '../../config/api';
@@ -61,8 +63,6 @@ import LivePromoCard from '../../components/lives/LivePromoCard';
 import { livesApi } from '../../utils/lives';
 import KnockLabel from '../../components/feed/KnockLabel';
 
-// Public web link for a drop; the app opens it too (AppNavigator linking).
-const dropLink = (p) => `https://anonixx.com/drop/${p.id}`;
 // Taste signals (backend utils/taste.py): fire and forget, never in the way of the feed.
 const signal = async (postId, path, body) => {
   try {
@@ -102,7 +102,7 @@ function BufferLine({ style }) {
 
 const sharePost = async (p) => {
   try {
-    const r = await Share.share({ message: dropLink(p) });
+    const r = await Share.share({ message: dropShareUrl(p.id, 'app', await myInviteCode()) });
     if (r?.action !== Share.dismissedAction) signal(p.id, 'share');
   } catch {}
 };
@@ -363,6 +363,21 @@ const LiveRailBtn = ({ navigation }) => {
   if (!isSuper) return null;
   return <ActionBtn tint={n ? 'live' : 'liveOff'} icon={<Activity size={28} color="#fff" />} count={n} onPress={() => navigation.navigate('AdminLive')} />;
 };
+
+// Temporary: one tap opens WhatsApp with this drop's tagged link.
+const shareOnWhatsApp = async (p) => {
+  const url = encodeURIComponent(dropShareUrl(p.id, 'whatsapp', await myInviteCode()));
+  try {
+    await Linking.openURL(`whatsapp://send?text=${url}`);
+  } catch {
+    Linking.openURL(`https://wa.me/?text=${url}`).catch(() => {});
+  }
+  signal(p.id, 'share');
+};
+
+const WhatsAppRailBtn = ({ post }) => (QUICK_WHATSAPP
+  ? <ActionBtn tint="whatsapp" icon={<WhatsAppIcon />} count={null} onPress={() => shareOnWhatsApp(post)} />
+  : null);
 
 const EditRailBtn = ({ post, navigation }) => {
   const isSuper = useIsSuperAdmin();
@@ -793,6 +808,7 @@ const VideoSlide = ({
               tint="share" icon={<Share2 size={28} color="#fff" />} count={null}
               onPress={onShare}
             />
+            <WhatsAppRailBtn post={post} />
             <EditRailBtn post={post} navigation={navigation} />
             <ViewsStat count={post.views_count} />
           </Animated.View>
@@ -971,6 +987,7 @@ const AudioSlide = ({
               tint="save" count={savesCount} onPress={onSave} active={saved}
             />
             <ActionBtn tint="share" icon={<Share2 size={28} color="#fff" />} count={null} onPress={onShare} />
+            <WhatsAppRailBtn post={post} />
             <EditRailBtn post={post} navigation={navigation} />
             <ViewsStat count={post.views_count} />
           </Animated.View>
@@ -1168,6 +1185,7 @@ const TextSlide = ({
               tint="share" icon={<Share2 size={28} color="#fff" />} count={null}
               onPress={onShare}
             />
+            <WhatsAppRailBtn post={post} />
             <EditRailBtn post={post} navigation={navigation} />
             <ViewsStat count={post.views_count} />
           </Animated.View>
@@ -1248,6 +1266,7 @@ const PollSlide = ({
               icon={<Bookmark size={28} color={saved ? THEME.primary : '#fff'} fill={saved ? THEME.primary : 'none'} />}
               tint="save" count={savesCount} onPress={onSave} active={saved}
             />
+            <WhatsAppRailBtn post={post} />
             <EditRailBtn post={post} navigation={navigation} />
             <ViewsStat count={post.views_count} />
           </Animated.View>
@@ -1862,6 +1881,8 @@ export default function DropsSwipeScreen({ navigation, route }) {
 
   // Opened from a shared link (anonixx.com/drop/<id>): show that drop first.
   const linkedDropId = route?.params?.dropId;
+  const inviteFromLink = route?.params?.r;
+  useEffect(() => { if (inviteFromLink) rememberInvite(inviteFromLink); }, [inviteFromLink]);
   const linkedCommentId = route?.params?.commentId;   // from a comment notification: open the comments on it
   const searchQueue = route?.params?.queue;
   // Before the first frame, so the slide that was on screen never starts playing.
@@ -2095,7 +2116,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
         onShare={handleShare}
         onCopyLink={async (p) => {
           if (!isAuthenticated) { askToSignIn(); return; }
-          try { await Clipboard.setStringAsync(dropLink(p)); showToast({ type: 'success', message: 'Link copied.' }); } catch {}
+          try { await Clipboard.setStringAsync(dropShareUrl(p.id, 'copy', await myInviteCode())); showToast({ type: 'success', message: 'Link copied.' }); } catch {}
         }}
         onClear={() => setClearMode(true)}
         onNotInterested={handleNotInterested}

@@ -12,7 +12,8 @@ import { allowMature, useMatureOk } from "@/lib/matureConsent";
 import VideoPlayer, { TAP_GAP } from "./VideoPlayer";
 import FitImage from "./FitImage";
 import { Bookmark, Comment, Heart, Share } from "./icons";
-import { Link2, SoundOff } from "./feedicons";
+import { Link2, SoundOff, WhatsAppIcon } from "./feedicons";
+import { QUICK_WHATSAPP } from "@/lib/shareLink";
 import AudioStage from "./AudioStage";
 import AmbientSound from "./AmbientSound";
 import Sheet from "./Sheet";
@@ -34,6 +35,7 @@ type Props = {
   onToggleMute: () => void;
   onGate: (message: string) => void;
   onShare: (post: Post) => void;
+  onWhatsApp: (post: Post) => void;
   onPatch: (id: string, patch: Partial<Post>) => void;
   onComments: (post: Post) => void;
   onLinkUp: (post: Post) => void;
@@ -88,7 +90,7 @@ function LiveNow() {
 
 function Slide({
   post, index, active, near, muted, headline,
-  onToggleMute, onGate, onShare, onPatch, onComments, onLinkUp, onProfile, onReport, onToast,
+  onToggleMute, onGate, onShare, onWhatsApp, onPatch, onComments, onLinkUp, onProfile, onReport, onToast,
   speed, onSpeed, clear, onClear, onCopyLink, onNotInterested,
 }: Props) {
   const { user } = useAuth();
@@ -607,6 +609,11 @@ function Slide({
         <button onClick={() => onShare(post)} aria-label="Share" className="r-act r-share">
           <Share />
         </button>
+        {QUICK_WHATSAPP ? (
+          <button onClick={() => onWhatsApp(post)} aria-label="Share on WhatsApp" className="r-act r-wa">
+            <WhatsAppIcon />
+          </button>
+        ) : null}
         {user?.is_super_admin && post.is_admin_drop ? (
           <button onClick={() => { router.push(`/admin/posts?edit=${post.id}`); }} aria-label="Edit drop" title="Edit drop" className="r-act r-edit">
             <Pencil aria-hidden />

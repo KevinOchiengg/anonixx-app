@@ -23,10 +23,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const description = teaser(post.content) || "An anonymous confession on Anonixx.";
   const quote = teaser(post.content, 60);
   const title = quote ? `“${quote}”` : "An anonymous confession";
-  // Link previews stay content-free: a generic title and a blurred card.
+  // Link previews never show the drop: the same title everywhere, a blurred card, no description.
   const share = {
-    // Blanks, not empty: empty ones are dropped and apps fall back to the confession text.
-    title: " ",
+    title: "This stays between us | Anonixx",
+    // A blank, not empty: an empty one is dropped and apps fall back to the page description (the drop text).
     description: " ",
     image: `${SITE_URL}/og/drop/${id}`,
   };

@@ -1,4 +1,5 @@
 "use client";
+import { storedInvite } from "@/lib/shareLink";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -226,7 +227,7 @@ export function SignupForm({ embedded = false }: { embedded?: boolean } = {}) {
   const carry = useCarry();
 
   useEffect(() => {
-    setRefCode((new URLSearchParams(window.location.search).get("ref") || "").toUpperCase().slice(0, 20));
+    setRefCode((new URLSearchParams(window.location.search).get("ref") || storedInvite()).toUpperCase().slice(0, 20));
   }, []);
   useEffect(() => {
     if (ready && user && !embedded) router.replace(nextPath());

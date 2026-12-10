@@ -513,6 +513,8 @@
 .r-cmt { --c: #cdd5ff; --cb: rgba(205, 213, 255, 0.32); }
 .r-save { --c: #ffd27a; --ca: #ffb81f; --cb: rgba(255, 210, 122, 0.4); --cg: rgba(255, 184, 31, 0.2); --cglow: rgba(255, 184, 31, 0.5); }
 .r-share { --c: #8fe8de; --cb: rgba(143, 232, 222, 0.35); }
+.r-wa { --c: #25d366; --cb: rgba(37, 211, 102, 0.45); }
+.rail button.r-wa svg { padding: calc(var(--chip) * 0.24); }
 .r-live { --c: #6ee7b7; --cb: rgba(110, 231, 183, 0.45); }
 .r-live.none { --c: rgba(255, 255, 255, 0.6); --cb: rgba(255, 255, 255, 0.22); }
 /* share's dots sit in the icon's corners: more inset so they clear the ring */
@@ -638,6 +640,7 @@
 
 /* long-press post menu (Slide) */
 .post-menu { display: grid; }
+.post-menu a.opt-row { color: inherit; text-decoration: none; }
 .post-menu .opt-row { display: flex; align-items: center; gap: 10px; font-size: 16px; }
 .post-menu .opt-row svg { width: 18px; height: 18px; }
 .post-menu .pm-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; flex: none; background: rgba(255, 99, 74, 0.12); color: var(--rose); }

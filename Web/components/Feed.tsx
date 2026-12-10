@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import { dropShareUrl, myInviteCode, shareTarget } from "@/lib/shareLink";
 import { api, API_URL, getDeviceId, getToken, loadMoreClient, type FeedAd, type Post } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import Slide from "./Slide";
@@ -21,6 +22,7 @@ import { pickAd } from "@/lib/adPick";
 const CommentsSheet = dynamic(() => import("./CommentsSheet"));
 const AuthorSheet = dynamic(() => import("./AuthorSheet"));
 const ReportSheet = dynamic(() => import("./ReportSheet"));
+const ShareSheet = dynamic(() => import("./ShareSheet"));
 const SignupForm = dynamic(() => import("./AuthForms").then((m) => m.SignupForm));
 
 type Item =
@@ -635,26 +637,30 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     return () => { live = false; window.clearInterval(timer); };
   }, [statsIds]);
 
-  const share = useCallback(async (post: Post) => {
-    if (!user) { setGate("Sign in to share"); return; }
-    const url = `${window.location.origin}/drop/${post.id}`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ url });
-        api(`/drops/${post.id}/share`, { method: "POST" }).catch(() => {});
-      } else {
-        await navigator.clipboard.writeText(url);
-        flash("Link copied");
-      }
-    } catch { /* share sheet dismissed */ }
-  }, [flash, user]);
+  // Anyone can share any drop, signed in or not.
+  const [shareFor, setShareFor] = useState<Post | null>(null);
+  const share = useCallback((post: Post) => setShareFor(post), []);
+  // Fetched ahead so the WhatsApp button opens straight away (a popup after a wait gets blocked).
+  const [invite, setInvite] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    myInviteCode(user?.id).then((c) => { if (live) setInvite(c); });
+    return () => { live = false; };
+  }, [user?.id]);
+  const whatsApp = useCallback((post: Post) => {
+    window.open(shareTarget("whatsapp", dropShareUrl(post.id, "whatsapp", invite)), "_blank", "noopener");
+    api(`/drops/${post.id}/share`, { method: "POST" }).catch(() => {});
+  }, [invite]);
 
   // Long-press menu: one speed for every video this visit, Clear display, Copy link, Not interested.
   const [speed, setSpeed] = useState(1);
   const [clear, setClear] = useState(false);
   const copyLink = useCallback(async (post: Post) => {
-    if (!user) { setGate("Sign in to share"); return; }
-    try { await navigator.clipboard.writeText(`${window.location.origin}/drop/${post.id}`); flash("Link copied."); } catch {}
+    try {
+      await navigator.clipboard.writeText(dropShareUrl(post.id, "copy", await myInviteCode(user?.id)));
+      flash("Link copied.");
+      api(`/drops/${post.id}/share`, { method: "POST" }).catch(() => {});
+    } catch {}
   }, [flash, user]);
   const notInterested = useCallback((post: Post) => {
     setPosts((prev) => prev.filter((x) => x.id !== post.id));
@@ -667,12 +673,13 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
   }, []);
 
   // Slides are memoised; their callbacks stay the same object and always call the latest code.
-  const latest = useRef({ interested, share, patch, linkUp, openProfile, flash, copyLink, notInterested });
-  latest.current = { interested, share, patch, linkUp, openProfile, flash, copyLink, notInterested };
+  const latest = useRef({ interested, share, whatsApp, patch, linkUp, openProfile, flash, copyLink, notInterested });
+  latest.current = { interested, share, whatsApp, patch, linkUp, openProfile, flash, copyLink, notInterested };
   const slideHandlers = useMemo(() => ({
     onToggleMute: () => setMuted((m) => !m),
     onGate: setGate,
     onShare: (p: Post) => { latest.current.interested(p.id); latest.current.share(p); },
+    onWhatsApp: (p: Post) => { latest.current.interested(p.id); latest.current.whatsApp(p); },
     onPatch: (id: string, p: Partial<Post>) => { if (p.is_liked || p.is_saved) latest.current.interested(id); latest.current.patch(id, p); },
     onComments: (p: Post) => { latest.current.interested(p.id); setCommentsFor(p); },
     onLinkUp: (p: Post) => latest.current.linkUp(p),
@@ -815,6 +822,9 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
         ) : null}
         {profileFor ? <AuthorSheet post={profileFor} onClose={() => setProfileFor(null)} onLinkUp={knockIn} /> : null}
         {knockUi}
+        {shareFor ? (
+          <ShareSheet dropId={shareFor.id} uid={user?.id} onClose={() => setShareFor(null)} onCopied={() => flash("Link copied.")} />
+        ) : null}
         {reportFor ? (
           <ReportSheet
             post={reportFor}

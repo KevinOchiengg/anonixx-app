@@ -1,3 +1,4 @@
+import { dropShareUrl, myInviteCode } from '../../utils/shareLink';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { knockIn } from '../../utils/knock';
 import Slider from '@react-native-community/slider';
@@ -498,15 +499,10 @@ function DropCard({
   }, [isAuthenticated, post.id, showToast]);
 
   const handleShare = useCallback(async () => {
-    if (!isAuthenticated) {
-      showToast({ type: 'warning', message: 'Sign in to share' });
-      navigation.navigate('AuthNav', { screen: 'Login' });
-      return;
-    }
     try {
-      await Share.share({ message: `https://anonixx.com/drop/${post.id}` });
+      await Share.share({ message: dropShareUrl(post.id, 'app', await myInviteCode()) });
     } catch {}
-  }, [post.id, isAuthenticated, showToast, navigation]);
+  }, [post.id]);
 
   const handleReport    = useCallback(() => { setMenuVisible(false); setReportVisible(true); }, []);
 
