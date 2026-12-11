@@ -543,9 +543,10 @@ async def edit_admin_drop(
         extra["video_edit"] = clean_video_edit(edit)
 
     if data.mature is not None:
-        from app.utils.content_mode import classify_sensitivity
+        from app.utils.content_mode import classify_sensitivity, held
         extra["blur"] = data.mature and drop.get("kind") != "hookup"   # hookups are never veiled
-        extra["sensitivity"] = classify_sensitivity(text, marked_mature=data.mature)
+        # A held photo or video only leaves review through the media review list.
+        extra["sensitivity"] = "mature" if held(drop) else classify_sensitivity(text, marked_mature=data.mature)
 
     unset: dict = {}
     if data.sound_id is not None:

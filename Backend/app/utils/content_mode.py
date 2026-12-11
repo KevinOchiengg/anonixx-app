@@ -44,3 +44,25 @@ def socials_safe(drop: dict) -> bool:
     """Whether a drop may go to Anonixx's public social pages. Link-up (hookup)
     and mature drops never do, whatever the poster ticked."""
     return drop.get("kind") != "hookup" and drop.get("sensitivity") != "mature"
+
+
+# Member photos and videos are held as mature (hidden from guests, the app stores and Google) until an
+# admin checks them: captions alone can't tell an explicit video from a clean one. media_review is
+# "pending" until checked, then "safe" or "adult". Official drops are trusted and skip it.
+REVIEW_PENDING, REVIEW_SAFE, REVIEW_ADULT = "pending", "safe", "adult"
+
+
+def needs_media_review(drop: dict) -> bool:
+    return not drop.get("is_admin_drop") and bool(drop.get("media_url") or drop.get("images"))
+
+
+def hold_for_review(drop: dict) -> dict:
+    """Marks a new member drop with a photo or video as mature until it's checked."""
+    if needs_media_review(drop):
+        drop["media_review"] = REVIEW_PENDING
+        drop["sensitivity"] = "mature"
+    return drop
+
+
+def held(drop: dict) -> bool:
+    return drop.get("media_review") in (REVIEW_PENDING, REVIEW_ADULT)

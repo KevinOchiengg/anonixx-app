@@ -88,6 +88,12 @@ function LiveNow() {
   );
 }
 
+// "Send this to someone" after a rewatch: at most once every few minutes, a few times a visit.
+const NUDGE_GAP_MS = 3 * 60_000;
+const NUDGE_MAX = 3;
+const NUDGE_SHOW_MS = 6000;
+const nudges = { at: 0, n: 0 };
+
 function Slide({
   post, index, active, near, muted, headline,
   onToggleMute, onGate, onShare, onWhatsApp, onPatch, onComments, onLinkUp, onProfile, onReport, onToast,
@@ -107,6 +113,20 @@ function Slide({
   // There's no ⋯ button: fewer icons on the rail.
   const [menu, setMenu] = useState(false);
   const [held, setHeld] = useState(false);
+  const [nudge, setNudge] = useState(false);
+  const nudgeShare = useCallback(() => {
+    const now = Date.now();
+    if (!QUICK_WHATSAPP || nudges.n >= NUDGE_MAX || now - nudges.at < NUDGE_GAP_MS) return;
+    nudges.at = now;
+    nudges.n += 1;
+    setNudge(true);
+  }, []);
+  useEffect(() => {
+    if (!nudge) return;
+    const t = window.setTimeout(() => setNudge(false), NUDGE_SHOW_MS);
+    return () => window.clearTimeout(t);
+  }, [nudge]);
+  useEffect(() => { if (!active) setNudge(false); }, [active]);
   const press = useRef<{ timer: number; x: number; y: number } | null>(null);
   const pressed = useRef(false);
 
@@ -483,6 +503,7 @@ function Slide({
               muted={muted || muteClip}
               rate={held ? 2 : speed}
               holding={held}
+              onRewatch={nudgeShare}
             />
           ) : singleImage ? (
             <FitImage src={singleImage} alt={post.content.slice(0, 100)} priority={near} />
@@ -610,8 +631,9 @@ function Slide({
           <Share />
         </button>
         {QUICK_WHATSAPP ? (
-          <button onClick={() => onWhatsApp(post)} aria-label="Share on WhatsApp" className="r-act r-wa">
+          <button onClick={() => { setNudge(false); onWhatsApp(post); }} aria-label="Share on WhatsApp" className={`r-act r-wa${nudge ? " nudge" : ""}`}>
             <WhatsAppIcon />
+            {nudge ? <span className="share-tip" aria-live="polite">Send this to someone</span> : null}
           </button>
         ) : null}
         {user?.is_super_admin && post.is_admin_drop ? (

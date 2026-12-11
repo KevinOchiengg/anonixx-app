@@ -22,6 +22,8 @@ type Props = {
   onStop?: () => void;
   // Start here once (back from signing up mid-video).
   resumeAt?: number;
+  // Fires once when the clip has played to the end twice (a rewatch).
+  onRewatch?: () => void;
 };
 
 // Only the active slide plays; neighbours preload metadata; the rest show a poster.
@@ -32,8 +34,9 @@ const PlayIcon = () => <Play fill="currentColor" strokeWidth={0} aria-hidden />;
 const KEY_JUMP = 5;
 export const TAP_GAP = 250;
 
-export default function VideoPlayer({ src: preferred, fallback, poster, active, near, muted, edit, rate = 1, holding = false, stopAt, onStop, resumeAt }: Props) {
+export default function VideoPlayer({ src: preferred, fallback, poster, active, near, muted, edit, rate = 1, holding = false, stopAt, onStop, resumeAt, onRewatch }: Props) {
   const resumed = useRef(false);
+  const plays = useRef({ last: 0, done: 0 });
   const ref = useRef<HTMLVideoElement>(null);
   const bar = useRef<HTMLSpanElement>(null);
   const track = useRef<HTMLDivElement>(null);
@@ -127,6 +130,7 @@ export default function VideoPlayer({ src: preferred, fallback, poster, active, 
       v.pause();
       v.currentTime = start;
       if (bar.current) bar.current.style.width = "0%";
+      plays.current = { last: 0, done: 0 };
     }
   }, [active, near, start, src]);
 
@@ -265,6 +269,11 @@ export default function VideoPlayer({ src: preferred, fallback, poster, active, 
             return;
           }
           if (timed) setNow(Math.max(0, v.currentTime - start));
+          // A jump back to the start after the end is one full play; the second one is a rewatch.
+          const p = plays.current;
+          const to = windowEnd(v);
+          if (to > start && p.last >= to - 1 && v.currentTime < p.last - 1 && ++p.done === 2) onRewatch?.();
+          p.last = v.currentTime;
           if (end && (v.currentTime >= end || v.currentTime < start - 0.25)) {
             v.currentTime = start;
             if (v.paused && active && !paused) v.play().catch(() => {});

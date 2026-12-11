@@ -15,6 +15,7 @@ import app.websockets.events  # noqa: F401 — registers all @sio.event handlers
 from app.api.v1 import geo_pricing
 from app.api.v1 import drops, rewards, referrals, guided
 from app.api.v1 import admin
+from app.api.v1 import media_review as media_review_api
 from app.api.v1 import captions
 from app.api.v1 import publisher
 from app.api.v1 import chat_profile
@@ -133,9 +134,14 @@ async def _ensure_indexes():
         await visits.ensure_indexes(db)
         # Hookups are never hidden or veiled (older ones were marked mature for being hookups).
         await db["drops"].update_many(
-            {"kind": "hookup", "$or": [{"sensitivity": "mature"}, {"blur": True}]},
+            {"kind": "hookup", "media_review": {"$nin": ["pending", "adult"]}, "$or": [{"sensitivity": "mature"}, {"blur": True}]},
             {"$set": {"sensitivity": "general", "blur": False}},
         )
+        # Member photos and videos stay hidden from guests until an admin checks them.
+        await media_review_api.ensure_indexes(db)
+        held = await media_review_api.hold_existing(db)
+        if held:
+            log.info("Held %d member photos/videos for review", held)
         from app.utils import activity
         await activity.ensure_indexes(db)
         await db["drop_threads"].create_index([("user_id", 1), ("drop_id", 1), ("created_at", -1)], background=True)
@@ -398,6 +404,7 @@ app.include_router(lives.router, prefix=settings.API_V1_PREFIX)
 app.include_router(lives.admin_router, prefix=settings.API_V1_PREFIX)
 app.include_router(captions.router, prefix=settings.API_V1_PREFIX)
 app.include_router(search_api.router, prefix=settings.API_V1_PREFIX)
+app.include_router(media_review_api.router, prefix=settings.API_V1_PREFIX)
 
 # Socket.IO wraps the API, so `uvicorn app.main:app` serves both.
 api = app

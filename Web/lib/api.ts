@@ -140,12 +140,14 @@ export const placeHeaders = (): Record<string, string> => {
 };
 
 // Browser-side page loader for infinite scroll.
-export async function loadMoreClient(cursor?: string | null): Promise<FeedPage | null> {
+export async function loadMoreClient(cursor?: string | null, like?: string): Promise<FeedPage | null> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 15000);
   try {
     // The device id lets the feed skip what this browser has seen and learn what it likes.
-    const res = await fetch(`${API_URL}/public/feed${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`, {
+    // `like`: the shared drop the visit started on, so what follows is more like it.
+    const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : like ? `?like=${encodeURIComponent(like)}` : "";
+    const res = await fetch(`${API_URL}/public/feed${q}`, {
       signal: ctl.signal, headers: { ...placeHeaders(), "X-Device-Id": getDeviceId() },
     });
     return res.ok ? ((await res.json()) as FeedPage) : null;

@@ -24,9 +24,11 @@ from app.utils.contact_filter import contains_contact_info, CONTACT_INFO_ERROR
 from app.utils.moderation import violates_policy, MODERATION_ERROR
 from app.services.confession_writer import MONEY as CLARITY_MONEY
 from app.utils.ad_targeting import drop_interests
-from app.utils.content_mode import classify_sensitivity, mature_allowed, apply_content_mode, socials_safe
+from app.utils.content_mode import classify_sensitivity, mature_allowed, apply_content_mode, socials_safe, hold_for_review, held
 from app.utils.fingerprint import fingerprint_hash
-from app.utils.feed_mix import fetch_mixed, keep_rhythm, reslot, not_promoted, fetch_promoted, splice_promoted
+from app.utils.feed_mix import (
+    fetch_mixed, keep_rhythm, reslot, not_promoted, fetch_promoted, splice_promoted, fetch_showcase, splice_showcase,
+)
 from app.utils import ranker, sound_match, taste
 from app.tasks import scheduled_publisher
 from app.utils import stream
@@ -968,6 +970,7 @@ async def create_drop(
                 )
             raise HTTPException(status_code=404, detail="User not found.")
 
+    hold_for_review(drop)
     await db["drops"].insert_one(drop)
     drop_id_str = str(drop["_id"])
 
@@ -2321,6 +2324,7 @@ async def drop_stats(ids: str = Query(..., max_length=600), db = Depends(get_dat
 async def get_drops_feed(
     session_posts: int = Query(0, ge=0),
     cursor: Optional[str] = Query(None),
+    like: Optional[str] = Query(None, max_length=24),
     authorization: Optional[str] = Header(None, alias="Authorization"),
     x_content_mode: Optional[str] = Header(None, alias="X-Content-Mode"),
     x_country: Optional[str] = Header(None, alias="X-Country"),
@@ -2419,13 +2423,18 @@ async def get_drops_feed(
         taste.load(db, viewer_key),
         _seen_drop_ids(db, viewer_key) if viewer_key and not recycling else _none_list(),
     )
+    # Arrived on a shared drop: what follows leans towards drops like it.
+    if like and not cursor:
+        viewer_taste = await taste.seeded(db, viewer_taste, like)
+        seen = [*seen, ObjectId(like)] if ObjectId.is_valid(like) else seen
+    day = await ranker.day_context(db, x_tz, viewer_country)
     if recycling:
         page, next_cursor, page_has_more = await _recycled_page(db, viewer_key, stream_query, drops_to_load, cursor)
     else:
         fresh_query = {"$and": [stream_query, {"_id": {"$nin": seen}}]} if seen else stream_query
         page, next_cursor, page_has_more = await _fetch_for_you(
             db, fresh_query, drops_to_load, cursor, viewer_country, viewer_taste, ranked,
-            await ranker.day_context(db, x_tz, viewer_country) if ranked else None,
+            day if ranked else None,
         )
         if not page_has_more and seen:
             if page:
@@ -2436,6 +2445,11 @@ async def get_drops_feed(
     ordered = page if ranked and not recycling else reslot(page, _weighted_shuffle_drops(page, user_affinities, viewer_taste))
     drops = keep_rhythm(ordered, session_posts)
     if not cursor:
+        # A newcomer starts with a few of the drops people watch to the end most (as on the web).
+        if not seen and not like:
+            showcase = await fetch_showcase(db, stream_query, now, day, viewer_country)
+            if showcase:
+                drops = splice_showcase(drops, showcase)
         drops = splice_promoted(drops, await fetch_promoted(db, pool_query, now))
     formatted_drops = await batch_format_drops(drops, current_user_id, db)
 
@@ -2789,7 +2803,8 @@ async def edit_drop(
         if violates_policy(text):
             raise HTTPException(status_code=400, detail=MODERATION_ERROR)
         update["confession"] = text
-        update["sensitivity"] = "general" if drop.get("kind") == "hookup" else classify_sensitivity(text, marked_mature=drop.get("sensitivity") == "mature")
+        update["sensitivity"] = "mature" if held(drop) else "general" if drop.get("kind") == "hookup" else classify_sensitivity(
+            text, marked_mature=drop.get("sensitivity") == "mature")
         if drop.get("kind") != "hookup":
             update["topics"] = detect_topics(text) or None
     if data.location_country is not None:

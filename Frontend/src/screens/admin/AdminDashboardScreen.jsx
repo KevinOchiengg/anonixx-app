@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ArrowLeft, BadgeCheck, Users, Flag, TrendingUp, Megaphone, AlertTriangle, FileText, MessageCircle, RotateCcw, Search, HeartHandshake, Sparkles, Activity } from 'lucide-react-native';
+import { ArrowLeft, BadgeCheck, Users, Flag, TrendingUp, Megaphone, AlertTriangle, FileText, MessageCircle, RotateCcw, Search, HeartHandshake, Sparkles, Activity, Eye } from 'lucide-react-native';
 
 import { rs, rf, rp, SPACING, FONT, RADIUS, HIT_SLOP } from '../../utils/responsive';
 import { useToast } from '../../components/ui/Toast';
@@ -21,6 +21,64 @@ const StatCard = React.memo(({ label, value, sub }) => (
     {sub ? <Text style={s.statSub}>{sub}</Text> : null}
   </View>
 ));
+
+// Smart feed vs the old one (GET /admin/feed-ab, backend utils/ranker.py), as on the web overview.
+const FEED_TEST_MIN = 100;
+const FEED_TEST_ROWS = [
+  ['minutes_per_viewer_day', 'Minutes watched a day'],
+  ['drops_per_viewer_day', 'Drops seen a day'],
+  ['active_days_per_viewer', 'Days they came back'],
+  ['viewers', 'Viewers'],
+];
+
+const FeedTestCard = ({ authHeaders }) => {
+  const [days, setDays] = useState(7);
+  const [d, setD] = useState(null);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/v1/admin/feed-ab?days=${days}`, { headers: await authHeaders() });
+        if (res.ok && live) setD(await res.json());
+      } catch { /* offline */ }
+    })();
+    return () => { live = false; };
+  }, [days, authHeaders]);
+  const old = d?.groups?.old;
+  const fresh = d?.groups?.new;
+  const enough = (old?.viewers ?? 0) >= FEED_TEST_MIN && (fresh?.viewers ?? 0) >= FEED_TEST_MIN;
+  const watch = old?.minutes_per_viewer_day && fresh
+    ? Math.round(((fresh.minutes_per_viewer_day - old.minutes_per_viewer_day) / old.minutes_per_viewer_day) * 100)
+    : null;
+  const verdict = !enough ? `Too early: needs ${FEED_TEST_MIN}+ viewers on each side.`
+    : watch > 0 ? `Smart feed winning: watch time +${watch}%.`
+    : watch < 0 ? `Old feed winning: watch time ${watch}%.` : 'Tied.';
+  return (
+    <View style={s.testCard}>
+      <View style={s.testHead}>
+        <Text style={[s.navCardTitle, { flex: 1 }]}>Feed test</Text>
+        {[7, 30].map((r) => (
+          <TouchableOpacity key={r} onPress={() => setDays(r)} style={[s.testSeg, days === r && s.testSegOn]} hitSlop={HIT_SLOP}>
+            <Text style={[s.testSegText, days === r && s.testSegTextOn]}>{r}d</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {!d ? <ActivityIndicator color={T.primary} /> : !old && !fresh ? <Text style={s.navCardDesc}>No feed visits yet.</Text> : (
+        <>
+          <Text style={[s.navCardDesc, enough && watch > 0 && { color: '#10B981' }]}>{verdict}</Text>
+          <View style={s.testRow}><Text style={[s.testCell, s.testLabel]} /><Text style={s.testCol}>Old</Text><Text style={s.testCol}>Smart</Text></View>
+          {FEED_TEST_ROWS.map(([k, label]) => (
+            <View key={k} style={s.testRow}>
+              <Text style={[s.testCell, s.testLabel]}>{label}</Text>
+              <Text style={s.testCell}>{old?.[k] ?? '—'}</Text>
+              <Text style={s.testCell}>{fresh?.[k] ?? '—'}</Text>
+            </View>
+          ))}
+        </>
+      )}
+    </View>
+  );
+};
 
 export default function AdminDashboardScreen({ navigation }) {
   const { showToast } = useToast();
@@ -113,6 +171,8 @@ export default function AdminDashboardScreen({ navigation }) {
           <StatCard label="Refunds" value={stats?.support?.pending_refunds ?? 0} sub="pending" />
         </View>
 
+        {role.is_super_admin ? <FeedTestCard authHeaders={authHeaders} /> : null}
+
         {/* Nav */}
         <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminUsers', { isSuper: !!role.is_super_admin })} activeOpacity={0.85}>
           <Users size={rs(20)} color={T.primary} />
@@ -159,6 +219,14 @@ export default function AdminDashboardScreen({ navigation }) {
           <View style={{ flex: 1 }}>
             <Text style={s.navCardTitle}>Refund requests</Text>
             <Text style={s.navCardDesc}>{role.is_super_admin ? 'Accept or reject coin refunds' : 'View — a super admin decides'}</Text>
+          </View>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminMediaReview')} activeOpacity={0.85}>
+          <Eye size={rs(20)} color={T.primary} />
+          <View style={{ flex: 1 }}>
+            <Text style={s.navCardTitle}>Photos & videos to check</Text>
+            <Text style={s.navCardDesc}>Hidden from guests until you mark them safe or adult</Text>
           </View>
         </TouchableOpacity>
 
@@ -269,4 +337,15 @@ const s = StyleSheet.create({
   },
   navCardTitle: { fontSize: FONT.sm, fontWeight: '700', color: T.text },
   navCardDesc: { fontSize: rf(11), color: T.textSecondary, marginTop: rp(2) },
+
+  testCard: { backgroundColor: T.surface, borderRadius: RADIUS.md, borderWidth: 1, borderColor: T.border, padding: SPACING.md, gap: rp(8) },
+  testHead: { flexDirection: 'row', alignItems: 'center', gap: rp(6) },
+  testSeg: { paddingHorizontal: rp(10), paddingVertical: rp(4), borderRadius: RADIUS.full, backgroundColor: T.surfaceAlt },
+  testSegOn: { backgroundColor: T.primary },
+  testSegText: { fontSize: rf(11), fontWeight: '700', color: T.textSecondary },
+  testSegTextOn: { color: '#fff' },
+  testRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: rp(4), borderBottomWidth: 1, borderBottomColor: T.border },
+  testCell: { flex: 1, fontSize: rf(12), color: T.text, textAlign: 'right' },
+  testCol: { flex: 1, fontSize: rf(10), color: T.textSecondary, textAlign: 'right', textTransform: 'uppercase', letterSpacing: 1 },
+  testLabel: { flex: 2, textAlign: 'left', color: T.textSecondary },
 });

@@ -42,6 +42,7 @@ import CallReturnBar from '../components/calls/CallReturnBar';
 import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
 import AdminUsersScreen from '../screens/admin/AdminUsersScreen';
 import AdminModerationScreen from '../screens/admin/AdminModerationScreen';
+import AdminMediaReviewScreen from '../screens/admin/AdminMediaReviewScreen';
 import AdminDeceptionReportsScreen from '../screens/admin/AdminDeceptionReportsScreen';
 import AdminAdsScreen from '../screens/admin/AdminAdsScreen';
 import AdminAdvertisersScreen from '../screens/admin/AdminAdvertisersScreen';
@@ -188,6 +189,7 @@ export default function AppNavigator({ fontsReady }) {
         <Stack.Screen name="AdminDashboard"  component={withBackdrop(AdminDashboardScreen)} />
         <Stack.Screen name="AdminUsers"      component={withBackdrop(AdminUsersScreen)} />
         <Stack.Screen name="AdminModeration" component={withBackdrop(AdminModerationScreen)} />
+        <Stack.Screen name="AdminMediaReview" component={withBackdrop(AdminMediaReviewScreen)} />
         <Stack.Screen name="AdminDeceptionReports" component={withBackdrop(AdminDeceptionReportsScreen)} />
         <Stack.Screen name="AdminAds"        component={withBackdrop(AdminAdsScreen)} />
         <Stack.Screen name="AdminAdvertisers" component={withBackdrop(AdminAdvertisersScreen)} />

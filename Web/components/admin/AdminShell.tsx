@@ -63,6 +63,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
 const EXTRA: NavItem[] = [
   { href: "/admin/refunds?tab=board", label: "Refund board", icon: null, scope: "finance" },
   { href: "/admin/moderation?tab=deception", label: "Deception reports", icon: null, scope: "moderation" },
+  { href: "/admin/moderation?tab=photos+%26+videos", label: "Photos & videos to check", icon: null, scope: "moderation" },
   { href: "/admin/alerts?tab=health", label: "System health", icon: null, scope: "system" },
 ];
 

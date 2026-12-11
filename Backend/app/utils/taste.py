@@ -175,6 +175,27 @@ def keys_filter(keys: list) -> Optional[dict]:
     return {"$or": conds} if conds else None
 
 
+SEED_WEIGHT = 4.0
+
+
+async def seeded(db, taste: dict, drop_id: Optional[str], extra: Optional[dict] = None) -> dict:
+    """The viewer's taste plus the features of the drop they arrived on (a shared link), for this
+    request only, so the drops after it are more like it. Nothing is saved."""
+    if not drop_id or not ObjectId.is_valid(drop_id):
+        return taste
+    drop = await db["drops"].find_one(
+        {"_id": ObjectId(drop_id), "is_active": True, **(extra or {})},
+        {"kind": 1, "media_type": 1, "media_url": 1, "images": 1, "mood_tag": 1,
+         "category": 1, "topics": 1, "sender_id": 1, "is_admin_drop": 1},
+    )
+    if not drop:
+        return taste
+    out = dict(taste)
+    for k in features(drop):
+        out[k] = out.get(k, 0.0) + (SEED_WEIGHT / 2 if k.startswith("creator:") else SEED_WEIGHT)
+    return out
+
+
 def score(drop: dict, taste: dict) -> float:
     """How well a drop matches the viewer's taste (any sign)."""
     return sum(taste.get(k, 0.0) for k in features(drop))

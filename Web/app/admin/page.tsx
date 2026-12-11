@@ -6,6 +6,7 @@ import { Badge, fmtDate } from "@/components/admin/bits";
 import { Donut, LineChart, Spark } from "@/components/admin/charts";
 import { IcCoin, IcPosts, IcRefund, IcShield, IcUsers } from "@/components/admin/adminicons";
 import Inbox from "@/components/admin/Inbox";
+import FeedTest from "@/components/admin/FeedTest";
 
 type Stats = {
   users: { total: number; active_last_30d: number; banned: number; verified: number; premium: number; admins: number };
@@ -139,6 +140,8 @@ export default function AdminOverview() {
           <h3>Users</h3>
           {u ? <Donut parts={parts} total={u.total} label="users" /> : <p className="muted small">Loading…</p>}
         </div>
+
+        <FeedTest />
 
         <div className="adm-panel">
           <div className="adm-panel-head"><h3>Recent coin activity</h3><Link href="/admin/users" className="muted small">Users →</Link></div>

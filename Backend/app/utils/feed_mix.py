@@ -195,31 +195,39 @@ def splice_promoted(page: list, promoted: list) -> list:
     return out
 
 
-# Showcase: a first-time visitor's first page starts with a random few of the best recent drops.
-SHOWCASE_COUNT = 3
-SHOWCASE_POOL = 12
+# Showcase: a first-time visitor's first page starts with a few of the drops people watch to the
+# end most, local ones and ones that do well at this time of day first (utils/ranker.py).
+SHOWCASE_COUNT = 5
+SHOWCASE_POOL = 10
 SHOWCASE_DAYS = 14
 SHOWCASE_MIN_VIEWS = 20
+SHOWCASE_LOCAL = 0.15
 
 
-def _showcase_score(d: dict) -> tuple:
+def _showcase_score(d: dict, day=None, country: Optional[str] = None) -> tuple:
+    from app.utils import ranker
     acts = (d.get("likes_count") or 0) + (d.get("thread_count") or 0) + (d.get("saves_count") or 0) + (d.get("unlock_count") or 0)
-    views = d.get("views_count") or 0
+    views = max(d.get("views_count") or 0, (d.get("ws") or {}).get("n", 0))
     judged = views >= SHOWCASE_MIN_VIEWS
-    return (judged, acts / views if judged else acts, acts)
+    if not judged:
+        return (False, acts, acts)
+    local = SHOWCASE_LOCAL if country and d.get("feed_country") == country else 0.0
+    return (True, ranker.quality(d) + min(acts / views, 1.0) + ranker.time_lift(d, day) + local, acts)
 
 
-async def fetch_showcase(db, base_query: dict, now: datetime) -> list:
+async def fetch_showcase(db, base_query: dict, now: datetime, day=None, country: Optional[str] = None) -> list:
     since = now - timedelta(days=SHOWCASE_DAYS)
     query = {"$and": [base_query, {"created_at": {"$gte": since}}]}
-    # Score on a handful of counters first; only the few picked come back in full.
-    fields = {"likes_count": 1, "thread_count": 1, "saves_count": 1, "unlock_count": 1, "views_count": 1}
+    # Score on a handful of fields first; only the few picked come back in full.
+    fields = {"likes_count": 1, "thread_count": 1, "saves_count": 1, "unlock_count": 1, "views_count": 1,
+              "ws": 1, "wsp": 1, "feed_country": 1, "kind": 1, "media_type": 1, "media_url": 1, "images": 1,
+              "mood_tag": 1, "category": 1, "sensitivity": 1}
     rows = await db["drops"].find(query, fields).sort([("likes_count", -1), ("created_at", -1)]).limit(200).to_list(None)
     # Something has to have happened on a drop for it to count as one of the best.
-    rows = [d for d in rows if _showcase_score(d)[2] > 0]
+    rows = [d for d in rows if _showcase_score(d)[2] > 0 or (d.get("ws") or {}).get("done")]
     if not rows:
         return []
-    pool = sorted(rows, key=_showcase_score, reverse=True)[:SHOWCASE_POOL]
+    pool = sorted(rows, key=lambda d: _showcase_score(d, day, country), reverse=True)[:SHOWCASE_POOL]
     picks = [d["_id"] for d in random.sample(pool, min(SHOWCASE_COUNT, len(pool)))]
     full = {d["_id"]: d async for d in db["drops"].find({"_id": {"$in": picks}})}
     return [full[i] for i in picks if i in full]

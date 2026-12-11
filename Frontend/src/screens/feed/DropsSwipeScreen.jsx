@@ -376,9 +376,29 @@ const shareOnWhatsApp = async (p) => {
   signal(p.id, 'share');
 };
 
-const WhatsAppRailBtn = ({ post }) => (QUICK_WHATSAPP
-  ? <ActionBtn tint="whatsapp" icon={<WhatsAppIcon />} count={null} onPress={() => shareOnWhatsApp(post)} />
-  : null);
+// "Send this to someone" after a rewatch: at most once every few minutes, a few times a visit (as on the web).
+const NUDGE_GAP_MS = 3 * 60_000;
+const NUDGE_MAX = 3;
+const NUDGE_SHOW_MS = 6000;
+const nudges = { at: 0, n: 0 };
+const takeNudge = () => {
+  const now = Date.now();
+  if (!QUICK_WHATSAPP || nudges.n >= NUDGE_MAX || now - nudges.at < NUDGE_GAP_MS) return false;
+  nudges.at = now;
+  nudges.n += 1;
+  return true;
+};
+
+const WhatsAppRailBtn = ({ post, nudge = false }) => (QUICK_WHATSAPP ? (
+  <View>
+    <ActionBtn tint="whatsapp" icon={<WhatsAppIcon />} count={null} onPress={() => shareOnWhatsApp(post)} />
+    {nudge ? (
+      <View style={ss.shareTip} pointerEvents="none">
+        <Text style={ss.shareTipText} numberOfLines={1}>Send this to someone</Text>
+      </View>
+    ) : null}
+  </View>
+) : null);
 
 const EditRailBtn = ({ post, navigation }) => {
   const isSuper = useIsSuperAdmin();
@@ -468,6 +488,13 @@ const VideoSlide = ({
   const [playerStatus, setPlayerStatus] = useState('loading');
   const wasEverActive = useRef(false);
   const sourceLoaded = useRef(false);
+  const plays = useRef({ last: 0, done: 0 });
+  const [nudge, setNudge] = useState(false);
+  useEffect(() => {
+    if (!nudge) return undefined;
+    const t = setTimeout(() => setNudge(false), NUDGE_SHOW_MS);
+    return () => clearTimeout(t);
+  }, [nudge]);
 
   // Only the current and neighbouring slides load a source, so the next video is ready and
   // only ~3 decoders run at once.
@@ -552,7 +579,14 @@ const VideoSlide = ({
         player.currentTime = clipStart;
         return;
       }
-      if (typeof ct === 'number' && !isNaN(ct)) setVideoCurrentTime(Math.max(0, ct - clipStart));
+      if (typeof ct === 'number' && !isNaN(ct)) {
+        setVideoCurrentTime(Math.max(0, ct - clipStart));
+        // A jump back to the start after the end is one full play; the second one is a rewatch.
+        const p = plays.current;
+        const to = clipEnd || d;
+        if (to > clipStart && p.last >= to - 1 && ct < p.last - 1 && ++p.done === 2 && takeNudge()) setNudge(true);
+        p.last = ct;
+      }
       if (clipEnd) setVideoDuration(clipEnd - clipStart);
       else if (typeof d === 'number' && !isNaN(d) && d > 0) setVideoDuration(d);
     }, clipEnd || timed ? 100 : 250);
@@ -583,6 +617,8 @@ const VideoSlide = ({
       if (sourceLoaded.current) player.play();
     } else if (wasEverActive.current) {
       player.pause();
+      plays.current = { last: 0, done: 0 };
+      setNudge(false);
       setVideoCurrentTime(0);
       setVideoDuration(0);
       setPreviewDone(false);   // coming back replays the preview
@@ -808,7 +844,7 @@ const VideoSlide = ({
               tint="share" icon={<Share2 size={28} color="#fff" />} count={null}
               onPress={onShare}
             />
-            <WhatsAppRailBtn post={post} />
+            <WhatsAppRailBtn post={post} nudge={nudge} />
             <EditRailBtn post={post} navigation={navigation} />
             <ViewsStat count={post.views_count} />
           </Animated.View>
@@ -1364,6 +1400,8 @@ export default function DropsSwipeScreen({ navigation, route }) {
 
   const loadingRef = useRef(false);
   const cursorRef = useRef(null);
+  // The shared drop the visit opened on: the first page after it leans towards drops like it.
+  const likeRef = useRef(route?.params?.dropId || null);
   const sessionPostsRef = useRef(0);
   const hasMoreRef = useRef(true);
   const hasLoadedRef = useRef(false);
@@ -1406,7 +1444,8 @@ export default function DropsSwipeScreen({ navigation, route }) {
       if (deviceId) headers['X-Device-Id'] = deviceId;
       const currentOffset = reset ? 0 : sessionPostsRef.current;
       const params = `session_posts=${currentOffset}` +
-        (!reset && cursorRef.current ? `&cursor=${encodeURIComponent(cursorRef.current)}` : '');
+        (!reset && cursorRef.current ? `&cursor=${encodeURIComponent(cursorRef.current)}` : '') +
+        (reset && likeRef.current ? `&like=${encodeURIComponent(likeRef.current)}` : '');
 
       const res = await fetch(`${API_BASE_URL}/api/v1/drops/feed?${params}`, { headers, signal: ctl.signal });
       if (!res.ok) {
@@ -1911,12 +1950,16 @@ export default function DropsSwipeScreen({ navigation, route }) {
         const d = await res.json();
         setLinkedPost(d.post);
         flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
+        if (likeRef.current !== d.post.id) {
+          likeRef.current = d.post.id;
+          loadFeed(true);
+        }
         if (linkedCommentId) {
           setCommentSheet({ visible: true, postId: d.post.id, isOwner: !!d.post.is_own_post, focusId: linkedCommentId });
         }
       } catch { /* offline — the normal feed still shows */ }
     })();
-  }, [linkedDropId, linkedCommentId, searchQueue, showToast, isAuthenticated]);
+  }, [linkedDropId, linkedCommentId, searchQueue, showToast, isAuthenticated, loadFeed]);
 
   // Prefetch the next page a few slides before the end, and warm the image cache ahead.
   const PREFETCH_AHEAD = 4;
@@ -2185,6 +2228,12 @@ const ss = StyleSheet.create({
   },
   paidPillText: { color: '#fff', fontSize: 12, fontWeight: '800' },
   actionCount: { fontSize: 11, fontWeight: '800', color: '#fff', letterSpacing: 0.3 },
+  shareTip: {
+    position: 'absolute', right: '100%', top: '50%', marginRight: 10, marginTop: -17,
+    width: 176, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: THEME.surface, borderWidth: 1, borderColor: 'rgba(37,211,102,0.5)',
+  },
+  shareTipText: { color: THEME.text, fontSize: 13, fontWeight: '700' },
   // Caption column sits near the bottom, level with the rail.
   bottomInfo: { position: 'absolute', bottom: 20, left: 16, right: 76, zIndex: 10 },
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },

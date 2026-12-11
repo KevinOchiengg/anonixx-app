@@ -43,6 +43,7 @@ def _public_post(post: dict) -> dict:
 async def public_feed(
     cursor: Optional[str] = Query(None),
     limit: int = Query(10, ge=1, le=20),
+    like: Optional[str] = Query(None, max_length=24),
     x_country: Optional[str] = Header(None, alias="X-Country"),
     x_device_id: Optional[str] = Header(None, alias="X-Device-Id"),
     x_tz: Optional[str] = Header(None, alias="X-Tz"),
@@ -63,13 +64,18 @@ async def public_feed(
         taste.load(db, viewer_key),
         _seen_drop_ids(db, viewer_key) if viewer_key and not recycling else _none_list(),
     )
+    # Arrived on a shared drop: what follows leans towards drops like it.
+    if like and not cursor:
+        viewer_taste = await taste.seeded(db, viewer_taste, like, SAFE_FILTER)
+        seen = [*seen, ObjectId(like)] if ObjectId.is_valid(like) else seen
+    day = await ranker.day_context(db, x_tz, country)
     if recycling:
         page, next_cursor, has_more = await _recycled_page(db, viewer_key, stream, limit, cursor)
     else:
         fresh = {"$and": [stream, {"_id": {"$nin": seen}}]} if seen else stream
         page, next_cursor, has_more = await _fetch_for_you(
             db, fresh, limit, cursor, country, viewer_taste, ranked,
-            await ranker.day_context(db, x_tz, country) if ranked else None,
+            day if ranked else None,
         )
         if not has_more and seen:
             if page:
@@ -80,7 +86,7 @@ async def public_feed(
         # First page: pinned/boosted drops, and for a newcomer a rotating few of the best recent
         # ones, so their first look is strong content, not just the latest post.
         showcase, promoted = await asyncio.gather(
-            fetch_showcase(db, stream, now) if not seen else _none_list(),
+            fetch_showcase(db, stream, now, day, country) if not seen and not like else _none_list(),
             fetch_promoted(db, query, now),
         )
         if showcase:

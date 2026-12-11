@@ -205,7 +205,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
   useEffect(() => {
     if (!fillAfterStart || restored.current) return;
     let live = true;
-    loadMoreClient(null).then((page) => {
+    loadMoreClient(null, startId).then((page) => {
       if (!live || authedRef.current || !page) return;
       setPosts((prev) => {
         const seen = new Set(prev.map((p) => p.id));
@@ -214,7 +214,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
       setCursor(page.next_cursor);
     });
     return () => { live = false; };
-  }, [fillAfterStart]);
+  }, [fillAfterStart, startId]);
 
   useEffect(() => {
     if (!ready || user || startId || fillAfterStart || !initialPosts.length) return;
@@ -253,7 +253,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
       }
       try {
         const [feed, single] = await Promise.all([
-          api<AuthedFeed>("/drops/feed?session_posts=0"),
+          api<AuthedFeed>(`/drops/feed?session_posts=0${startId && !keepQueue ? `&like=${encodeURIComponent(startId)}` : ""}`),
           startId && !keepQueue ? api<{ post: Post }>(`/drops/single/${startId}`).catch(() => null) : Promise.resolve(null),
         ]);
         if (cancelled) return;
