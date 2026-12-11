@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { dropShareUrl, myInviteCode, shareTarget } from "@/lib/shareLink";
-import { api, API_URL, getDeviceId, getToken, loadMoreClient, type FeedAd, type Post } from "@/lib/api";
+import { api, API_URL, getDeviceId, getToken, loadMoreClient, placeHeaders, type FeedAd, type Post } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import Slide from "./Slide";
 import { LiveSlide } from "./FeedPromo";
@@ -382,7 +382,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
       } else {
         fetch(`${API_URL}/drops/${id}/watch`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-Device-Id": getDeviceId() },
+          headers: { "Content-Type": "application/json", "X-Device-Id": getDeviceId(), ...placeHeaders() },
           body: JSON.stringify({ ms, duration }),
           keepalive: true,
         }).catch(() => {});

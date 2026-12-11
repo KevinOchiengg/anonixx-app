@@ -129,9 +129,14 @@ export function viewerPlace(): { region: string | null; city: string | null } {
   return { region: region || null, city: city || null };
 }
 
-const countryHeader = (): Record<string, string> => {
+/** Where and when the viewer is: country for the local-first feed, time zone for the hour (feed and ads). */
+export const placeHeaders = (): Record<string, string> => {
+  const h: Record<string, string> = {};
   const c = viewerCountry();
-  return c ? { "X-Country": c } : {};
+  if (c) h["X-Country"] = c;
+  const tz = deviceTz();
+  if (tz) h["X-Tz"] = tz;
+  return h;
 };
 
 // Browser-side page loader for infinite scroll.
@@ -141,7 +146,7 @@ export async function loadMoreClient(cursor?: string | null): Promise<FeedPage |
   try {
     // The device id lets the feed skip what this browser has seen and learn what it likes.
     const res = await fetch(`${API_URL}/public/feed${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`, {
-      signal: ctl.signal, headers: { ...countryHeader(), "X-Device-Id": getDeviceId() },
+      signal: ctl.signal, headers: { ...placeHeaders(), "X-Device-Id": getDeviceId() },
     });
     return res.ok ? ((await res.json()) as FeedPage) : null;
   } catch {
@@ -196,11 +201,8 @@ export async function api<T = unknown>(
   path: string,
   opts: { method?: string; body?: unknown; adult?: boolean } = {},
 ): Promise<T> {
-  const headers: Record<string, string> = countryHeader();
+  const headers: Record<string, string> = placeHeaders();
   if (path.startsWith("/auth/") || path.startsWith("/search") || path.startsWith("/ads") || path.startsWith("/referrals")) headers["X-Device-Id"] = getDeviceId();
-  if (path.startsWith("/ads/active")) {
-    try { headers["X-Tz"] = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* old browser: ads run at any hour */ }
-  }
   const token = getToken();
   if (token) {
     headers.Authorization = `Bearer ${token}`;

@@ -1249,6 +1249,8 @@ async def watch_drop(
     body: WatchBody,
     current_user_id: Optional[str] = Depends(get_optional_user_id),
     x_device_id: Optional[str] = Header(None, alias="X-Device-Id"),
+    x_tz: Optional[str] = Header(None, alias="X-Tz"),
+    x_country: Optional[str] = Header(None, alias="X-Country"),
     db = Depends(get_database),
 ):
     """How long a drop stayed on screen: a quick skip, a long look or a full watch."""
@@ -1259,6 +1261,12 @@ async def watch_drop(
     if ObjectId.is_valid(drop_id):
         try:
             await ranker.record_watch(db, ObjectId(drop_id), viewer_key, body.ms, action, body.duration)
+            drop = await db["drops"].find_one(
+                {"_id": ObjectId(drop_id), "sender_id": {"$ne": viewer_key}},
+                {"kind": 1, "media_type": 1, "media_url": 1, "images": 1, "mood_tag": 1,
+                 "category": 1, "sensitivity": 1},
+            ) if viewer_key else None
+            await ranker.record_daypart(db, drop, action, ranker.part_of_day(x_tz, country_from_header(x_country)))
         except Exception as e:
             log.warning("watch stats skipped: %s", e)
     return {"ok": True}
@@ -2002,15 +2010,17 @@ def _decode_for_you(cursor: str) -> dict:
         raise HTTPException(status_code=400, detail="Bad cursor.")
 
 
-async def _mixed(db, query: dict, limit: int, cursor: Optional[str], country, viewer_taste: dict, ranked: bool):
+async def _mixed(db, query: dict, limit: int, cursor: Optional[str], country, viewer_taste: dict, ranked: bool,
+                 day: Optional[ranker.DayContext] = None):
     """One page of the mixed feed; ranked reads OVERFETCH times as many and keeps the best."""
     if not ranked:
         return await fetch_mixed(db, query, limit, cursor, country)
     rows, nxt, more = await fetch_mixed(db, query, limit * ranker.OVERFETCH, cursor, country)
-    return ranker.top(rows, limit, viewer_taste), nxt, more
+    return ranker.top(rows, limit, viewer_taste, day), nxt, more
 
 
-async def _fetch_for_you(db, query: dict, limit: int, cursor: Optional[str], country, viewer_taste: dict, ranked: bool = False):
+async def _fetch_for_you(db, query: dict, limit: int, cursor: Optional[str], country, viewer_taste: dict, ranked: bool = False,
+                         day: Optional[ranker.DayContext] = None):
     fresh_state = lambda keys: {"k": keys, "t": None, "e": None, "td": False, "ed": False}
     if cursor and cursor.startswith(FOR_YOU_PREFIX):
         st = _decode_for_you(cursor)
@@ -2022,14 +2032,14 @@ async def _fetch_for_you(db, query: dict, limit: int, cursor: Optional[str], cou
         keys = taste.pick_keys(viewer_taste) if ranked else []
         if not keys:
             # a plain cursor (the visit began with no taste yet): carry on as before
-            return await _mixed(db, query, limit, cursor, country, viewer_taste, ranked)
+            return await _mixed(db, query, limit, cursor, country, viewer_taste, ranked, day)
         st = fresh_state(keys)
     else:
         st = fresh_state(taste.pick_keys(viewer_taste))
     match = taste.keys_filter(st["k"])
     if not match:
         plain = None if cursor and cursor.startswith(FOR_YOU_PREFIX) else cursor
-        return await _mixed(db, query, limit, plain, country, viewer_taste, ranked)
+        return await _mixed(db, query, limit, plain, country, viewer_taste, ranked, day)
 
     t_query = {"$and": [query, match]}
     e_query = {"$and": [query, {"$nor": [match]}]}
@@ -2040,7 +2050,7 @@ async def _fetch_for_you(db, query: dict, limit: int, cursor: Optional[str], cou
     async def pull(which: str, n: int) -> list:
         if n <= 0 or done[which]:
             return []
-        rows, cur[which], more = await _mixed(db, queries[which], n, cur[which], country, viewer_taste, ranked)
+        rows, cur[which], more = await _mixed(db, queries[which], n, cur[which], country, viewer_taste, ranked, day)
         done[which] = not more
         return rows
 
@@ -2315,6 +2325,7 @@ async def get_drops_feed(
     x_content_mode: Optional[str] = Header(None, alias="X-Content-Mode"),
     x_country: Optional[str] = Header(None, alias="X-Country"),
     x_device_id: Optional[str] = Header(None, alias="X-Device-Id"),
+    x_tz: Optional[str] = Header(None, alias="X-Tz"),
     db = Depends(get_database),
 ):
     current_user_id = None
@@ -2414,6 +2425,7 @@ async def get_drops_feed(
         fresh_query = {"$and": [stream_query, {"_id": {"$nin": seen}}]} if seen else stream_query
         page, next_cursor, page_has_more = await _fetch_for_you(
             db, fresh_query, drops_to_load, cursor, viewer_country, viewer_taste, ranked,
+            await ranker.day_context(db, x_tz, viewer_country) if ranked else None,
         )
         if not page_has_more and seen:
             if page:

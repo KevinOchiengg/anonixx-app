@@ -45,6 +45,7 @@ async def public_feed(
     limit: int = Query(10, ge=1, le=20),
     x_country: Optional[str] = Header(None, alias="X-Country"),
     x_device_id: Optional[str] = Header(None, alias="X-Device-Id"),
+    x_tz: Optional[str] = Header(None, alias="X-Tz"),
     db = Depends(get_database),
 ):
     scheduled_publisher.nudge(db)
@@ -66,7 +67,10 @@ async def public_feed(
         page, next_cursor, has_more = await _recycled_page(db, viewer_key, stream, limit, cursor)
     else:
         fresh = {"$and": [stream, {"_id": {"$nin": seen}}]} if seen else stream
-        page, next_cursor, has_more = await _fetch_for_you(db, fresh, limit, cursor, country, viewer_taste, ranked)
+        page, next_cursor, has_more = await _fetch_for_you(
+            db, fresh, limit, cursor, country, viewer_taste, ranked,
+            await ranker.day_context(db, x_tz, country) if ranked else None,
+        )
         if not has_more and seen:
             if page:
                 next_cursor, has_more = RECYCLE_PREFIX, True

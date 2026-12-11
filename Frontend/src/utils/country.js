@@ -29,3 +29,10 @@ export const countryHeader = () => {
   const c = deviceCountry();
   return c ? { 'X-Country': c } : {};
 };
+
+/** Country plus the phone's time zone, so the feed knows the viewer's hour (backend utils/ranker.py). */
+export const placeHeaders = () => {
+  let tz = null;
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { /* older engines */ }
+  return { ...countryHeader(), ...(tz ? { 'X-Tz': tz } : {}) };
+};

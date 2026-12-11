@@ -52,7 +52,7 @@ import VideoOverlays from '../../components/common/VideoOverlays';
 import { isTimed } from '../../utils/videoEdit';
 import InlineMoreText from '../../components/common/InlineMoreText';
 import { barColor } from '../../components/common/VoiceWaveform';
-import { countryHeader } from '../../utils/country';
+import { placeHeaders } from '../../utils/country';
 import { timeLeft } from '../../config/linkup';
 import FitImage, { FitBackdrop } from '../../components/feed/FitImage';
 import AuthorAvatar from '../../components/common/AuthorAvatar';
@@ -74,6 +74,7 @@ const signal = async (postId, path, body) => {
         ...(body ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(deviceId ? { 'X-Device-Id': deviceId } : {}),
+        ...placeHeaders(),
       },
       body: body ? JSON.stringify(body) : undefined,
     });
@@ -1398,7 +1399,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
     const timer = setTimeout(() => ctl.abort(), 20000);
     try {
       const token = await AsyncStorage.getItem('token');
-      const headers = { ...countryHeader() };   // local-first feed (utils/country.js)
+      const headers = { ...placeHeaders() };   // local-first feed and the viewer's hour (utils/country.js)
       if (token) headers['Authorization'] = `Bearer ${token}`;
       // Guests: the device id lets the feed skip drops this phone has already seen.
       const deviceId = await getDeviceId().catch(() => null);
