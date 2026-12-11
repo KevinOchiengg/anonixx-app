@@ -75,6 +75,7 @@ export default function Studio() {
   const [offerMeta, setOfferMeta] = useState<OfferMeta | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
+  const folderOpen = useRef(false);
 
   useEffect(() => {
     const topic = new URLSearchParams(window.location.search).get("topic");
@@ -353,6 +354,21 @@ export default function Studio() {
     icon: "leave",
   });
 
+  useEffect(() => {
+    const el = folderRef.current;
+    if (!el) return;
+    const onCancel = () => { folderOpen.current = false; setBusy(""); };
+    el.addEventListener("cancel", onCancel);
+    return () => el.removeEventListener("cancel", onCancel);
+  }, [step, bulk, watchDir, published]);
+
+  function openFolder() {
+    folderOpen.current = true;
+    const onBack = () => { if (folderOpen.current) setBusy("Reading the folder…"); };
+    window.addEventListener("focus", onBack, { once: true });
+    folderRef.current?.click();
+  }
+
   async function watchNew() {
     const d = await pickFolder();
     if (!d) return;
@@ -448,6 +464,8 @@ export default function Studio() {
         multiple
         {...{ webkitdirectory: "" }}
         onChange={(e) => {
+          folderOpen.current = false;
+          setBusy("");
           const vids = Array.from(e.target.files || []).filter(isVideoFile);
           e.target.value = "";
           if (vids.length) setBulk(vids);
@@ -463,7 +481,7 @@ export default function Studio() {
           onBrowse={() => fileRef.current?.click()}
           onStart={() => setStep("post")}
           onDraft={loadDraft}
-          onFolder={() => folderRef.current?.click()}
+          onFolder={openFolder}
           folderNote={canWatch ? (
             savedDir ? (
               <><button type="button" className="st-link" onClick={watchSaved}>Keep watching {savedDir.name}</button><button type="button" className="st-link" onClick={watchNew}>Watch another folder</button></>

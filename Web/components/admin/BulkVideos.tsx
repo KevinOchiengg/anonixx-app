@@ -68,6 +68,9 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
   const [skipped, setSkipped] = useState("");
   const [startedAt, setStartedAt] = useState(0);
   const [checking, setChecking] = useState(true);
+  const [phase, setPhase] = useState("Reading the folder…");
+  const [scanning, setScanning] = useState(false);
+  const [lastCheck, setLastCheck] = useState(0);
   const [watching, setWatching] = useState(false);
   const watchingRef = useRef(false);
   const skippedKeys = useRef(new Set<string>());
@@ -106,7 +109,9 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
       if (dir) {
         try { files = await listFiles(dir, isVideoFile); } catch { files = []; }
       }
+      setPhase(files.length ? `Found ${files.length} video${files.length === 1 ? "" : "s"}. Checking which are already posted…` : "Reading the folder…");
       const { posted, big } = await addFiles(files);
+      setLastCheck(Date.now());
       const parts = [];
       if (posted) parts.push(`${posted} already posted`);
       if (big) parts.push(`${big} over ${MAX_VID_MB}MB`);
@@ -118,10 +123,14 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
   useEffect(() => {
     if (!watching || !dir) return;
     const t = setInterval(async () => {
+      setScanning(true);
       try {
         const { added } = await addFiles(await listFiles(dir, isVideoFile));
         if (added && watchingRef.current && !runningRef.current) resume();
-      } catch { /* folder moved or access lost; try again next round */ }
+      } catch { /* folder moved or access lost; try again next round */ } finally {
+        setScanning(false);
+        setLastCheck(Date.now());
+      }
     }, WATCH_EVERY_MS);
     return () => clearInterval(t);
   }, [watching, dir]);
@@ -307,7 +316,7 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
               <b>{started ? `${doneCount} of ${total} posted` : `${total} videos ready`}</b>
               <span>
                 {running ? (eta ? `about ${fmtDuration(eta)} left` : "working…")
-                  : watching ? "Watching"
+                  : watching ? (scanning ? "Checking for new videos…" : "Watching")
                   : failed.length && !waiting.length ? `${failed.length} failed`
                   : doneCount === total ? "All posted"
                   : started ? "Paused" : fmtMB(size)}
@@ -316,7 +325,9 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
             {started ? <div className="bk-bar"><i style={{ width: `${pct}%` }} /></div> : null}
           </>
         ) : (
-          <b>{checking ? "Checking the folder…" : watching ? "Watching for new videos." : "No new videos in that folder."}</b>
+          checking || scanning ? (
+            <div className="bk-checking" role="status"><span className="bk-spin" aria-hidden /><b>{checking ? phase : "Checking for new videos…"}</b></div>
+          ) : <b>{watching ? "Watching for new videos." : "No new videos in that folder."}</b>
         )}
         {skipped ? <p className="bk-note">{skipped}</p> : null}
 
@@ -364,7 +375,8 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
       <div className="ps-bar">
         <div className="ps-bar-msg">
           {running ? <span>Posting {busy.length} at a time. Keep this tab open.</span>
-            : watching ? <span>Checks for new videos every 3 minutes. Keep this tab open.</span>
+            : watching ? <span>Checks for new videos every 3 minutes{lastCheck ? `, last at ${new Date(lastCheck).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : ""}. Keep this tab open.</span>
+            : checking ? <span className="mute">Checking the folder…</span>
             : <span className="mute">{waiting.length || dir ? "Ready when you are." : ""}</span>}
         </div>
         {running ? (

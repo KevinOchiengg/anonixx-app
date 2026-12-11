@@ -16,3 +16,8 @@
 .bk-failed summary { cursor: pointer; font-weight: 700; color: #ff7a6b; font-size: 14px; margin-bottom: 8px; }
 
 .ps-folder { justify-self: center; }
+
+.bk-checking { display: flex; align-items: center; gap: 10px; }
+.bk-spin { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--surface-alt); border-top-color: var(--rose); animation: bk-spin 0.8s linear infinite; }
+@keyframes bk-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .bk-spin { animation-duration: 2.4s; } }
