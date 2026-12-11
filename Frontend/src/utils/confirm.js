@@ -38,7 +38,7 @@ export function confirm(options) {
       message: options.message,
       rows: options.rows,
       icon: options.icon || iconFor(options.title, danger),
-      tone: danger ? 'danger' : 'default',
+      tone: danger ? 'danger' : options.tone === 'success' ? 'success' : 'default',
       buttons: [
         { text: options.confirmLabel || 'Confirm', style: danger ? 'destructive' : 'default', onPress: () => resolve(true) },
         { text: options.cancelLabel || 'Cancel', style: 'cancel', onPress: () => resolve(false) },

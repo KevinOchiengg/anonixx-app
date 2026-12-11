@@ -207,6 +207,7 @@
   display: inline-flex; align-items: center; font-size: 14px; white-space: nowrap; max-width: calc(100% - var(--rail-w) - 30px);
 }
 .linkup svg { margin-right: 6px; vertical-align: 0; flex: none; }
+.linkup.knocked { background: rgba(0, 0, 0, 0.55); color: #fff; border: 1px solid rgba(255, 255, 255, 0.28); box-shadow: none; text-decoration: none; backdrop-filter: blur(6px); }
 
 .slide .dots { top: 12px; }
 /* Audio drops: a coloured wave moving in the middle, laid out like a video. */

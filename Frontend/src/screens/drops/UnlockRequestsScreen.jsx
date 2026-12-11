@@ -62,14 +62,14 @@ function Person({ name, avatar, seed, gender, meta, onPress, children }) {
 }
 
 export default function UnlockRequestsScreen({ route, navigation, embedded = false }) {
-  const { targetType, targetId, inTab } = route?.params ?? {};
+  const { targetType, targetId, inTab, view: startView } = route?.params ?? {};
   const { showToast } = useToast();
   const { socketService } = useSocket();
   const { refreshUnread } = useUnread() || {};
 
   const [received, setReceived] = useState([]);
   const [sent, setSent] = useState([]);
-  const [view, setView] = useState('in');
+  const [view, setView] = useState(startView === 'sent' ? 'sent' : 'in');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(null);

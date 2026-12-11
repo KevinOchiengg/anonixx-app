@@ -27,6 +27,11 @@
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   animation: cf-pop 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.15);
 }
+.cf-card.success {
+  --cf-accent: #4caf50;
+  --cf-soft: rgba(76, 175, 80, 0.16);
+  --cf-ring: rgba(76, 175, 80, 0.35);
+}
 .cf-card.danger {
   --cf-accent: #ff4d4f;
   --cf-soft: rgba(255, 77, 79, 0.16);

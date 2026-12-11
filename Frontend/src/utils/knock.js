@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from '../config/api';
 import store from '../store';
 import { confirm } from './confirm';
+import { markKnocked } from './knocked';
 
 export const LINKUP_COST = 6;
 
@@ -62,11 +63,25 @@ export function knockCopy(post) {
   };
 }
 
+async function knockSent(navigation, post, who, already) {
+  markKnocked(post.id);
+  const premium = store.getState().auth.user?.is_premium;
+  const seeKnocks = await confirm({
+    title: already ? 'Already sent.' : 'Knock sent.',
+    message: already ? `Waiting for ${who} to answer.` : premium ? `${who} decides.` : `${who} decides. No answer in 7 days, your coins come back.`,
+    icon: 'sent',
+    tone: 'success',
+    confirmLabel: 'See my knocks',
+    cancelLabel: 'Done',
+  });
+  if (seeKnocks) navigation.navigate('UnlockRequestsScreen', { view: 'sent' });
+}
+
 /** After payIn: into the chat, a sent notice, or Coins / the age check first. */
 export function settleKnock(navigation, post, r, showToast) {
   const who = post.anonymous_name || 'They';
   if (r.connectionId) navigation.navigate('DropChat', { connectionId: r.connectionId, linkedUp: !!r.fresh });
-  else if (r.pending) showToast?.({ type: 'success', message: r.already ? `Already sent. Waiting for ${who} to answer.` : `Knock sent. ${who} decides. No answer in 7 days, your coins come back.` });
+  else if (r.pending) knockSent(navigation, post, who, r.already);
   else if (r.short) navigation.navigate('Coins', { knockFor: { id: post.id, name: post.anonymous_name || null, cost: r.cost || LINKUP_COST, viaProfile: !!post.kind && post.kind !== 'hookup' } });
   else showToast?.({ type: 'warning', message: r.error });
 }

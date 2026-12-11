@@ -103,7 +103,7 @@ export default function CommentsSheet({
   const router = useRouter();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const { knock, ui: knockUi } = useKnock(setError, setNotice);
+  const { knock, ui: knockUi } = useKnock(setError);
 
   // From a commenter's profile: a request on their latest post that they accept or decline
   // (coins leave only on accept), or the chat if you're already linked.

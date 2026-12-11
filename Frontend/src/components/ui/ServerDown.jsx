@@ -13,12 +13,18 @@ const TIMEOUT_MS = 8000;
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function reachable(fetcher, url, anyStatus = false) {
+const COPY = {
+  down: { title: 'Back in a moment.', body: 'Anonixx is catching its breath. Nothing you shared is lost.', hint: 'Checking again on its own.' },
+  offline: { title: "You're offline.", body: 'Check your internet connection.', hint: '' },
+  back: { title: "We're back.", body: "Everything's running again." },
+};
+
+async function reachable(fetcher, url, status) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
   try {
     const res = await fetcher(url, { signal: ctl.signal, headers: { 'Cache-Control': 'no-cache' } });
-    return anyStatus || res.ok;
+    return status ? res.status === status : res.ok;
   } catch {
     return false;
   } finally {
@@ -57,7 +63,8 @@ export default function ServerDown() {
     let retry;
 
     const serverUp = () => reachable(native, HEALTH_URL);
-    const netUp = () => reachable(native, NET_URL, true);
+    const netUp = () => reachable(native, NET_URL, 204);
+    const why = async () => ((await netUp()) ? 'down' : 'offline');
 
     const poll = (delay = RETRY_MS) => {
       clearTimeout(retry);
@@ -65,7 +72,10 @@ export default function ServerDown() {
         if (await serverUp()) {
           down = false;
           setState('back');
-        } else poll();
+        } else {
+          setState(await why());
+          poll();
+        }
       }, delay);
     };
 
@@ -75,9 +85,9 @@ export default function ServerDown() {
       try {
         if (await serverUp()) return;
         await wait(CONFIRM_GAP_MS);
-        if ((await serverUp()) || !(await netUp())) return;
+        if (await serverUp()) return;
         down = true;
-        setState('down');
+        setState(await why());
         poll();
       } finally {
         checking = false;
@@ -107,20 +117,21 @@ export default function ServerDown() {
 
   if (state === 'up') return null;
   const back = state === 'back';
+  const copy = COPY[state];
 
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => {}}>
       <View style={s.backdrop}>
         <View style={s.card} accessibilityRole="alert" accessibilityLiveRegion="assertive">
           <Pulse ok={back} />
-          <Text style={s.title}>{back ? "We're back." : 'Back in a moment.'}</Text>
-          <Text style={s.body}>{back ? "Everything's running again." : 'Anonixx is catching its breath. Nothing you shared is lost.'}</Text>
+          <Text style={s.title}>{copy.title}</Text>
+          <Text style={s.body}>{copy.body}</Text>
           {back ? (
             <Pressable style={({ pressed }) => [s.btn, pressed && { opacity: 0.85 }]} onPress={() => setState('up')} accessibilityRole="button">
               <Text style={s.btnText}>Continue</Text>
             </Pressable>
           ) : (
-            <Text style={s.hint}>Checking again on its own.</Text>
+            copy.hint ? <Text style={s.hint}>{copy.hint}</Text> : null
           )}
         </View>
       </View>

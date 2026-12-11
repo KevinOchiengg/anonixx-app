@@ -40,7 +40,7 @@ import {
 } from '../../store/slices/coinsSlice';
 import MpesaPaymentSheet       from '../../components/payments/MpesaPaymentSheet';
 import StripePaymentSheet      from '../../components/payments/StripePaymentSheet';
-import { payIn, LINKUP_COST } from '../../utils/knock';
+import { payIn, settleKnock, LINKUP_COST } from '../../utils/knock';
 import { HIT_SLOP, rf, rp, rs } from '../../utils/responsive';
 import { API_BASE_URL } from '../../config/api';
 import { SvgXml } from 'react-native-svg';
@@ -304,7 +304,10 @@ export default function CoinsScreen({ navigation, route }) {
     walking.current = true;
     payIn(knockFor.id, !!knockFor.viaProfile).then((r) => {
       if (r.connectionId) navigation.replace('DropChat', { connectionId: r.connectionId, linkedUp: !!r.fresh });
-      else if (r.pending) navigation.goBack();
+      else if (r.pending) {
+        navigation.goBack();
+        settleKnock(navigation, { id: knockFor.id, anonymous_name: knockFor.name }, r);
+      }
       else walking.current = false;
     });
   }, [knockFor, balance, navigation]);

@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import {
-  Ban, BellOff, Coins, DoorOpen, Flag, Info, LogOut, Radio, Rocket, Trash2, TriangleAlert, type LucideIcon,
+  Ban, BellOff, CircleCheck, Coins, DoorOpen, Flag, Info, LogOut, Radio, Rocket, Trash2, TriangleAlert, type LucideIcon,
 } from "lucide-react";
 import "@/app/confirm.css";
 
 export type AlertIcon =
-  | "delete" | "block" | "report" | "coins" | "boost" | "live" | "leave" | "logout" | "mute" | "warning" | "info";
+  | "delete" | "block" | "report" | "coins" | "boost" | "live" | "leave" | "logout" | "mute" | "warning" | "info" | "sent";
 
 export type PromptField = {
   name: string;
@@ -24,7 +24,7 @@ export type ConfirmOptions = {
   confirmLabel?: string;
   /** null hides the cancel button (a notice). */
   cancelLabel?: string | null;
-  tone?: "default" | "danger";
+  tone?: "default" | "danger" | "success";
   icon?: AlertIcon;
   /** Text fields: the alert becomes a prompt and resolves with what was typed. */
   fields?: PromptField[];
@@ -44,6 +44,7 @@ const ICONS: Record<AlertIcon, LucideIcon> = {
   mute: BellOff,
   warning: TriangleAlert,
   info: Info,
+  sent: CircleCheck,
 };
 
 type Props = ConfirmOptions & { onConfirm: (values: Record<string, string>) => void; onCancel: () => void };
@@ -76,7 +77,7 @@ export default function ConfirmDialog({
   return (
     <div className="cf-back" onClick={onCancel}>
       <div
-        className={`cf-card${danger ? " danger" : ""}`}
+        className={`cf-card${danger ? " danger" : tone === "success" ? " success" : ""}`}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="cf-title"

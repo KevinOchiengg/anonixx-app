@@ -20,8 +20,9 @@ import Sheet from "./Sheet";
 import { DROP_FONTS_HREF, dropFontStyle } from "@/lib/dropFonts";
 import ConfessionCard from "./ConfessionCard";
 import { CATEGORIES, categoryOf } from "@/lib/confession";
-import { Activity as LActivity, Bookmark as LBookmark, Sparkles, EyeOff, Flag as LFlag, Gauge, Heart as HeartFill, Link2 as LLink2, Lock, Maximize, Pencil, Share2 } from "lucide-react";
+import { Activity as LActivity, Bookmark as LBookmark, Check, Sparkles, EyeOff, Flag as LFlag, Gauge, Heart as HeartFill, Link2 as LLink2, Lock, Maximize, Pencil, Share2 } from "lucide-react";
 import KnockLabel from "./KnockLabel";
+import { loadKnocked, useKnocked } from "@/lib/knocked";
 import { askConfirm } from "@/lib/confirm";
 import { useLiveCount } from "@/lib/liveCount";
 
@@ -384,8 +385,15 @@ function Slide({
   }
 
   const canLinkUp = !post.is_admin_drop && !post.is_own_post && post.kind !== "confession";
+  const knocked = useKnocked(post.id);
+  useEffect(() => { if (user && canLinkUp) loadKnocked(); }, [user, canLinkUp]);
   const knock = () => (user ? onLinkUp(post) : onGate("Sign in to knock"));
-  const linkBtn = (
+  const linkBtn = knocked ? (
+    <Link className="linkup knocked" href="/inbox?tab=sent" aria-label="Knocked. See your knocks">
+      <Check aria-hidden />
+      <span className="knock-label">Knocked · waiting</span>
+    </Link>
+  ) : (
     <button className="linkup" onClick={knock} aria-label={`Knock on ${post.anonymous_name || "their"} door`}>
       {post.kind === "hookup" ? <HeartFill className="lu-heart" fill="currentColor" strokeWidth={2} aria-hidden /> : <Link2 />}
       <KnockLabel name={post.anonymous_name} />

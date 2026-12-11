@@ -11,7 +11,7 @@ import * as VideoThumbnails from 'expo-video-thumbnails';
 import { Gesture, GestureDetector, Pressable as GHPressable } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useDispatch, useSelector } from 'react-redux';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -19,7 +19,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
 import {
-  Activity, Bookmark, Eye, Heart, Link2, Lock, LockOpen, MapPin, Menu, MessageCircle, MessageSquareMore, Pause, Pencil, Play, Pointer, Search, Share2, ShieldCheck, VolumeX, Music,
+  Activity, Bookmark, Check, Eye, Heart, Link2, Lock, LockOpen, MapPin, Menu, MessageCircle, MessageSquareMore, Pause, Pencil, Play, Pointer, Search, Share2, ShieldCheck, VolumeX, Music,
 } from 'lucide-react-native';
 
 import { CommentBottomSheet } from '../../components/feed/CommentBottomSheet';
@@ -42,6 +42,7 @@ import { useAuth } from '../../context/AuthContext';
 import { API_BASE_URL } from '../../config/api';
 import { apiFetch } from '../admin/adminShared';
 import { knockIn, linkedChat } from '../../utils/knock';
+import { loadKnocked, useKnocked } from '../../utils/knocked';
 import { getDeviceId } from '../../utils/deviceId';
 import AdDrop, { adHeaders } from '../../components/feed/AdDrop';
 import { pickAd } from '../../utils/adPick';
@@ -204,16 +205,31 @@ const DropOffer = React.memo(({ offer, postId }) => {
   );
 });
 
-const LinkUpButton = React.memo(({ onPress, name, wide, heart }) => {
+const LinkUpButton = React.memo(({ id, onPress, name, wide, heart }) => {
+  const knocked = useKnocked(id);
+  const nav = useNavigation();
   const glow = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    if (knocked) return undefined;
     const loop = Animated.loop(Animated.sequence([
       Animated.timing(glow, { toValue: 1, duration: 1300, useNativeDriver: true }),
       Animated.timing(glow, { toValue: 0, duration: 1300, useNativeDriver: true }),
     ]));
     loop.start();
     return () => loop.stop();
-  }, [glow]);
+  }, [glow, knocked]);
+  if (knocked) {
+    return (
+      <TouchableOpacity
+        style={[sw.linkUpWrap, sw.knockedBtn, wide && { alignSelf: 'stretch' }]}
+        onPress={() => nav.navigate('UnlockRequestsScreen', { view: 'sent' })}
+        activeOpacity={0.85} hitSlop={HIT_SLOP} accessibilityRole="button" accessibilityLabel="Knocked. See your knocks"
+      >
+        <Check size={rs(16)} color="#fff" strokeWidth={2} />
+        <Text style={sw.linkUpBtnText}>Knocked · waiting</Text>
+      </TouchableOpacity>
+    );
+  }
   return (
     <Animated.View style={[sw.linkUpWrap, wide && { alignSelf: 'stretch' }, { transform: [{ scale: glow.interpolate({ inputRange: [0, 1], outputRange: [1, 1.025] }) }] }]}>
       <TouchableOpacity
@@ -868,7 +884,7 @@ const VideoSlide = ({
 
             <LiveChips post={post} isOwnPost={isOwnPost} />
             {post.offer ? <DropOffer offer={post.offer} postId={post.id} /> : null}
-            {!isOwnPost && !post.is_admin_drop && post.kind !== 'confession' && <LinkUpButton heart={post.kind === 'hookup'} onPress={onLinkUp} name={post.anonymous_name} />}
+            {!isOwnPost && !post.is_admin_drop && post.kind !== 'confession' && <LinkUpButton id={post.id} heart={post.kind === 'hookup'} onPress={onLinkUp} name={post.anonymous_name} />}
           </View>
 
         </>
@@ -1045,7 +1061,7 @@ const AudioSlide = ({
             ) : null}
 
             <LiveChips post={post} isOwnPost={isOwnPost} />
-            {!isOwnPost && !post.is_admin_drop && post.kind !== 'confession' && <LinkUpButton heart={post.kind === 'hookup'} onPress={onLinkUp} name={post.anonymous_name} />}
+            {!isOwnPost && !post.is_admin_drop && post.kind !== 'confession' && <LinkUpButton id={post.id} heart={post.kind === 'hookup'} onPress={onLinkUp} name={post.anonymous_name} />}
           </View>
         </>
       )}
@@ -1250,7 +1266,7 @@ const TextSlide = ({
               </TouchableOpacity>
             )}
             {hasImage && post.offer ? <DropOffer offer={post.offer} postId={post.id} /> : null}
-            {hasImage && !isOwnPost && !post.is_admin_drop && post.kind !== 'confession' && <LinkUpButton heart={post.kind === 'hookup'} onPress={onLinkUp} name={post.anonymous_name} wide />}
+            {hasImage && !isOwnPost && !post.is_admin_drop && post.kind !== 'confession' && <LinkUpButton id={post.id} heart={post.kind === 'hookup'} onPress={onLinkUp} name={post.anonymous_name} wide />}
           </View>
         </>
       )}
@@ -1317,7 +1333,7 @@ const PollSlide = ({
               </AuthorProfileTrigger>
             </View>
             <LiveChips post={post} isOwnPost={isOwnPost} />
-            {!isOwnPost && !post.is_admin_drop && post.kind !== 'confession' && <LinkUpButton heart={post.kind === 'hookup'} onPress={onLinkUp} name={post.anonymous_name} />}
+            {!isOwnPost && !post.is_admin_drop && post.kind !== 'confession' && <LinkUpButton id={post.id} heart={post.kind === 'hookup'} onPress={onLinkUp} name={post.anonymous_name} />}
           </View>
         </>
       )}
@@ -1340,6 +1356,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
   const { isAuthenticated, user } = useAuth();
   const { showToast } = useToast();
   const insets = useSafeAreaInsets();
+  useEffect(() => { if (isAuthenticated) loadKnocked(); }, [isAuthenticated]);
   const tabBarHeight = useBottomTabBarHeight();
   // Estimated slide height; onLayout replaces it with the measured one.
   const estimatedSlideHeight = height - tabBarHeight;
@@ -2320,6 +2337,11 @@ const sw = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rp(8),
     paddingVertical: rp(12), paddingHorizontal: rp(18), borderRadius: RADIUS.full,
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)',
+  },
+  knockedBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rp(8),
+    paddingVertical: rp(12), paddingHorizontal: rp(18), backgroundColor: 'rgba(0,0,0,0.55)',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)', shadowOpacity: 0, elevation: 0,
   },
   linkUpBtnText: { flexShrink: 1, fontSize: FONT.sm, fontWeight: '800', color: '#fff', letterSpacing: 0.1 },
   linkUpHeart: { fontSize: rf(15) },

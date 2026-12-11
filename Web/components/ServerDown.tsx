@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { API_URL } from "@/lib/api";
 
-type State = "up" | "down" | "back";
+type State = "up" | "down" | "offline" | "back";
 
 const API_ORIGIN = new URL(API_URL).origin;
 const HEALTH_URL = `${API_ORIGIN}/health`;
@@ -13,6 +13,12 @@ const RETRY_MS = 10000;
 const TIMEOUT_MS = 8000;
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const COPY = {
+  down: { title: "Back in a moment.", body: "Anonixx is catching its breath. Nothing you shared is lost.", hint: "Checking again on its own." },
+  offline: { title: "You're offline.", body: "Check your internet connection.", hint: "" },
+  back: { title: "We're back.", body: "Everything's running again.", hint: "" },
+};
 
 async function reachable(url: string, fetcher: typeof fetch, opaque = false): Promise<boolean> {
   try {
@@ -33,16 +39,20 @@ export default function ServerDown() {
     let retry: number | undefined;
 
     const serverUp = () => reachable(HEALTH_URL, native);
-    const netUp = () => navigator.onLine && reachable(NET_URL, native, true);
+    const netUp = async () => navigator.onLine && (await reachable(NET_URL, native, true));
+    const why = async (): Promise<State> => ((await netUp()) ? "down" : "offline");
 
-    const poll = () => {
+    const poll = (delay = RETRY_MS) => {
       window.clearTimeout(retry);
       retry = window.setTimeout(async () => {
         if (await serverUp()) {
           down = false;
           setState("back");
-        } else poll();
-      }, RETRY_MS);
+        } else {
+          setState(await why());
+          poll();
+        }
+      }, delay);
     };
 
     const confirm = async () => {
@@ -51,9 +61,9 @@ export default function ServerDown() {
       try {
         if (await serverUp()) return;
         await wait(CONFIRM_GAP_MS);
-        if ((await serverUp()) || !(await netUp())) return;
+        if (await serverUp()) return;
         down = true;
-        setState("down");
+        setState(await why());
         poll();
       } finally {
         checking = false;
@@ -73,7 +83,7 @@ export default function ServerDown() {
       }
     };
 
-    const recheck = () => { if (down && document.visibilityState === "visible") poll(); };
+    const recheck = () => { if (down && document.visibilityState === "visible") poll(0); };
     document.addEventListener("visibilitychange", recheck);
     window.addEventListener("online", recheck);
     return () => {
@@ -86,16 +96,17 @@ export default function ServerDown() {
 
   if (state === "up") return null;
   const back = state === "back";
+  const copy = COPY[state];
   return (
     <div className="srv-down" role="alertdialog" aria-live="assertive" aria-labelledby="srv-down-title">
       <div className="srv-card">
         <span className={`srv-pulse${back ? " ok" : ""}`} aria-hidden />
-        <h2 id="srv-down-title">{back ? "We're back." : "Back in a moment."}</h2>
-        <p>{back ? "Everything's running again." : "Anonixx is catching its breath. Nothing you shared is lost."}</p>
+        <h2 id="srv-down-title">{copy.title}</h2>
+        <p>{copy.body}</p>
         {back ? (
           <button type="button" className="pill" onClick={() => window.location.reload()}>Continue</button>
         ) : (
-          <small>Checking again on its own.</small>
+          copy.hint ? <small>{copy.hint}</small> : null
         )}
       </div>
     </div>

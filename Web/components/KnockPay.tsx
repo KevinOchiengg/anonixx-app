@@ -9,12 +9,13 @@ import { useAuth } from "@/lib/auth";
 import { useConfirm } from "@/lib/confirm";
 import Sheet from "./Sheet";
 import { markLinked } from "./LinkedUp";
+import { markKnocked } from "@/lib/knocked";
 
 type Pack = { id: string; coins: number; display_price: string };
 type Target = { id: string; anonymous_name?: string | null; kind?: string | null; ask?: boolean };
 const PHONE_KEY = "anonixx.mpesa.phone";
 
-export function useKnock(onToast?: (m: string) => void, onSent?: (m: string) => void) {
+export function useKnock(onToast?: (m: string) => void) {
   const router = useRouter();
   const { user, refresh } = useAuth();
   const [busy, setBusy] = useState("");
@@ -35,8 +36,18 @@ export function useKnock(onToast?: (m: string) => void, onSent?: (m: string) => 
         router.push(`/chat/${r.connection_id}`);
       }
       else if (r.status === "pending") {
+        markKnocked(post.id);
         const who = post.anonymous_name || "They";
-        (onSent || onToast)?.(r.already ? `Already sent. Waiting for ${who} to answer.` : `Knock sent. ${who} decides. No answer in 7 days, your coins come back.`);
+        const seeKnocks = await confirm({
+          title: r.already ? "Already sent." : "Knock sent.",
+          message: r.already ? `Waiting for ${who} to answer.`
+            : user?.is_premium ? `${who} decides.` : `${who} decides. No answer in 7 days, your coins come back.`,
+          icon: "sent",
+          tone: "success",
+          confirmLabel: "See my knocks",
+          cancelLabel: "Done",
+        });
+        if (seeKnocks) router.push("/inbox?tab=sent");
       }
     } catch (e) {
       if (e instanceof ApiError && e.code === "coins_short") setPay(post);
@@ -44,7 +55,7 @@ export function useKnock(onToast?: (m: string) => void, onSent?: (m: string) => 
     } finally {
       setBusy("");
     }
-  }, [busy, refresh, router, onToast, onSent]);
+  }, [busy, refresh, router, onToast, confirm, user?.is_premium]);
 
   const knock = useCallback(async (post: Target) => {
     if (busy) return;
