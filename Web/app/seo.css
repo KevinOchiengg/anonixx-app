@@ -32,6 +32,11 @@
 
 .guide-body h2 { margin-top: 28px; }
 .guide-body p { color: var(--muted); line-height: 1.75; font-size: 17px; }
+.guide-related { margin-top: 28px; }
+.guide-related h2 { margin: 0 0 12px; font-size: 18px; }
+.guide-related ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.guide-related a { display: block; padding: 14px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: var(--fg); font-weight: 700; line-height: 1.4; }
+.guide-related a:hover { border-color: var(--rose); color: var(--rose); }
 .guide-meta { font-size: 13px; color: var(--muted); }
 .guide-draft { padding: 10px 14px; border-radius: 12px; background: rgba(251, 191, 36, 0.12); color: var(--gold); font-weight: 700; font-size: 14px; }
 

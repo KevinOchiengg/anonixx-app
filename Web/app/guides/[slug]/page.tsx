@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SITE_URL } from "@/lib/api";
-import { GUIDES, guideBySlug } from "@/lib/guides";
+import { GUIDES, guideBySlug, relatedGuides } from "@/lib/guides";
 import SiteFooter from "@/components/SiteFooter";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -40,6 +40,7 @@ export default async function GuidePage({ params }: Params) {
       ] },
     ],
   };
+  const related = g.draft ? [] : relatedGuides(g.slug);
   const date = new Date(g.date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
   return (
@@ -64,6 +65,14 @@ export default async function GuidePage({ params }: Params) {
         <div className="land-end">
           <Link href={g.cta.href.startsWith("/compose") ? "/signup?next=/compose" : g.cta.href} className="land-cta">{g.cta.label}</Link>
         </div>
+        {related.length ? (
+          <nav className="guide-related" aria-labelledby="related-h">
+            <h2 id="related-h">Related guides</h2>
+            <ul>
+              {related.map((r) => <li key={r.slug}><Link href={`/guides/${r.slug}`}>{r.title}</Link></li>)}
+            </ul>
+          </nav>
+        ) : null}
       </main>
       <SiteFooter />
     </>
