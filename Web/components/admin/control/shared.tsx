@@ -46,7 +46,7 @@ export function hue(key: string) {
 export function AgentFace({ name, id, size = 40 }: { name: string; id: string; size?: number }) {
   const initials = name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   return (
-    <span className="cr-face" style={{ width: size, height: size, fontSize: size * 0.36, ["--h" as string]: hue(id) }} aria-hidden>
+    <span className="ctl-face" style={{ width: size, height: size, fontSize: size * 0.36, ["--h" as string]: hue(id) }} aria-hidden>
       {initials}
     </span>
   );
@@ -57,7 +57,7 @@ export function Spark({ data, up = true }: { data: number[]; up?: boolean }) {
   const max = Math.max(...data, 1);
   const pts = data.map((v, i) => `${(i / (data.length - 1)) * 100},${30 - (v / max) * 26 - 2}`).join(" ");
   return (
-    <svg className={`cr-spark${up ? "" : " down"}`} viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden>
+    <svg className={`ctl-spark${up ? "" : " down"}`} viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden>
       <polyline points={`0,30 ${pts} 100,30`} className="fill" />
       <polyline points={pts} className="line" />
     </svg>

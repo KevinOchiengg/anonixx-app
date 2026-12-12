@@ -20,31 +20,31 @@ export default function Team({ room, onPatch, onMessage, onActivity }: {
     run(a.key, () => api(`/admin/agents/${a.key}/pause`, { method: "PUT", body: { paused: !a.paused } }));
 
   return (
-    <div className="cr-team">
+    <div className="ctl-team">
       {err ? <p className="err">{err}</p> : null}
-      <div className="cr-grid">
+      <div className="ctl-grid">
         {room.agents.map((a) => {
           const st = status(a, room.config.stopped);
           return (
-            <article key={a.key} className="cr-agent">
+            <article key={a.key} className="ctl-agent">
               <header>
                 <AgentFace name={a.name} id={a.key} />
                 <div>
                   <h4>{a.name}</h4>
-                  <span className={`cr-status ${st.tone}`}><i />{st.label}</span>
+                  <span className={`ctl-status ${st.tone}`}><i />{st.label}</span>
                 </div>
                 {a.days.length ? (
-                  <button type="button" className="cr-icon" disabled={busy === a.key} onClick={() => togglePause(a)} aria-label={a.paused ? `Start ${a.name}` : `Pause ${a.name}`} title={a.paused ? "Start" : "Pause"}>
+                  <button type="button" className="ctl-icon" disabled={busy === a.key} onClick={() => togglePause(a)} aria-label={a.paused ? `Start ${a.name}` : `Pause ${a.name}`} title={a.paused ? "Start" : "Pause"}>
                     {a.paused ? <Play size={16} strokeWidth={2} /> : <Pause size={16} strokeWidth={2} />}
                   </button>
                 ) : null}
               </header>
-              <p className="cr-role">{a.role}</p>
-              <p className="cr-when">{schedule(a)}</p>
-              <button type="button" className="cr-last" onClick={() => onActivity(a.key)}>
+              <p className="ctl-role">{a.role}</p>
+              <p className="ctl-when">{schedule(a)}</p>
+              <button type="button" className="ctl-last" onClick={() => onActivity(a.key)}>
                 {a.last ? <><b>{a.last.title}</b><small>{ago(a.last.at)}</small></> : <small>Nothing logged yet</small>}
               </button>
-              <div className="cr-dial" role="radiogroup" aria-label={`How freely ${a.name} acts`}>
+              <div className="ctl-dial" role="radiogroup" aria-label={`How freely ${a.name} acts`}>
                 {AUTONOMY.map((o) => (
                   <button key={o.id} type="button" role="radio" aria-checked={a.autonomy === o.id} title={o.hint}
                     className={a.autonomy === o.id ? "on" : ""} disabled={busy === a.key} onClick={() => setAutonomy(a, o.id)}>
@@ -52,15 +52,15 @@ export default function Team({ room, onPatch, onMessage, onActivity }: {
                   </button>
                 ))}
               </div>
-              <button type="button" className="cr-msg-btn" onClick={() => onMessage(a.key)}>
-                <MessageSquarePlus size={15} strokeWidth={2} /> Message{a.open ? <span className="cr-count">{a.open}</span> : null}
+              <button type="button" className="ctl-msg-btn" onClick={() => onMessage(a.key)}>
+                <MessageSquarePlus size={15} strokeWidth={2} /> Message{a.open ? <span className="ctl-count">{a.open}</span> : null}
               </button>
             </article>
           );
         })}
       </div>
 
-      <section className="cr-card cr-red">
+      <section className="ctl-card ctl-red">
         <header><h3><ShieldAlert size={17} strokeWidth={2} /> Always asks you first</h3><small>Whatever the dial says</small></header>
         <ul>{room.red_list.map((r) => <li key={r}>{r}</li>)}</ul>
       </section>

@@ -60,8 +60,8 @@ export default function ControlRoom() {
   const go = (t: "activity" | "team", filter?: string) => { if (filter) setLevel(filter); setTab(t); };
 
   return (
-    <div className="cr">
-      <header className="cr-head">
+    <div className="ctl">
+      <header className="ctl-head">
         <div>
           <h2>Control room</h2>
           <p>Your agent team runs Anonixx. You set the direction.</p>
@@ -71,19 +71,19 @@ export default function ControlRoom() {
 
       {room ? <Goal goal={room.config.goal} onDone={load} /> : null}
 
-      <nav className="cr-tabs" role="tablist">
+      <nav className="ctl-tabs" role="tablist">
         {TABS.map(({ id, label, icon: Icon }) => {
           const n = id === "activity" ? room?.needs_you : id === "messages" ? room?.team_open : 0;
           return (
             <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
-              <Icon size={16} strokeWidth={2} /><span>{label}</span>{n ? <span className="cr-count">{n}</span> : null}
+              <Icon size={16} strokeWidth={2} /><span>{label}</span>{n ? <span className="ctl-count">{n}</span> : null}
             </button>
           );
         })}
       </nav>
 
       {err ? <p className="err">{err}</p> : null}
-      {tab === "reports" ? <Reports /> : !room ? <div className="cr-skeleton" aria-busy><i /><i /><i /><i /></div> : tab === "today" ? (
+      {tab === "reports" ? <Reports /> : !room ? <div className="ctl-skeleton" aria-busy><i /><i /><i /><i /></div> : tab === "today" ? (
         <Today room={room} recent={recent} onPatch={load} go={go} />
       ) : tab === "team" ? (
         <Team room={room} onPatch={load} onMessage={(k) => { setTo(k); setTab("messages"); }} onActivity={(k) => { setAgent(k); setLevel(""); setTab("activity"); }} />
@@ -107,7 +107,7 @@ function StopAll({ stopped, onDone }: { stopped: boolean; onDone: () => void }) 
     try { await api("/admin/control/config", { method: "PUT", body: { stopped: !stopped } }); onDone(); } finally { setBusy(false); }
   }
   return (
-    <button type="button" className={`cr-power${stopped ? " off" : ""}`} onClick={flip} disabled={busy} aria-pressed={!stopped}>
+    <button type="button" className={`ctl-power${stopped ? " off" : ""}`} onClick={flip} disabled={busy} aria-pressed={!stopped}>
       <Power size={16} strokeWidth={2} />
       <span><b>{stopped ? "Team stopped" : "Team running"}</b><small>{stopped ? "Tap to start" : "Tap to stop all"}</small></span>
     </button>
@@ -125,8 +125,8 @@ function Goal({ goal, onDone }: { goal: string; onDone: () => void }) {
     try { await api("/admin/control/config", { method: "PUT", body: { goal: val } }); setEdit(false); onDone(); } finally { setBusy(false); }
   }
   return (
-    <section className="cr-goal">
-      <span className="cr-goal-ic"><Target size={18} strokeWidth={2} /></span>
+    <section className="ctl-goal">
+      <span className="ctl-goal-ic"><Target size={18} strokeWidth={2} /></span>
       {edit ? (
         <form onSubmit={save}>
           <input value={val} onChange={(e) => setVal(e.target.value)} maxLength={300} placeholder="Double Google visitors by the end of the month" aria-label="Team goal" autoFocus />
@@ -134,7 +134,7 @@ function Goal({ goal, onDone }: { goal: string; onDone: () => void }) {
           <button type="button" className="adm-btn" onClick={() => { setVal(goal); setEdit(false); }}>Cancel</button>
         </form>
       ) : (
-        <button type="button" className="cr-goal-text" onClick={() => setEdit(true)}>
+        <button type="button" className="ctl-goal-text" onClick={() => setEdit(true)}>
           <small>Team goal</small>
           <b>{goal || "Set one goal the whole team works toward"}</b>
           <Pencil size={14} strokeWidth={2} />

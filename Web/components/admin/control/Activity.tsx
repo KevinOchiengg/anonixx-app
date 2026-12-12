@@ -42,8 +42,8 @@ export default function Activity({ agents, agent, setAgent, level, setLevel, onC
 
   let lastDay = "";
   return (
-    <div className="cr-activity">
-      <div className="cr-filters">
+    <div className="ctl-activity">
+      <div className="ctl-filters">
         <div className="adm-seg-sm">
           {LEVELS.map(([id, l]) => <button key={id} type="button" className={level === id ? "on" : ""} onClick={() => setLevel(id)}>{l}</button>)}
         </div>
@@ -53,10 +53,10 @@ export default function Activity({ agents, agent, setAgent, level, setLevel, onC
         </select>
       </div>
       {err ? <p className="err">{err}</p> : null}
-      {!page ? <p className="cr-quiet">Loading…</p> : !page.items.length ? (
-        <div className="cr-empty"><b>{level === "needs_you" ? "Nothing waiting for you." : "Nothing here yet."}</b><span>Agent actions, reports and questions show up here as they happen.</span></div>
+      {!page ? <p className="ctl-quiet">Loading…</p> : !page.items.length ? (
+        <div className="ctl-empty"><b>{level === "needs_you" ? "Nothing waiting for you." : "Nothing here yet."}</b><span>Agent actions, reports and questions show up here as they happen.</span></div>
       ) : (
-        <ol className="cr-timeline">
+        <ol className="ctl-timeline">
           {page.items.map((it) => {
             const day = dayOf(it.created_at);
             const head = day !== lastDay ? (lastDay = day) : null;
@@ -64,21 +64,21 @@ export default function Activity({ agents, agent, setAgent, level, setLevel, onC
             const asking = it.level === "needs_you" && !it.resolved_at;
             return (
               <li key={it.id} className={`lv-${it.level}${it.undone_at ? " undone" : ""}`}>
-                {head ? <h4 className="cr-day">{head}</h4> : null}
-                <div className="cr-entry">
-                  <span className="cr-dot"><Icon size={14} strokeWidth={2} /></span>
-                  <div className="cr-body">
-                    <button type="button" className="cr-entry-head" onClick={() => setOpen(open === it.id ? "" : it.id)} aria-expanded={open === it.id}>
+                {head ? <h4 className="ctl-day">{head}</h4> : null}
+                <div className="ctl-entry">
+                  <span className="ctl-dot"><Icon size={14} strokeWidth={2} /></span>
+                  <div className="ctl-body">
+                    <button type="button" className="ctl-entry-head" onClick={() => setOpen(open === it.id ? "" : it.id)} aria-expanded={open === it.id}>
                       <b>{it.title}</b>
-                      <span className="cr-meta">
+                      <span className="ctl-meta">
                         <AgentFace name={names[it.agent] || it.agent} id={it.agent} size={18} />
                         {names[it.agent] || it.agent} · {ago(it.created_at)}
                         {it.undone_at ? <em>undone</em> : it.resolved_at ? <em>{it.decision === "approve" ? "approved" : "declined"}</em> : null}
                       </span>
                     </button>
-                    {open === it.id && it.detail ? <pre className="cr-detail">{it.detail}</pre> : null}
+                    {open === it.id && it.detail ? <pre className="ctl-detail">{it.detail}</pre> : null}
                     {asking || (it.undo && !it.undone_at) || it.link ? (
-                      <div className="cr-entry-actions">
+                      <div className="ctl-entry-actions">
                         {asking ? (
                           <>
                             <button type="button" className="adm-btn primary" disabled={busy === it.id} onClick={() => act(it, "resolve", { decision: "approve" })}><Check size={14} /> Yes, do it</button>
@@ -86,7 +86,7 @@ export default function Activity({ agents, agent, setAgent, level, setLevel, onC
                           </>
                         ) : null}
                         {it.undo && !it.undone_at ? <button type="button" className="adm-btn" disabled={busy === it.id} onClick={() => act(it, "undo")}><RotateCcw size={14} /> Undo</button> : null}
-                        {it.link ? <a className="cr-link" href={it.link} target={it.link.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer">Open <ExternalLink size={13} /></a> : null}
+                        {it.link ? <a className="ctl-link" href={it.link} target={it.link.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer">Open <ExternalLink size={13} /></a> : null}
                       </div>
                     ) : null}
                   </div>

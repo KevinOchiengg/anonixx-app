@@ -43,9 +43,9 @@ export default function Instructions({ agents, to, setTo, onChange }: {
   }
 
   return (
-    <div className="cr-ins">
-      <form className="cr-compose" onSubmit={send}>
-        <div className="cr-to" role="radiogroup" aria-label="Send to">
+    <div className="ctl-ins">
+      <form className="ctl-compose" onSubmit={send}>
+        <div className="ctl-to" role="radiogroup" aria-label="Send to">
           <button type="button" role="radio" aria-checked={to === "team"} className={to === "team" ? "on" : ""} onClick={() => setTo("team")}>
             <Users size={14} strokeWidth={2} /> Whole team
           </button>
@@ -58,40 +58,40 @@ export default function Instructions({ agents, to, setTo, onChange }: {
         <textarea ref={box} value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={2000}
           placeholder={to === "team" ? "Tell the whole team what matters this week…" : `What should ${names[to] || "this agent"} do next?`}
           onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send(e); }} />
-        <div className="cr-compose-foot">
-          <div className="cr-ideas">{IDEAS.map((i) => <button key={i} type="button" onClick={() => { setText(i); box.current?.focus(); }}>{i.replace(/ $/, "…")}</button>)}</div>
+        <div className="ctl-compose-foot">
+          <div className="ctl-ideas">{IDEAS.map((i) => <button key={i} type="button" onClick={() => { setText(i); box.current?.focus(); }}>{i.replace(/ $/, "…")}</button>)}</div>
           <button type="submit" className="adm-btn primary" disabled={busy || text.trim().length < 2}><Send size={14} strokeWidth={2} /> {busy ? "Sending…" : "Send"}</button>
         </div>
-        <small className="cr-hint">They read it at the start of their next run, then reply here.</small>
+        <small className="ctl-hint">They read it at the start of their next run, then reply here.</small>
       </form>
       {err ? <p className="err">{err}</p> : null}
 
-      <div className="cr-filters">
+      <div className="ctl-filters">
         <div className="adm-seg-sm">
           <button type="button" className={view === "open" ? "on" : ""} onClick={() => setView("open")}>In progress</button>
           <button type="button" className={view === "done" ? "on" : ""} onClick={() => setView("done")}>Done</button>
         </div>
       </div>
 
-      {!items ? <p className="cr-quiet">Loading…</p> : !items.length ? (
-        <div className="cr-empty"><b>{view === "open" ? "No open instructions." : "Nothing finished yet."}</b><span>Anything you send shows here with the agents&apos; replies.</span></div>
+      {!items ? <p className="ctl-quiet">Loading…</p> : !items.length ? (
+        <div className="ctl-empty"><b>{view === "open" ? "No open instructions." : "Nothing finished yet."}</b><span>Anything you send shows here with the agents&apos; replies.</span></div>
       ) : (
-        <ul className="cr-thread">
+        <ul className="ctl-thread">
           {items.map((i) => {
             const state = i.status === "done" ? "Done" : i.status === "working" ? "Working on it" : i.seen_by.length ? `Seen by ${i.seen_by.map((s) => names[s] || s).join(", ")}` : "Waiting for next run";
             return (
               <li key={i.id}>
-                <div className="cr-bubble me">
+                <div className="ctl-bubble me">
                   <header>
-                    <span className="cr-chip">{i.to === "team" ? "Whole team" : names[i.to] || i.to}</span>
-                    <span className={`cr-state s-${i.status}`}>{state}</span>
+                    <span className="ctl-chip">{i.to === "team" ? "Whole team" : names[i.to] || i.to}</span>
+                    <span className={`ctl-state s-${i.status}`}>{state}</span>
                     <small>{ago(i.created_at)}</small>
-                    {i.status !== "done" ? <button type="button" className="cr-icon sm" onClick={() => withdraw(i.id)} aria-label="Withdraw"><Trash2 size={14} strokeWidth={2} /></button> : null}
+                    {i.status !== "done" ? <button type="button" className="ctl-icon sm" onClick={() => withdraw(i.id)} aria-label="Withdraw"><Trash2 size={14} strokeWidth={2} /></button> : null}
                   </header>
                   <p>{i.text}</p>
                 </div>
                 {(i.replies || []).map((r, n) => (
-                  <div key={n} className="cr-bubble them">
+                  <div key={n} className="ctl-bubble them">
                     <AgentFace name={names[r.agent] || r.agent} id={r.agent} size={26} />
                     <div><b>{names[r.agent] || r.agent}</b> <small>{ago(r.at)}</small><p>{r.text}</p></div>
                   </div>
