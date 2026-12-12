@@ -134,6 +134,8 @@ class Settings(BaseSettings):
     GITHUB_TOKEN: str = ""
     GITHUB_REPO: str = "KevinOchiengg/anonixx-app"
     GITHUB_BRANCH: str = "main"
+    # CONTROL ROOM: shared secret agents send as X-Agent-Key to read briefings and log activity.
+    AGENT_API_KEY: str = ""
 
     # RESEND (email)
     RESEND_API_KEY: str = ""

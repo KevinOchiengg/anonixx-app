@@ -33,7 +33,7 @@ from app.api.v1 import public
 from app.api.v1 import notifications
 from app.api.v1 import lives
 from app.api.v1 import visits
-from app.api.v1 import admin_insights, agent_hub, discover
+from app.api.v1 import admin_insights, agent_hub, control_room, discover
 from app.tasks import admin_monitor
 from app.api.v1 import (
     auth,
@@ -144,6 +144,7 @@ async def _ensure_indexes():
             log.info("Held %d member photos/videos for review", held)
         from app.utils import activity
         await activity.ensure_indexes(db)
+        await control_room.ensure_indexes(db)
         await db["drop_threads"].create_index([("user_id", 1), ("drop_id", 1), ("created_at", -1)], background=True)
         asyncio.create_task(drops.remove_duplicate_comments(db))   # one-off, in the background
         await db["user_activity_days"].create_index([("user_id", 1), ("day", 1)], background=True)
@@ -399,6 +400,7 @@ app.include_router(notifications.router, prefix=settings.API_V1_PREFIX)
 app.include_router(visits.router, prefix=settings.API_V1_PREFIX)
 app.include_router(admin_insights.router, prefix=settings.API_V1_PREFIX)
 app.include_router(agent_hub.router, prefix=settings.API_V1_PREFIX)
+app.include_router(control_room.router, prefix=settings.API_V1_PREFIX)
 app.include_router(discover.router, prefix=settings.API_V1_PREFIX)
 app.include_router(lives.router, prefix=settings.API_V1_PREFIX)
 app.include_router(lives.admin_router, prefix=settings.API_V1_PREFIX)

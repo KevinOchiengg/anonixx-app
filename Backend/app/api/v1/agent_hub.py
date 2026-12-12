@@ -25,6 +25,7 @@ FOLDERS = {
     "weekly": "Chief of staff", "growth": "Growth hacker", "research": "Researcher", "content": "Content scout",
     "seo": "SEO manager", "revenue": "Revenue manager", "tiktok": "TikTok manager", "marketing": "Marketing manager",
     "product": "Product manager", "affiliate": "Affiliate manager",
+    "analyst": "Analyst", "ops": "Ops watch", "qa": "QA tester", "moderation": "Moderator helper", "retention": "Retention manager",
 }
 
 
@@ -43,6 +44,11 @@ TEAM = [
     {"key": "marketing-manager", "name": "Marketing manager", "folder": "marketing", "days": [], "hour": 0, "minute": 0},
     {"key": "product-manager", "name": "Product manager", "folder": "product", "days": [], "hour": 0, "minute": 0},
     {"key": "posting-manager", "name": "Posting manager", "folder": "content/posted", "days": [], "hour": 0, "minute": 0},
+    {"key": "analyst", "name": "Analyst", "folder": "analyst", "days": [0, 1, 2, 3, 4, 5, 6], "hour": 4, "minute": 30},
+    {"key": "ops-watch", "name": "Ops watch", "folder": "ops", "days": [0, 1, 2, 3, 4, 5, 6], "hour": 4, "minute": 0},
+    {"key": "qa-tester", "name": "QA tester", "folder": "qa", "days": [1, 4], "hour": 6, "minute": 0},
+    {"key": "moderator-helper", "name": "Moderator helper", "folder": "moderation", "days": [0, 1, 2, 3, 4, 5, 6], "hour": 6, "minute": 30},
+    {"key": "retention-manager", "name": "Retention manager", "folder": "retention", "days": [2], "hour": 5, "minute": 30},
 ]
 TEAM_KEYS = {a["key"] for a in TEAM}
 

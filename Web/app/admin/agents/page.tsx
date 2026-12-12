@@ -1,179 +1,145 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { Activity as IcActivity, FileText, LayoutDashboard, MessagesSquare, Pencil, Power, Target, Users } from "lucide-react";
 import { api } from "@/lib/api";
-import { Badge } from "@/components/admin/bits";
 import { useAdminRole } from "@/components/admin/AdminShell";
+import Reports from "@/components/admin/control/Reports";
+import Today from "@/components/admin/control/Today";
+import Team from "@/components/admin/control/Team";
+import Activity from "@/components/admin/control/Activity";
+import Instructions from "@/components/admin/control/Instructions";
+import { askConfirm } from "@/lib/confirm";
+import type { Item, Room } from "@/components/admin/control/shared";
+import "@/app/control.css";
 
-type Draft = {
-  index: number; path: string; title: string; status: string; type: string | null; suggested_time: string | null;
-  confession: string; poll_options: string[]; teaser: string | null; why: string | null; scheduled_id: string | null; error: string | null;
-};
-type Agent = { folder: string; agent: string; latest: string; count: number; recent: string[] };
-type Member = {
-  key: string; name: string; days: number[]; hour: number; minute: number;
-  scheduled: boolean; paused: boolean; on_demand: boolean; latest: string | null; reports: number;
-};
-type Hub = { configured: boolean; repo: string; agents: Agent[]; drafts: Draft[]; decided?: Draft[]; team?: Member[] };
+const TABS = [
+  { id: "today", label: "Today", icon: LayoutDashboard },
+  { id: "team", label: "Team", icon: Users },
+  { id: "activity", label: "Activity", icon: IcActivity },
+  { id: "messages", label: "Messages", icon: MessagesSquare },
+  { id: "reports", label: "Drafts & reports", icon: FileText },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
 
-const dateOf = (path: string) => (path.match(/(\d{4}-\d{2}-\d{2})/) || [])[1] || path.split("/").pop();
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-function nextRun(m: Member): Date | null {
-  if (!m.days.length) return null;
-  const now = new Date();
-  for (let i = 0; i < 8; i++) {
-    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + i, m.hour, m.minute));
-    if (m.days.includes(d.getUTCDay()) && d > now) return d;
-  }
-  return null;
-}
-
-function scheduleText(m: Member) {
-  if (!m.scheduled) return "Runs only when you ask";
-  if (m.on_demand && m.paused) return "Off. Start it and it works every day until you stop it";
-  const t = new Date(Date.UTC(2000, 0, 2, m.hour, m.minute)).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  return m.days.length === 7 ? `Every day, ${t}` : `Every ${m.days.map((d) => DAYS[d]).join(", ")}, ${t}`;
-}
-
-export default function AgentsPage() {
-  const [hub, setHub] = useState<Hub | null>(null);
-  const [err, setErr] = useState("");
-  const [open, setOpen] = useState<{ path: string; text: string } | null>(null);
-  const [busy, setBusy] = useState("");
-  const [note, setNote] = useState("");
+export default function ControlRoom() {
   const { isSuper } = useAdminRole();
+  const [tab, setTabState] = useState<Tab>("today");
+  const [room, setRoom] = useState<Room | null>(null);
+  const [recent, setRecent] = useState<Item[] | null>(null);
+  const [err, setErr] = useState("");
+  const [agent, setAgent] = useState("");
+  const [level, setLevel] = useState("");
+  const [to, setTo] = useState("team");
 
-  const load = useCallback(() => api<Hub>("/admin/agents").then(setHub).catch((e) => setErr((e as Error).message)), []);
-  useEffect(() => { load(); }, [load]);
-
-  const read = (path: string) => {
-    setOpen({ path, text: "Loading…" });
-    api<{ text: string }>(`/admin/agents/file?path=${encodeURIComponent(path)}`).then((r) => setOpen({ path, text: r.text })).catch((e) => setOpen({ path, text: (e as Error).message }));
+  const setTab = (t: Tab) => {
+    setTabState(t);
+    const u = new URL(window.location.href);
+    if (t === "today") u.searchParams.delete("tab"); else u.searchParams.set("tab", t);
+    window.history.replaceState(null, "", u);
   };
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab") as Tab | null;
+    if (t && TABS.some((x) => x.id === t)) setTabState(t);
+  }, []);
 
-  async function decide(d: Draft, decision: "approve" | "reject") {
-    const key = `${d.path}#${d.title}`;
-    setBusy(key); setErr(""); setNote("");
-    try {
-      const r = await api<{ status: string; scheduled_id: string | null; note: string | null }>("/admin/agents/decide", { body: { path: d.path, title: d.title, decision } });
-      setNote(r.note || (decision === "approve" ? `“${d.title}” is scheduled. It'll post as Anonixx${d.suggested_time ? ` at ${d.suggested_time}` : " in about 10 minutes"}.` : `“${d.title}” rejected.`));
-      await load();
-    } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
-  }
+  const load = useCallback(() => {
+    api<Room>("/admin/control").then(setRoom).catch((e) => setErr((e as Error).message));
+    api<{ items: Item[] }>("/admin/control/activity?limit=8").then((r) => setRecent(r.items)).catch(() => setRecent([]));
+  }, []);
+  useEffect(() => { if (isSuper) load(); }, [isSuper, load]);
 
-  async function pause(m: Member) {
-    setBusy(m.key); setErr(""); setNote("");
-    try {
-      await api(`/admin/agents/${m.key}/pause`, { method: "PUT", body: { paused: !m.paused } });
-      const next = nextRun(m);
-      const when = next ? next.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "its next turn";
-      setNote(m.paused ? `${m.name} is on. It starts ${when}.` : `${m.name} is ${m.on_demand ? "off" : "paused"}. It does nothing until you ${m.on_demand ? "start" : "resume"} it.`);
-      await load();
-    } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
-  }
-
-  if (hub && !hub.configured) {
+  if (!isSuper) {
     return (
       <>
-        <div className="adm-pagehead"><div><h2>Agent hub</h2><p>Your agent team's reports, and one-click approval for their drafts.</p></div></div>
-        <div className="adm-panel">
-          <h3>Connect GitHub to switch this on</h3>
-          <p className="muted">The agents write their reports into the repo ({hub.repo}). The dashboard needs permission to read them and save your decisions.</p>
-          <ol className="small">
-            <li>On GitHub: Settings → Developer settings → Fine-grained tokens → Generate new token.</li>
-            <li>Repository access: only <b>{hub.repo}</b>. Permissions: <b>Contents: Read and write</b>.</li>
-            <li>On Render: the <b>anonixx-app</b> web service (the backend at anonixx-app.onrender.com) → Environment → add <code>GITHUB_TOKEN</code> with that token → <b>Save, rebuild, and deploy</b>.</li>
-          </ol>
-        </div>
+        <div className="adm-pagehead"><div><h2>Agent hub</h2><p>What your agents found, and their drafts waiting for a yes or no.</p></div></div>
+        <Reports />
       </>
     );
   }
 
+  const go = (t: "activity" | "team", filter?: string) => { if (filter) setLevel(filter); setTab(t); };
+
   return (
-    <>
-      <div className="adm-pagehead"><div><h2>Agent hub</h2><p>What your agents found, and their drafts waiting for a yes or no. Approving schedules the drop as Anonixx.</p></div></div>
+    <div className="cr">
+      <header className="cr-head">
+        <div>
+          <h2>Control room</h2>
+          <p>Your agent team runs Anonixx. You set the direction.</p>
+        </div>
+        {room ? <StopAll stopped={room.config.stopped} onDone={load} /> : null}
+      </header>
+
+      {room ? <Goal goal={room.config.goal} onDone={load} /> : null}
+
+      <nav className="cr-tabs" role="tablist">
+        {TABS.map(({ id, label, icon: Icon }) => {
+          const n = id === "activity" ? room?.needs_you : id === "messages" ? room?.team_open : 0;
+          return (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
+              <Icon size={16} strokeWidth={2} /><span>{label}</span>{n ? <span className="cr-count">{n}</span> : null}
+            </button>
+          );
+        })}
+      </nav>
+
       {err ? <p className="err">{err}</p> : null}
-      {note ? <p className="ok">{note}</p> : null}
-      {!hub ? <p className="muted small">Loading…</p> : (
-        <div className="adm-dash">
-          {hub.team?.length ? (
-            <div className="adm-panel w12">
-              <h3>Your agents</h3>
-              {hub.team.map((m) => {
-                const next = !m.paused ? nextRun(m) : null;
-                return (
-                  <div key={m.key} className="adm-check">
-                    <span className="dot" style={{ background: !m.scheduled ? "var(--muted, #888)" : m.paused ? "#e5a03a" : "#3ecf8e" }} />
-                    <span style={{ flex: 1 }}>
-                      <b>{m.name}</b>{" "}
-                      {m.scheduled ? (m.paused ? <Badge tone="warn">{m.on_demand ? "off" : "paused"}</Badge> : <Badge tone="ok">on</Badge>) : <Badge>on request</Badge>}
-                      <br />
-                      <span className="muted small">
-                        {scheduleText(m)}
-                        {next ? ` · next ${next.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}` : ""}
-                        {" · "}
-                        {m.latest
-                          ? <button type="button" className="adm-linkbtn small" onClick={() => read(m.latest!)}>last report {dateOf(m.latest)}</button>
-                          : "no report yet"}
-                      </span>
-                    </span>
-                    {isSuper && m.scheduled ? (
-                      <button type="button" className={`adm-btn${m.paused ? " primary" : ""}`} disabled={busy === m.key} onClick={() => pause(m)}>
-                        {busy === m.key ? "Saving…" : m.on_demand ? (m.paused ? "Start" : "Stop") : m.paused ? "Resume" : "Pause"}
-                      </button>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          ) : null}
-          <div className="adm-panel w7">
-            <h3>Drafts waiting for you <Badge>{hub.drafts.length}</Badge></h3>
-            {hub.drafts.length === 0 ? <p className="adm-empty">Nothing waiting. The content scout drafts new drops every Tuesday.</p> : hub.drafts.map((d) => {
-              const key = `${d.path}#${d.title}`;
-              return (
-                <div key={key} className="adm-card">
-                  <div className="adm-chips"><b>{d.title}</b>{d.type ? <Badge>{d.type}</Badge> : null}<span className="muted small">{d.suggested_time || "no time set"}</span></div>
-                  <p className="adm-text">{d.confession}</p>
-                  {d.poll_options.length ? <ul className="small">{d.poll_options.map((o) => <li key={o}>{o}</li>)}</ul> : null}
-                  {d.teaser ? <p className="muted small"><b>Social caption:</b> {d.teaser}</p> : null}
-                  {d.why ? <p className="muted small"><b>Why:</b> {d.why}</p> : null}
-                  <div className="adm-actions">
-                    <button type="button" className="adm-btn danger" disabled={busy === key} onClick={() => decide(d, "reject")}>Reject</button>
-                    <button type="button" className="adm-btn primary" disabled={busy === key} onClick={() => decide(d, "approve")}>{busy === key ? "Working…" : "Approve & schedule"}</button>
-                  </div>
-                </div>
-              );
-            })}
-            {hub.decided?.length ? (
-              <>
-                <h3>Recently decided</h3>
-                <ul className="adm-bars">{hub.decided.map((d) => <li key={`${d.path}#${d.title}`}><span>{d.title}</span><Badge tone={d.status === "rejected" ? "bad" : "ok"}>{d.status}</Badge></li>)}</ul>
-              </>
-            ) : null}
-          </div>
-          <div className="adm-panel w5">
-            <h3>Latest reports</h3>
-            {hub.agents.length === 0 ? <p className="adm-empty">No reports yet.</p> : hub.agents.map((a) => (
-              <div key={a.folder} className="adm-check">
-                <span className="dot" />
-                <span style={{ flex: 1 }}>
-                  <b>{a.agent}</b> <span className="muted small">· {a.count} report{a.count === 1 ? "" : "s"}</span><br />
-                  {a.recent.slice(0, 3).map((p) => <button key={p} type="button" className="adm-linkbtn small" style={{ marginRight: 10 }} onClick={() => read(p)}>{dateOf(p)}</button>)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
+      {tab === "reports" ? <Reports /> : !room ? <div className="cr-skeleton" aria-busy><i /><i /><i /><i /></div> : tab === "today" ? (
+        <Today room={room} recent={recent} onPatch={load} go={go} />
+      ) : tab === "team" ? (
+        <Team room={room} onPatch={load} onMessage={(k) => { setTo(k); setTab("messages"); }} onActivity={(k) => { setAgent(k); setLevel(""); setTab("activity"); }} />
+      ) : tab === "activity" ? (
+        <Activity agents={room.agents} agent={agent} setAgent={setAgent} level={level} setLevel={setLevel} onChange={load} />
+      ) : (
+        <Instructions agents={room.agents} to={to} setTo={setTo} onChange={load} />
       )}
-      {open ? (
-        <div className="adm-modal" onClick={() => setOpen(null)}>
-          <div className="adm-pagedetail" onClick={(e) => e.stopPropagation()}>
-            <div className="adm-panel-head"><h3 className="adm-clip">{open.path}</h3><button type="button" className="adm-btn" onClick={() => setOpen(null)}>Close</button></div>
-            <pre className="adm-md">{open.text}</pre>
-          </div>
-        </div>
-      ) : null}
-    </>
+    </div>
+  );
+}
+
+function StopAll({ stopped, onDone }: { stopped: boolean; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  async function flip() {
+    if (!stopped && !(await askConfirm({
+      title: "Stop the whole team?", message: "Every agent stops at the start of its next run until you start them again.",
+      confirmLabel: "Stop all", tone: "danger", icon: "warning",
+    }))) return;
+    setBusy(true);
+    try { await api("/admin/control/config", { method: "PUT", body: { stopped: !stopped } }); onDone(); } finally { setBusy(false); }
+  }
+  return (
+    <button type="button" className={`cr-power${stopped ? " off" : ""}`} onClick={flip} disabled={busy} aria-pressed={!stopped}>
+      <Power size={16} strokeWidth={2} />
+      <span><b>{stopped ? "Team stopped" : "Team running"}</b><small>{stopped ? "Tap to start" : "Tap to stop all"}</small></span>
+    </button>
+  );
+}
+
+function Goal({ goal, onDone }: { goal: string; onDone: () => void }) {
+  const [edit, setEdit] = useState(false);
+  const [val, setVal] = useState(goal);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setVal(goal), [goal]);
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try { await api("/admin/control/config", { method: "PUT", body: { goal: val } }); setEdit(false); onDone(); } finally { setBusy(false); }
+  }
+  return (
+    <section className="cr-goal">
+      <span className="cr-goal-ic"><Target size={18} strokeWidth={2} /></span>
+      {edit ? (
+        <form onSubmit={save}>
+          <input value={val} onChange={(e) => setVal(e.target.value)} maxLength={300} placeholder="Double Google visitors by the end of the month" aria-label="Team goal" autoFocus />
+          <button type="submit" className="adm-btn primary" disabled={busy}>Save</button>
+          <button type="button" className="adm-btn" onClick={() => { setVal(goal); setEdit(false); }}>Cancel</button>
+        </form>
+      ) : (
+        <button type="button" className="cr-goal-text" onClick={() => setEdit(true)}>
+          <small>Team goal</small>
+          <b>{goal || "Set one goal the whole team works toward"}</b>
+          <Pencil size={14} strokeWidth={2} />
+        </button>
+      )}
+    </section>
   );
 }

@@ -30,7 +30,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     title: "Create",
     items: [
       { href: "/admin/post", label: "Post a drop", icon: <IcPost />, scope: "content" },
-      { href: "/admin/agents", label: "Agent hub", icon: <IcBot />, scope: "content" },
+      { href: "/admin/agents", label: "Control room", icon: <IcBot />, scope: "content" },
       { href: "/admin/sounds", label: "Sounds", icon: <IcMusic />, scope: "content" },
       { href: "/admin/captions", label: "Captions", icon: <IcCaptions />, superOnly: true },
       { href: "/admin/search", label: "Search", icon: <IcSearch />, scope: "content" },

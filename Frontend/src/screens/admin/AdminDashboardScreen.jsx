@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ArrowLeft, BadgeCheck, Users, Flag, TrendingUp, Megaphone, AlertTriangle, FileText, MessageCircle, RotateCcw, Search, HeartHandshake, Sparkles, Activity, Eye } from 'lucide-react-native';
+import { ArrowLeft, BadgeCheck, Users, Flag, TrendingUp, Megaphone, AlertTriangle, FileText, MessageCircle, RotateCcw, Search, HeartHandshake, Sparkles, Activity, Eye, Bot } from 'lucide-react-native';
 
 import { rs, rf, rp, SPACING, FONT, RADIUS, HIT_SLOP } from '../../utils/responsive';
 import { useToast } from '../../components/ui/Toast';
@@ -172,6 +172,16 @@ export default function AdminDashboardScreen({ navigation }) {
         </View>
 
         {role.is_super_admin ? <FeedTestCard authHeaders={authHeaders} /> : null}
+
+        {role.is_super_admin ? (
+          <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminControl')} activeOpacity={0.85}>
+            <Bot size={rs(20)} color={T.primary} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.navCardTitle}>Control room</Text>
+              <Text style={s.navCardDesc}>Your agent team: goal, numbers, activity and messages</Text>
+            </View>
+          </TouchableOpacity>
+        ) : null}
 
         {/* Nav */}
         <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminUsers', { isSuper: !!role.is_super_admin })} activeOpacity={0.85}>
