@@ -103,6 +103,8 @@ export default function AdminControlScreen({ navigation }) {
   return (
     <SafeAreaView style={st.safe} edges={['top']}>
       <AdminHeader title="Control room" onBack={() => navigation.goBack()} />
+      <ScrollView style={st.fill} contentContainerStyle={st.page} keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={T.primary} />}>
       <View style={st.top}>
         <TouchableOpacity style={[st.power, room.config.stopped && st.powerOff]} onPress={flipStop} activeOpacity={0.85} accessibilityRole="switch" accessibilityState={{ checked: !room.config.stopped }}>
           <Power size={rs(16)} color={room.config.stopped ? BAD : OK} strokeWidth={2} />
@@ -125,19 +127,18 @@ export default function AdminControlScreen({ navigation }) {
         })}
       </ScrollView>
 
-      {tab === 'activity' ? (
-        <ActivityTab agents={room.agents} agent={agentFilter} setAgent={setAgentFilter} level={level} setLevel={setLevel} onChange={load} />
-      ) : tab === 'messages' ? (
-        <MessagesTab agents={room.agents} to={to} setTo={setTo} onChange={load} />
-      ) : (
-        <ScrollView contentContainerStyle={st.body} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={T.primary} />}>
-          {tab === 'today' ? (
-            <TodayTab room={room} onNeeds={() => { setLevel('needs_you'); setTab('activity'); }} onDone={load} />
-          ) : (
-            <TeamTab room={room} onDone={load} onMessage={(k) => { setTo(k); setTab('messages'); }} onActivity={(k) => { setAgentFilter(k); setLevel(''); setTab('activity'); }} />
-          )}
-        </ScrollView>
-      )}
+      <View style={st.body}>
+        {tab === 'activity' ? (
+          <ActivityTab agents={room.agents} agent={agentFilter} setAgent={setAgentFilter} level={level} setLevel={setLevel} onChange={load} />
+        ) : tab === 'messages' ? (
+          <MessagesTab agents={room.agents} to={to} setTo={setTo} onChange={load} />
+        ) : tab === 'today' ? (
+          <TodayTab room={room} onNeeds={() => { setLevel('needs_you'); setTab('activity'); }} onDone={load} />
+        ) : (
+          <TeamTab room={room} onDone={load} onMessage={(k) => { setTo(k); setTab('messages'); }} onActivity={(k) => { setAgentFilter(k); setLevel(''); setTab('activity'); }} />
+        )}
+      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -334,8 +335,8 @@ function ActivityTab({ agents, agent, setAgent, level, setLevel, onChange }) {
   };
 
   return (
-    <ScrollView contentContainerStyle={st.body}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.chips}>
+    <View style={st.stack}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.hscroll} contentContainerStyle={st.chips}>
         {LEVELS.map(([id, l]) => (
           <TouchableOpacity key={id} style={[st.chip, level === id && st.chipOn]} onPress={() => setLevel(id)}><Text style={[st.chipText, level === id && st.btnTextOn]}>{l}</Text></TouchableOpacity>
         ))}
@@ -376,7 +377,7 @@ function ActivityTab({ agents, agent, setAgent, level, setLevel, onChange }) {
       {data && data.items.length < data.total ? (
         <TouchableOpacity style={[st.btn, { alignSelf: 'center' }]} onPress={() => { const n = skip + 30; setSkip(n); load(n); }}><Text style={st.btnText}>Show more</Text></TouchableOpacity>
       ) : null}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -404,9 +405,9 @@ function MessagesTab({ agents, to, setTo, onChange }) {
   const withdraw = async (id) => { await apiFetch(`/admin/control/instructions/${id}`, { method: 'DELETE' }); load(); onChange(); };
 
   return (
-    <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
+    <View style={st.stack}>
       <View style={st.card}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.chips}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.hscroll} contentContainerStyle={st.chips}>
           <TouchableOpacity style={[st.chip, to === 'team' && st.chipOn]} onPress={() => setTo('team')}>
             <Users size={rs(13)} color={to === 'team' ? '#fff' : T.textSecondary} /><Text style={[st.chipText, to === 'team' && st.btnTextOn]}>Whole team</Text>
           </TouchableOpacity>
@@ -456,13 +457,17 @@ function MessagesTab({ agents, to, setTo, onChange }) {
           </View>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
 const st = StyleSheet.create({
   safe: { flex: 1, backgroundColor: 'transparent' },
-  body: { padding: rp(16), gap: rp(12), paddingBottom: rs(60) },
+  fill: { flex: 1 },
+  page: { paddingBottom: rs(60) },
+  body: { padding: rp(16), gap: rp(12) },
+  stack: { gap: rp(12) },
+  hscroll: { flexGrow: 0, flexShrink: 0 },
   top: { paddingHorizontal: rp(16), alignItems: 'flex-start' },
   power: { flexDirection: 'row', alignItems: 'center', gap: rp(10), paddingVertical: rp(8), paddingHorizontal: rp(14), borderRadius: 999, backgroundColor: 'rgba(52,211,153,0.1)', borderWidth: 1, borderColor: 'rgba(52,211,153,0.4)' },
   powerOff: { backgroundColor: 'rgba(255,123,123,0.1)', borderColor: 'rgba(255,123,123,0.45)' },
@@ -472,7 +477,7 @@ const st = StyleSheet.create({
   goalIc: { width: rs(38), height: rs(38), borderRadius: rs(12), alignItems: 'center', justifyContent: 'center', backgroundColor: T.primaryGlow },
   goalLabel: { color: T.primary, fontSize: rf(10), fontWeight: '800', letterSpacing: 0.8 },
   goalText: { color: T.text, fontSize: rf(15), fontWeight: '700', marginTop: rp(2) },
-  tabsWrap: { flexGrow: 0, marginTop: rp(10) },
+  tabsWrap: { flexGrow: 0, flexShrink: 0, marginTop: rp(10) },
   tabs: { paddingHorizontal: rp(16), gap: rp(6) },
   tab: { flexDirection: 'row', alignItems: 'center', gap: rp(6), paddingVertical: rp(8), paddingHorizontal: rp(14), borderRadius: 999, borderWidth: 1, borderColor: T.borderStrong },
   tabOn: { backgroundColor: T.surfaceAlt, borderColor: T.primary },
