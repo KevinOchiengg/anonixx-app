@@ -2327,6 +2327,7 @@ async def batch_format_drops(drops: list, current_user_id: Optional[str], db) ->
             "sound":            drop.get("sound"),
             "promo_kind":       drop.get("promo_kind") if drop.get("promo_until") and _aware(drop["promo_until"]) > now_utc() else None,
             "audio_url":        drop.get("media_url") if drop.get("media_type") == "voice" else None,
+            "audio_envelope":   drop.get("audio_envelope") or None if drop.get("media_type") == "voice" else None,
             "image_url":        drop.get("image_url"),
             # Multi-image posts: the photos in order.
             "images":           drop.get("images") or None,

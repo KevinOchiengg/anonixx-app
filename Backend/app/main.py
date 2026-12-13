@@ -51,6 +51,7 @@ from app.tasks import auto_captioner
 from app.tasks import ai_captioner
 from app.tasks import search_worker
 from app.tasks import video_compressor
+from app.tasks import voice_envelope
 from app.api.v1 import search as search_api
 from app.utils import geoip
 
@@ -237,9 +238,11 @@ async def lifespan(app: FastAPI):
         logging.getLogger(__name__).warning("Ad indexes skipped: %s", exc)
     await search_worker.start()             # search learning, auto-tags, saved-search alerts
     await video_compressor.start()          # shrink heavy video drops already on R2, one at a time
+    await voice_envelope.start()            # loudness over time for voice drops (the feed's audio wall)
     geoip.start_loading()                   # local IP->country database for payment pricing (background)
     yield
     await video_compressor.stop()
+    await voice_envelope.stop()
     await scheduled_publisher.stop()
     await auto_captioner.stop()
     await ai_captioner.stop()

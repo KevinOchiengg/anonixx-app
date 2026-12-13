@@ -58,6 +58,7 @@ export type Post = {
   sound?: { id: string; title: string; url: string; mute_original: boolean; start?: number; volume?: number } | null;
   promo_kind?: "pin" | "boost" | null;
   audio_url: string | null;
+  audio_envelope?: string | null;
   image_url: string | null;
   images: string[] | null;
   images_auto?: number | null;

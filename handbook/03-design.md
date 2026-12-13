@@ -27,6 +27,7 @@ Dark night navy, soft light text, and one coral colour that carries every action
 | Swipe feed slide | `components/Slide.tsx` | `screens/feed/DropsSwipeScreen.jsx` |
 | Text confession card | `components/ConfessionCard.tsx` | `components/feed/ConfessionCard.jsx` |
 | Poll | `components/PollView.tsx` | `components/feed/DropCard.jsx` (PollCard) |
+| Audio drop wall and wave | `components/AudioStage.tsx`, `lib/doodleWall.ts` | `components/feed/AudioWall.jsx`, `utils/doodleWall.js` |
 | Caption with big first line | `app/feedparity.css` | `components/common/InlineMoreText.jsx`, `FirstLine.jsx` |
 | Knock and pay sheet | `components/KnockPay.tsx` | `utils/knock.js` |
 | Confirm dialog | `components/ConfirmDialog.tsx` | `components/ui/ConfirmHost.jsx` |
@@ -50,3 +51,4 @@ Keep screenshots and mockups in [`images/`](images/), named `feature-what.png` (
 | Picture | Link |
 | --- | --- |
 | Picture poll mockups (before and after voting, text poll) | https://claude.ai/artifact/6XHqvS9MPoj2D1RTgMzAv5 |
+| Audio drop doodle wall mockups | https://claude.ai/artifact/Uog3BiUDmUWP59cZ1a94UY |

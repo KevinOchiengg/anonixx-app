@@ -52,7 +52,7 @@ import { CARD_INTENTS, CARD_FONT_STYLES, DROP_THEMES } from '../../components/dr
 import VideoOverlays from '../../components/common/VideoOverlays';
 import { isTimed } from '../../utils/videoEdit';
 import InlineMoreText from '../../components/common/InlineMoreText';
-import { barColor } from '../../components/common/VoiceWaveform';
+import { AudioWall, SpikyWave } from '../../components/feed/AudioWall';
 import { placeHeaders } from '../../utils/country';
 import { timeLeft } from '../../config/linkup';
 import FitImage, { FitBackdrop } from '../../components/feed/FitImage';
@@ -893,51 +893,7 @@ const VideoSlide = ({
   );
 };
 
-// ─── AUDIO SLIDE: laid out like a video drop, with a coloured wave moving in the middle.
-const WAVE_BARS = 36;
-
-function waveShape(seed) {
-  let h = 0;
-  const str = seed || 'x';
-  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
-  const rnd = () => { h = (h * 1103515245 + 12345) >>> 0; return ((h >>> 8) % 1000) / 1000; };
-  return Array.from({ length: WAVE_BARS }, (_, i) => {
-    const hump = 0.45 + 0.55 * Math.sin((i / (WAVE_BARS - 1)) * Math.PI);
-    const k = [rnd(), rnd(), rnd(), rnd()].map((r) => Math.max(0.18, hump * (0.35 + r * 0.65)));
-    return { rest: k[0], steps: [k[0], k[1], k[2], k[3], k[0]], color: barColor(i, WAVE_BARS) };
-  });
-}
-
-const AudioWave = React.memo(({ seed, playing, progress }) => {
-  const phase = useRef(new Animated.Value(0)).current;
-  const bars = useMemo(() => waveShape(seed), [seed]);
-  useEffect(() => {
-    if (!playing) return undefined;
-    const loop = Animated.loop(Animated.timing(phase, { toValue: 1, duration: 1400, easing: Easing.linear, useNativeDriver: true }));
-    loop.start();
-    return () => loop.stop();
-  }, [playing, phase]);
-  const playedUpTo = Math.floor(progress * WAVE_BARS);
-  return (
-    <View style={as.wave} pointerEvents="none">
-      {bars.map((b, i) => (
-        <Animated.View
-          key={i}
-          style={[
-            as.waveBar,
-            {
-              backgroundColor: b.color,
-              opacity: progress > 0 && i <= playedUpTo ? 1 : 0.55,
-              transform: [{ scaleY: phase.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: b.steps }) }],
-            },
-            progress > 0 && i === playedUpTo && { shadowColor: b.color, shadowOpacity: 0.9, shadowRadius: 8, elevation: 6 },
-          ]}
-        />
-      ))}
-    </View>
-  );
-});
-
+// ─── AUDIO SLIDE: laid out like a video drop, on a doodle wall that lights up with the voice.
 const AudioSlide = ({
   post, isActive, onLike, liked, likesCount, savesCount, onSave, saved, onComment,
   commentCount, isOwnPost, onLinkUp, onMore, onShare, navigation, chromeHidden = false,
@@ -1002,12 +958,14 @@ const AudioSlide = ({
   return (
     <View style={[ss.slide, { backgroundColor: THEME.background }]}>
 
+      <AudioWall seed={post.id} explicit={post.sensitivity === 'mature'} envelope={post.audio_envelope} player={audioPlayer} playing={playing} />
+
       <GestureDetector gesture={tapGesture}>
         <View style={StyleSheet.absoluteFill} collapsable={false} />
       </GestureDetector>
 
       <View style={as.waveCenter} pointerEvents="none">
-        <AudioWave seed={post.audio_url || post.id} playing={playing} progress={progress} />
+        <SpikyWave seed={post.id} explicit={post.sensitivity === 'mature'} envelope={post.audio_envelope} player={audioPlayer} playing={playing} />
       </View>
 
       {duration > 0 && !chromeHidden && (
@@ -2303,8 +2261,6 @@ const ss = StyleSheet.create({
 
 const as = StyleSheet.create({
   waveCenter: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', paddingRight: 56, paddingBottom: 60 },
-  wave: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 150 },
-  waveBar: { width: 5, height: 150, borderRadius: 3 },
 });
 
 // ─── New-to-this-screen styles ────────────────────────────────────
