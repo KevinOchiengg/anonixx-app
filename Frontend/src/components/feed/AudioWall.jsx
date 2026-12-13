@@ -86,13 +86,12 @@ export function AudioWall({ seed, explicit, envelope, player, playing }) {
 
 const COLORS = Array.from({ length: WAVE_BARS }, (_, i) => waveColor(i));
 const DIMS = Array.from({ length: WAVE_BARS }, (_, i) => waveColor(i, UNPLAYED_ALPHA));
-const HALO = [['0', '#070a11', 0.92], ['0.35', '#070a11', 0.92], ['1', '#070a11', 0]];
 
 export function SpikyWave({ envelope, player, playing }) {
   const [now, setNow] = useState({ head: -1, level: IDLE_LEVEL, frame: 0 });
   const frame = useRef(0);
 
-  // Thin spiky bars jump with the voice; played bars fill with colour up to a white playhead.
+  // Spindle bars (sharp tips, wide middle) glide with the voice; played bars fill with colour up to a white playhead.
   useEffect(() => {
     const read = () => {
       let time = 0;
@@ -116,11 +115,16 @@ export function SpikyWave({ envelope, player, playing }) {
   }, [now.level, now.frame, scales]);
   return (
     <View style={s.box} pointerEvents="none">
-      <View style={s.halo}><Light id="awHalo" stops={HALO} /></View>
       <View style={s.wave}>
         {scales.map((v, i) => {
           const color = i < now.head ? COLORS[i] : i === now.head ? '#fff' : DIMS[i];
-          return <Animated.View key={i} style={[s.bar, { backgroundColor: color, shadowColor: color, shadowOpacity: i <= now.head ? 1 : 0, transform: [{ scaleY: v }] }]} />;
+          return (
+            <Animated.View key={i} style={[s.bar, { transform: [{ scaleY: v }] }]}>
+              <Svg width="100%" height="100%" viewBox="0 0 10 100" preserveAspectRatio="none">
+                <Path d="M5 0 L10 50 L5 100 L0 50 Z" fill={color} />
+              </Svg>
+            </Animated.View>
+          );
         })}
       </View>
     </View>
@@ -128,8 +132,7 @@ export function SpikyWave({ envelope, player, playing }) {
 }
 
 const s = StyleSheet.create({
-  box: { alignItems: 'center', justifyContent: 'center' },
-  halo: { position: 'absolute', top: -70, bottom: -70, left: -80, right: -80 },
-  wave: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 96 },
-  bar: { width: 2, height: '100%', shadowRadius: 9, shadowOffset: { width: 0, height: 0 } },
+  box: { alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', paddingHorizontal: 16 },
+  wave: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2, height: 180, width: '100%', maxWidth: 334 },
+  bar: { flex: 1, maxWidth: 5, height: '100%' },
 });

@@ -125,7 +125,7 @@ export const SPLASHES = [
 ];
 export const SPLASH_FLIPS = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
 
-export const WAVE_BARS = 64;
+export const WAVE_BARS = 48;
 const STEP = 0.1;
 
 const grain = (i, k) => {
@@ -142,19 +142,19 @@ export function levelAt(envelope, t) {
   return 0.35 + 0.2 * Math.max(0, Math.sin(t * 1.85)) + 0.15 * grain(Math.floor(t * 6), 3);
 }
 
-/** Bar heights (0..1) for one frame: thin, spiky, taller as the voice gets louder. */
+/** Bar heights (0..1) for one frame: spiky, and much taller when the voice gets louder. */
 export function waveFrame(level, frame) {
   return Array.from({ length: WAVE_BARS }, (_, i) => {
     const hump = 0.35 + 0.65 * Math.sin((i / (WAVE_BARS - 1)) * Math.PI);
     const spike = grain(i, frame) < 0.14 ? 1 : 0.12 + 0.6 * grain(i + 31, frame);
-    return Math.max(0.03, hump * Math.max(0.18, level) * spike);
+    return Math.max(0.04, hump * (0.12 + 0.88 * level ** 1.5) * spike);
   });
 }
 
 /** The wave runs through the rainbow, left to right; bars not played yet show the same colour, faint. */
 export function waveColor(i, alpha = 1) {
   const hue = Math.round(4 + (i / (WAVE_BARS - 1)) * 290);
-  return `hsla(${hue}, 100%, 67%, ${alpha})`;
+  return `hsla(${hue}, 95%, 63%, ${alpha})`;
 }
 
-export const UNPLAYED_ALPHA = 0.42;
+export const UNPLAYED_ALPHA = 0.3;

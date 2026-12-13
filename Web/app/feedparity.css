@@ -221,9 +221,9 @@
 .awall-shade, .awall-glow { position: absolute; inset: 0; pointer-events: none; transition: opacity 0.9s ease-in-out; will-change: opacity; }
 .awall-shade { background: radial-gradient(circle at 50% 48%, rgba(11, 15, 24, 0.5) 0, rgba(11, 15, 24, 0.12) 22%, rgba(11, 15, 24, 0.82) 78%); opacity: 0.84; }
 .awall-glow { background: radial-gradient(circle at 50% 48%, rgba(var(--aw-rgb), 0.16) 0, rgba(var(--aw-rgb), 0) 62%); opacity: 0.44; }
-.astage-wave { position: relative; z-index: 1; display: flex; align-items: center; gap: 2px; height: 96px; margin-bottom: 60px; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 1px rgba(255, 255, 255, 0.35)); }
-.astage-wave::before { content: ""; position: absolute; inset: -70px -80px; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgba(7, 10, 17, 0.92) 35%, rgba(7, 10, 17, 0)); }
-.astage-wave i { width: 2px; height: 100%; transform: scaleY(0.1); will-change: transform; transition: transform 0.52s cubic-bezier(0.45, 0, 0.55, 1), background-color 0.4s ease, box-shadow 0.4s ease; }
+.astage-wave { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 2px; width: min(334px, 86%); height: 180px; margin-bottom: 60px; }
+/* Each bar is a spindle: widest in the middle, sharp at both tips. */
+.astage-wave i { flex: 1 1 0; max-width: 5px; height: 100%; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); transform: scaleY(0.1); will-change: transform; transition: transform 0.52s cubic-bezier(0.45, 0, 0.55, 1), background-color 0.4s ease; }
 @media (prefers-reduced-motion: reduce) { .astage-wave i, .awall-shade, .awall-glow, .asplash { transition: none; } }
 .slide.text-slide .confession { font-size: clamp(20px, 5.4vw, 28px); }
 
