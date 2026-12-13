@@ -7,7 +7,7 @@ import Svg, { Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg
 import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, UNPLAYED_ALPHA, WAVE_BARS, buildWall, captionAt, clock, levelAt, waveColor, waveFrame } from '../../utils/doodleWall';
 
 const FRAME_MS = 340;   // slow, like a bedroom song: each frame glides into the next
-const GLIDE = { duration: FRAME_MS, easing: Easing.inOut(Easing.sin), useNativeDriver: true };
+const GLIDE = { duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true };
 const IDLE_LEVEL = 0.3;
 
 const Doodles = React.memo(({ wall }) => (
