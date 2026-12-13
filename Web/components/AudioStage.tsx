@@ -2,12 +2,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Play } from "lucide-react";
 import { TAP_GAP } from "./VideoPlayer";
-import { WALL_H, WALL_W, WAVE_BARS, buildWall, levelAt, waveColor, waveFrame } from "@/lib/doodleWall";
+import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, WAVE_BARS, buildWall, levelAt, waveColor, waveFrame } from "@/lib/doodleWall";
 
 const FRAME_MS = 110;
 const IDLE_LEVEL = 0.3;
 
-/** An audio drop shown like a video: a doodle wall unique to the drop that lights up with the voice,
+/** An audio drop shown like a video: a doodle wall unique to the drop with coral splashes, lighting up with the voice,
  *  a thin spiky wave in the middle, the feed's mute switch, tap to pause, the progress line along the bottom. */
 export default function AudioStage({ src, seed, envelope, explicit, active, near, muted }: {
   src: string; seed: string; envelope?: string | null; explicit: boolean; active: boolean; near: boolean; muted: boolean;
@@ -117,22 +117,34 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
       ) : null}
       <svg className="awall" viewBox={`0 0 ${WALL_W} ${WALL_H}`} preserveAspectRatio="xMidYMid slice" aria-hidden fill="none" strokeLinecap="round" strokeLinejoin="round">
         {wall.doodles.map((d, i) => (
-          <g
-            key={i}
-            className={d.twinkle ? "tw" : undefined}
-            opacity={d.o}
-            stroke={d.color}
-            fill={d.fill}
-            strokeWidth={1.35}
-            transform={`translate(${d.x} ${d.y}) scale(${d.s / 24}) rotate(${d.r} 12 12)`}
-            style={d.twinkle ? { animationDelay: `${-(i % 9) * 0.45}s` } : undefined}
-          >
-            {d.paths.map((p, k) => <path key={k} d={p} />)}
+          <g key={i} opacity={d.o} transform={`translate(${d.x} ${d.y}) scale(${d.s / 24}) rotate(${d.r} 12 12)`}>
+            <g
+              className={d.twinkle ? "tw" : undefined}
+              stroke={d.color}
+              fill={d.fill}
+              strokeWidth={1.35}
+              style={d.twinkle ? { animationDelay: `${-(i % 9) * 0.45}s` } : undefined}
+            >
+              {d.paths.map((p, k) => <path key={k} d={p} />)}
+            </g>
           </g>
         ))}
       </svg>
       <span className="awall-shade" aria-hidden />
       <span className="awall-glow" aria-hidden />
+      <svg
+        className="asplash"
+        viewBox={`0 0 ${SPLASH_W} ${SPLASH_H}`}
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden
+        style={{ transform: `scale(${wall.flip[0]}, ${wall.flip[1]})` }}
+      >
+        {SPLASHES.map((p, i) => (
+          p.line
+            ? <path key={i} d={p.d} fill="none" stroke="#FF634A" strokeWidth={1.6} strokeOpacity={p.o} strokeLinejoin="round" />
+            : <path key={i} d={p.d} fill="#FF634A" fillOpacity={p.o} />
+        ))}
+      </svg>
       <div className="astage-wave" aria-hidden>
         {colors.map((c, i) => (
           <i key={i} ref={(el) => { bars.current[i] = el; }} style={{ background: c, color: c }} />

@@ -1,9 +1,9 @@
-/** Audio drop background: a doodle wall unique to the drop that lights up with the voice, and a thin
+/** Audio drop background: a doodle wall unique to the drop with coral splashes, lighting up with the voice, and a thin
  * spiky wave. Web twin: Web/components/AudioStage.tsx. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { WALL_H, WALL_W, WAVE_BARS, buildWall, levelAt, waveColor, waveFrame } from '../../utils/doodleWall';
+import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, WAVE_BARS, buildWall, levelAt, waveColor, waveFrame } from '../../utils/doodleWall';
 
 const FRAME_MS = 110;
 const IDLE_LEVEL = 0.3;
@@ -27,6 +27,16 @@ const Doodles = React.memo(({ wall }) => (
   </Svg>
 ));
 
+const Splashes = React.memo(() => (
+  <Svg style={StyleSheet.absoluteFill} viewBox={`0 0 ${SPLASH_W} ${SPLASH_H}`} preserveAspectRatio="xMidYMid slice">
+    {SPLASHES.map((p, i) => (
+      p.line
+        ? <Path key={i} d={p.d} fill="none" stroke="#FF634A" strokeWidth={1.6} strokeOpacity={p.o} strokeLinejoin="round" />
+        : <Path key={i} d={p.d} fill="#FF634A" fillOpacity={p.o} />
+    ))}
+  </Svg>
+));
+
 const Light = React.memo(({ id, stops }) => (
   <Svg style={StyleSheet.absoluteFill} viewBox="0 0 100 100" preserveAspectRatio="none">
     <Defs>
@@ -42,7 +52,7 @@ const SHADE = [['0', '#0b0f18', 0.5], ['0.22', '#0b0f18', 0.12], ['0.78', '#0b0f
 
 export function AudioWall({ seed, explicit, envelope, player, playing }) {
   const wall = useMemo(() => buildWall(seed, explicit), [seed, explicit]);
-  const glowStops = useMemo(() => [['0', wall.main, 0.26], ['0.62', wall.main, 0]], [wall]);
+  const glowStops = useMemo(() => [['0', wall.main, 0.16], ['0.62', wall.main, 0]], [wall]);
   const level = useRef(new Animated.Value(IDLE_LEVEL)).current;
   const breathe = useRef(new Animated.Value(0)).current;
 
@@ -66,8 +76,9 @@ export function AudioWall({ seed, explicit, envelope, player, playing }) {
   }, [playing, envelope, player, level]);
 
   const scale = breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 1.025] });
-  const shade = level.interpolate({ inputRange: [0, 1], outputRange: [1, 0.15] });
+  const shade = level.interpolate({ inputRange: [0, 1], outputRange: [1, 0.45] });
   const glow = level.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] });
+  const splash = level.interpolate({ inputRange: [0, 1], outputRange: [0.75, 1] });
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -76,6 +87,9 @@ export function AudioWall({ seed, explicit, envelope, player, playing }) {
       </Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: shade }]}><Light id="awShade" stops={SHADE} /></Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: glow }]}><Light id={`awGlow${String(seed).replace(/\W/g, '')}`} stops={glowStops} /></Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: splash, transform: [{ scaleX: wall.flip[0] }, { scaleY: wall.flip[1] }] }]}>
+        <Splashes />
+      </Animated.View>
     </View>
   );
 }
