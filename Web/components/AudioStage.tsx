@@ -4,7 +4,7 @@ import { Play, Volume2 } from "lucide-react";
 import { TAP_GAP } from "./VideoPlayer";
 import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, UNPLAYED_ALPHA, WAVE_BARS, bestMoment, buildWall, captionAt, clock, levelAt, waveColor, waveFrame, type Caption } from "@/lib/doodleWall";
 
-const FRAME_MS = 340;   // slow, like a bedroom song: each frame glides into the next
+const FRAME_MS = 260;   // slow, like a bedroom song: each frame glides into the next
 const IDLE_LEVEL = 0.3;
 
 /** An audio drop shown like a video: a doodle wall unique to the drop with coral splashes, lighting up with the voice,
