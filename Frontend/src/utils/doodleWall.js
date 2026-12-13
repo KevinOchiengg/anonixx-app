@@ -156,10 +156,9 @@ export function waveFrame(envelope, t) {
   });
 }
 
-/** The wave is a rainbow, red to violet, left to right; played bars turn coral. */
-export function waveColor(i) {
-  const hue = Math.round((i / (WAVE_BARS - 1)) * 280);
-  return `hsl(${hue}, 95%, 62%)`;
+/** Bars not played yet: the soft light text colour. Played bars turn coral as the drop plays. */
+export function waveColor() {
+  return 'rgba(234, 234, 240, 0.4)';
 }
 
 export const PLAYED = '#FF634A';
