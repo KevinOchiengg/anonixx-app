@@ -2261,11 +2261,11 @@ const ss = StyleSheet.create({
   // Admin captions (option D): a calm warm-white body under a serif-italic hook —
   // same type as the website's feed (Web/app/feedparity.css).
   contentText: {
-    fontSize: 16, lineHeight: 22, color: 'rgba(255,255,255,0.9)', marginBottom: 10,
+    fontSize: 15, lineHeight: 21, color: 'rgba(255,255,255,0.9)', marginBottom: 10,
     textShadowColor: 'rgba(0,0,0,0.75)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4,
   },
   captionHook: {
-    fontFamily: 'Fraunces-SemiBoldItalic', fontSize: 20, lineHeight: 26, color: '#fff', letterSpacing: -0.1,
+    fontFamily: 'Fraunces-SemiBoldItalic', fontSize: 17, lineHeight: 22, color: '#fff', letterSpacing: -0.1,
     textShadowColor: 'rgba(0,0,0,0.9)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6,
   },
   moreText: { color: '#fff', fontWeight: '800' },   // reads as part of the caption
