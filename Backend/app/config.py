@@ -108,6 +108,8 @@ class Settings(BaseSettings):
     # ANTHROPIC (guided confession writer — app/services/confession_writer.py).
     # Server-side only; leave empty to switch the AI writer off.
     ANTHROPIC_API_KEY: str = ""
+    # Speech to text for voice drop subtitles (OpenAI Whisper). Empty = no subtitles.
+    OPENAI_API_KEY: str = ""
     ANTHROPIC_MODEL: str = "claude-opus-5-5"
     # Re-encode heavy video drops on the server (app/tasks/video_compressor.py). Off by default:
     # x264 needs a few hundred MB, too much for a 512 MB instance; devices compress before upload.

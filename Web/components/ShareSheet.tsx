@@ -1,14 +1,16 @@
 "use client";
 // WhatsApp first: where most shares go. Every link is tagged and carries the sharer's invite code.
 import { useEffect, useState } from "react";
-import { AtSign, Link2, MessageCircle, Send, Share2 } from "lucide-react";
+import { AtSign, Film, Link2, MessageCircle, Send, Share2 } from "lucide-react";
 import Sheet from "./Sheet";
 import { api } from "@/lib/api";
 import { dropShareUrl, myInviteCode, shareTarget, type ShareMedium } from "@/lib/shareLink";
 
-export default function ShareSheet({ dropId, uid, onClose, onCopied }: {
-  dropId: string; uid?: string; onClose: () => void; onCopied: () => void;
+export default function ShareSheet({ dropId, uid, video, onClose, onCopied }: {
+  dropId: string; uid?: string; video?: boolean; onClose: () => void; onCopied: () => void;
 }) {
+  const [making, setMaking] = useState(false);
+  const [videoError, setVideoError] = useState("");
   const [code, setCode] = useState<string | null>(null);
   const [native, setNative] = useState(false);
   useEffect(() => {
@@ -36,9 +38,41 @@ export default function ShareSheet({ dropId, uid, onClose, onCopied }: {
     onClose();
   }
 
+  // A voice drop as a short video (wall, moving wave, caption) for TikTok, Instagram and Status.
+  async function shareVideo() {
+    setMaking(true);
+    setVideoError("");
+    try {
+      const { url: src } = await api<{ url: string }>(`/drops/${dropId}/audiogram`, { method: "POST" });
+      const blob = await (await fetch(src)).blob();
+      const file = new File([blob], "anonixx.mp4", { type: "video/mp4" });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], text: url("native") }).catch(() => {});
+      } else {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "anonixx.mp4";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      }
+      counted();
+      onClose();
+    } catch {
+      setVideoError("Couldn't make the video. Try again.");
+    } finally {
+      setMaking(false);
+    }
+  }
+
   return (
     <Sheet title="Share" onClose={onClose} closeX>
       <div className="post-menu">
+        {video ? (
+          <button type="button" className="opt-row" onClick={shareVideo} disabled={making}>
+            <span className="pm-ic"><Film aria-hidden /></span>{making ? "Making your video…" : "Share as video"}
+          </button>
+        ) : null}
+        {videoError ? <p className="small err" role="alert">{videoError}</p> : null}
         {out("whatsapp", "WhatsApp", MessageCircle)}
         {out("telegram", "Telegram", Send)}
         {out("x", "X", AtSign)}

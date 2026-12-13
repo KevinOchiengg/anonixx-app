@@ -125,7 +125,7 @@ export const SPLASHES = [
 ];
 export const SPLASH_FLIPS = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
 
-export const WAVE_BARS = 110;
+export const WAVE_BARS = 86;
 const STEP = 0.1;
 
 const grain = (i, k) => {
@@ -145,9 +145,9 @@ export function levelAt(envelope, t) {
 /** Bar heights (0..1) for one frame: a low hairline buzz with sharp bursts that fade out on both
  *  sides. Louder voice = more bursts, taller ones. */
 export function waveFrame(level, frame) {
-  const bursts = Array.from({ length: 2 + Math.round(level * 4) }, (_, b) => ({
+  const bursts = Array.from({ length: 3 + Math.round(level * 5) }, (_, b) => ({
     at: Math.floor(grain(b + 101, frame) * WAVE_BARS),
-    peak: (0.3 + 0.7 * level ** 1.4) * (0.55 + 0.45 * grain(b + 201, frame)),
+    peak: (0.4 + 0.6 * level ** 1.3) * (0.55 + 0.45 * grain(b + 201, frame)),
     reach: 1.5 + 3.5 * grain(b + 301, frame),
   }));
   return Array.from({ length: WAVE_BARS }, (_, i) => {
@@ -172,3 +172,30 @@ export function waveColor(i, alpha = 1) {
 }
 
 export const UNPLAYED_ALPHA = 0.3;
+
+/** Where the voice is loudest for about two seconds, as 0..1 of the clip; null without an envelope. */
+export function bestMoment(envelope) {
+  const n = envelope?.length ?? 0;
+  const win = 20;
+  if (!envelope || n < win * 2) return null;
+  const v = (i) => parseInt(envelope[i], 36);
+  let sum = 0;
+  for (let i = 0; i < win; i++) sum += v(i);
+  let best = sum;
+  let at = 0;
+  for (let i = win; i < n; i++) {
+    sum += v(i) - v(i - win);
+    if (sum > best) { best = sum; at = i - win + 1; }
+  }
+  return (at + win / 2) / n;
+}
+
+/** The subtitle line playing at `t` seconds. */
+export function captionAt(captions, t) {
+  return captions?.find((c) => t >= c.s && t <= c.e)?.t ?? '';
+}
+
+export function clock(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}

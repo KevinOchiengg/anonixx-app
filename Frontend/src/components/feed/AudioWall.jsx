@@ -1,11 +1,12 @@
 /** Audio drop background: a doodle wall unique to the drop with coral splashes, lighting up with the voice, and a thin
  * spiky wave. Web twin: Web/components/AudioStage.tsx. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, UNPLAYED_ALPHA, WAVE_BARS, buildWall, levelAt, waveColor, waveFrame } from '../../utils/doodleWall';
+import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, UNPLAYED_ALPHA, WAVE_BARS, buildWall, captionAt, clock, levelAt, waveColor, waveFrame } from '../../utils/doodleWall';
 
-const FRAME_MS = 520;   // slow, like a bedroom song: each frame glides into the next
+const FRAME_MS = 340;   // slow, like a bedroom song: each frame glides into the next
 const GLIDE = { duration: FRAME_MS, easing: Easing.inOut(Easing.sin), useNativeDriver: true };
 const IDLE_LEVEL = 0.3;
 
@@ -87,8 +88,9 @@ export function AudioWall({ seed, explicit, envelope, player, playing }) {
 const COLORS = Array.from({ length: WAVE_BARS }, (_, i) => waveColor(i));
 const DIMS = Array.from({ length: WAVE_BARS }, (_, i) => waveColor(i, UNPLAYED_ALPHA));
 
-export function SpikyWave({ envelope, player, playing }) {
-  const [now, setNow] = useState({ head: -1, level: IDLE_LEVEL, frame: 0 });
+export function SpikyWave({ envelope, captions, player, playing }) {
+  const [now, setNow] = useState({ head: -1, level: IDLE_LEVEL, frame: 0, time: 0, length: 0 });
+  const width = useRef(0);
   const frame = useRef(0);
 
   // Hair-thin bars with sharp bursts glide with the voice; played bars fill with colour up to a white playhead.
@@ -100,7 +102,7 @@ export function SpikyWave({ envelope, player, playing }) {
       const progress = length ? time / length : 0;
       const head = progress > 0 ? Math.min(WAVE_BARS - 1, Math.floor(progress * WAVE_BARS)) : -1;
       if (playing) frame.current += 1;
-      setNow({ head, level: playing ? levelAt(envelope, time) : IDLE_LEVEL, frame: playing ? frame.current : 0 });
+      setNow({ head, level: playing ? levelAt(envelope, time) : IDLE_LEVEL, frame: playing ? frame.current : 0, time, length });
     };
     read();
     if (!playing) return undefined;
@@ -113,20 +115,50 @@ export function SpikyWave({ envelope, player, playing }) {
     const hs = waveFrame(now.level, now.frame);
     Animated.parallel(scales.map((v, i) => Animated.timing(v, { ...GLIDE, toValue: hs[i] }))).start();
   }, [now.level, now.frame, scales]);
+  // Drag along the wave to jump, like a voice note.
+  const seekTo = (x) => {
+    let length = 0;
+    try { length = player?.duration || 0; } catch {}
+    if (!length || !width.current) return;
+    const at = Math.min(1, Math.max(0, x / width.current)) * length;
+    try { player.seekTo(at); } catch {}
+    setNow((n) => ({ ...n, time: at, head: Math.min(WAVE_BARS - 1, Math.floor((at / length) * WAVE_BARS)) }));
+  };
+  const drag = Gesture.Exclusive(
+    Gesture.Pan().runOnJS(true).activeOffsetX([-8, 8]).failOffsetY([-12, 12])
+      .onStart((e) => seekTo(e.x))
+      .onUpdate((e) => seekTo(e.x)),
+    Gesture.Tap().runOnJS(true).onEnd((e) => seekTo(e.x)),
+  );
+
+  const line = captionAt(captions, now.time);
   return (
-    <View style={s.box} pointerEvents="none">
-      <View style={s.wave}>
+    <View style={s.box} pointerEvents="box-none">
+      <GestureDetector gesture={drag}>
+      <View
+        style={s.wave}
+        onLayout={(e) => { width.current = e.nativeEvent.layout.width; }}
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityLabel="Drag to jump"
+        accessibilityValue={{ text: `${clock(now.time)} of ${clock(now.length)}` }}
+      >
         {scales.map((v, i) => {
           const color = i < now.head ? COLORS[i] : i === now.head ? '#fff' : DIMS[i];
           return <Animated.View key={i} style={[s.bar, { backgroundColor: color, transform: [{ scaleY: v }] }]} />;
         })}
       </View>
+      </GestureDetector>
+      {now.length ? <Text style={s.time}>{clock(now.time)} / {clock(now.length)}</Text> : null}
+      {captions?.length ? <Text style={s.sub} numberOfLines={3}>{line}</Text> : null}
     </View>
   );
 }
 
 const s = StyleSheet.create({
   box: { alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', paddingHorizontal: 16 },
-  wave: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 1, height: 180, width: '100%', maxWidth: 340 },
+  wave: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 1, height: 210, width: '100%', maxWidth: 260 },
   bar: { flex: 1, maxWidth: 2, height: '100%', borderRadius: 1 },
+  time: { marginTop: 8, color: 'rgba(255,255,255,0.72)', fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'], textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 4 },
+  sub: { marginTop: 8, minHeight: 44, maxWidth: 320, textAlign: 'center', color: '#fff', fontSize: 16, fontWeight: '600', lineHeight: 22, textShadowColor: 'rgba(0,0,0,0.9)', textShadowRadius: 3 },
 });

@@ -1,9 +1,14 @@
 """Measures how loud each voice drop is, every STEP seconds, so the feed's audio wall can light up with
-the real voice. Stored once per drop as `audio_envelope`: one base-36 character (0-z) per step."""
+the real voice (`audio_envelope`: one base-36 character, 0-z, per step). When OPENAI_API_KEY is set it also
+writes subtitles (`audio_captions`: [{s, e, t}] in seconds) with Whisper."""
 import array
 import asyncio
 import logging
 import math
+
+import httpx
+
+from app.config import settings
 
 from app.utils.audio_extract import _ffmpeg
 
@@ -50,6 +55,39 @@ def envelope(pcm: bytes) -> str:
     return "".join(DIGITS[min(last, round(last * math.sqrt(min(1.0, v / top))))] for v in levels)
 
 
+async def captions(url: str) -> list:
+    async with httpx.AsyncClient(timeout=120, follow_redirects=True) as client:
+        audio = await client.get(url)
+        audio.raise_for_status()
+        res = await client.post(
+            "https://api.openai.com/v1/audio/transcriptions",
+            headers={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"},
+            data={"model": "whisper-1", "response_format": "verbose_json"},
+            files={"file": ("voice.m4a", audio.content, audio.headers.get("content-type", "audio/mp4"))},
+        )
+        res.raise_for_status()
+    return [
+        {"s": round(seg["start"], 2), "e": round(seg["end"], 2), "t": seg["text"].strip()}
+        for seg in res.json().get("segments", []) if seg.get("text", "").strip()
+    ]
+
+
+async def _caption_next(db) -> bool:
+    drop = await db["drops"].find_one(
+        {"media_type": "voice", "media_url": {"$nin": [None, ""]}, "audio_captions": {"$exists": False}},
+        {"media_url": 1}, sort=[("created_at", -1)],
+    )
+    if not drop:
+        return False
+    try:
+        lines = await captions(drop["media_url"])
+    except Exception as exc:
+        log.warning("Voice captions failed for %s: %s", drop["_id"], exc)
+        lines = []
+    await db["drops"].update_many({"media_url": drop["media_url"]}, {"$set": {"audio_captions": lines}})
+    return True
+
+
 async def _loop():
     from app.database import get_database
     await asyncio.sleep(STARTUP_DELAY)
@@ -61,7 +99,10 @@ async def _loop():
                 {"media_url": 1}, sort=[("created_at", -1)],
             )
             if not drop:
-                await asyncio.sleep(IDLE_SLEEP)
+                if not (settings.OPENAI_API_KEY and await _caption_next(db)):
+                    await asyncio.sleep(IDLE_SLEEP)
+                else:
+                    await asyncio.sleep(BETWEEN)
                 continue
             env = envelope(await _pcm(drop["media_url"]))
             await db["drops"].update_many({"media_url": drop["media_url"]}, {"$set": {"audio_envelope": env}})

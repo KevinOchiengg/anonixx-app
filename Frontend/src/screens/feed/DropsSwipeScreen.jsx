@@ -53,6 +53,10 @@ import VideoOverlays from '../../components/common/VideoOverlays';
 import { isTimed } from '../../utils/videoEdit';
 import InlineMoreText from '../../components/common/InlineMoreText';
 import { AudioWall, SpikyWave } from '../../components/feed/AudioWall';
+import { bestMoment } from '../../utils/doodleWall';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import { confirm } from '../../utils/confirm';
 import { placeHeaders } from '../../utils/country';
 import { timeLeft } from '../../config/linkup';
 import FitImage, { FitBackdrop } from '../../components/feed/FitImage';
@@ -107,6 +111,23 @@ const sharePost = async (p) => {
     const r = await Share.share({ message: dropShareUrl(p.id, 'app', await myInviteCode()) });
     if (r?.action !== Share.dismissedAction) signal(p.id, 'share');
   } catch {}
+};
+
+// A voice drop as a short video (wall, moving wave, caption) for TikTok, Instagram and Status.
+const shareVoiceVideo = async (p, toast) => {
+  toast({ type: 'info', message: 'Making your video…' });
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/v1/drops/${p.id}/audiogram`, { method: 'POST' });
+    if (!res.ok) throw new Error('audiogram');
+    const { url } = await res.json();
+    const dest = new File(Paths.cache, `anonixx-${p.id}.mp4`);
+    if (dest.exists) dest.delete();
+    const file = await File.downloadFileAsync(url, dest);
+    await Sharing.shareAsync(file.uri, { mimeType: 'video/mp4', dialogTitle: 'Share' });
+    signal(p.id, 'share');
+  } catch {
+    toast({ type: 'error', message: "Couldn't make the video. Try again." });
+  }
 };
 
 const FEED_AD_FREQUENCY = 9;
@@ -906,6 +927,7 @@ const AudioSlide = ({
   const duration = audioStatus.duration || 0;
   const progress = duration > 0 ? Math.min(1, position / duration) : 0;
   const playing = audioStatus.playing;
+  const best = useMemo(() => bestMoment(post.audio_envelope), [post.audio_envelope]);
   const playingRef = useRef(false);
   playingRef.current = playing;
 
@@ -964,13 +986,14 @@ const AudioSlide = ({
         <View style={StyleSheet.absoluteFill} collapsable={false} />
       </GestureDetector>
 
-      <View style={as.waveCenter} pointerEvents="none">
-        <SpikyWave envelope={post.audio_envelope} player={audioPlayer} playing={playing} />
+      <View style={as.waveCenter} pointerEvents="box-none">
+        <SpikyWave envelope={post.audio_envelope} captions={post.audio_captions} player={audioPlayer} playing={playing} />
       </View>
 
       {duration > 0 && !chromeHidden && (
         <View style={ss.progressWrap} pointerEvents="none">
           <View style={[ss.progressFill, { width: `${progress * 100}%` }]} />
+          {best !== null ? <View style={[as.best, { left: `${best * 100}%` }]} /> : null}
         </View>
       )}
       {slowLoad && <BufferLine />}
@@ -1653,8 +1676,13 @@ export default function DropsSwipeScreen({ navigation, route }) {
   }, [showToast, navigation]);
   const handleShare = useCallback((post) => {
     if (!isAuthenticated) { askToSignIn(); return; }
+    if (post.media_type === 'voice' && post.audio_url) {
+      confirm({ title: 'Share as video?', message: 'Ready for TikTok, Instagram or Status.', confirmLabel: 'Share as video', cancelLabel: 'Just the link', icon: 'info' })
+        .then((video) => (video ? shareVoiceVideo(post, showToast) : sharePost(post)));
+      return;
+    }
     sharePost(post);
-  }, [isAuthenticated, askToSignIn]);
+  }, [isAuthenticated, askToSignIn, showToast]);
 
   // Not interested: gone from this feed now, and the server keeps it out of later pages.
   const handleNotInterested = useCallback(async (post) => {
@@ -2261,6 +2289,7 @@ const ss = StyleSheet.create({
 
 const as = StyleSheet.create({
   waveCenter: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', paddingRight: 56, paddingBottom: 60 },
+  best: { position: 'absolute', top: '50%', width: 9, height: 9, marginLeft: -4.5, marginTop: -4.5, borderRadius: 4.5, backgroundColor: '#FF634A', borderWidth: 2, borderColor: '#fff' },
 });
 
 // ─── New-to-this-screen styles ────────────────────────────────────

@@ -207,6 +207,12 @@ class PublisherWorker:
         media_url    = entry.get("media_url")
         # Facebook/Instagram/X post the teaser card when there is one.
         teaser_url   = entry.get("teaser_image_url")
+        # A voice drop goes out as its share video (wall, moving wave, caption) so video apps take it.
+        if media_type == "voice" and entry.get("drop_id"):
+            from app.services.audiogram import ensure_audiogram
+            video = await ensure_audiogram(await get_database(), entry["drop_id"])
+            if video:
+                media_type, media_url = "video", video
 
         # Build coroutines for each configured platform.
         coros: dict[str, object] = {}

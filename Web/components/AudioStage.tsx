@@ -1,19 +1,23 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Play } from "lucide-react";
+import { Play, Volume2 } from "lucide-react";
 import { TAP_GAP } from "./VideoPlayer";
-import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, UNPLAYED_ALPHA, WAVE_BARS, buildWall, levelAt, waveColor, waveFrame } from "@/lib/doodleWall";
+import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, UNPLAYED_ALPHA, WAVE_BARS, bestMoment, buildWall, captionAt, clock, levelAt, waveColor, waveFrame, type Caption } from "@/lib/doodleWall";
 
-const FRAME_MS = 520;   // slow, like a bedroom song: each frame glides into the next
+const FRAME_MS = 340;   // slow, like a bedroom song: each frame glides into the next
 const IDLE_LEVEL = 0.3;
 
 /** An audio drop shown like a video: a doodle wall unique to the drop with coral splashes, lighting up with the voice,
- *  a thin spiky wave in the middle, the feed's mute switch, tap to pause, the progress line along the bottom. */
-export default function AudioStage({ src, seed, envelope, explicit, active, near, muted }: {
-  src: string; seed: string; envelope?: string | null; explicit: boolean; active: boolean; near: boolean; muted: boolean;
+ *  a wave you can drag to jump, the time and subtitles under it, "Tap for sound" while muted, tap to pause, and the
+ *  progress line along the bottom with a dot on the best part. */
+export default function AudioStage({ src, seed, envelope, captions, explicit, active, near, muted, onUnmute }: {
+  src: string; seed: string; envelope?: string | null; captions?: Caption[] | null; explicit: boolean;
+  active: boolean; near: boolean; muted: boolean; onUnmute?: () => void;
 }) {
   const ref = useRef<HTMLAudioElement>(null);
   const track = useRef<HTMLDivElement>(null);
+  const waveBox = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; on: boolean } | null>(null);
 
   const bars = useRef<(HTMLElement | null)[]>([]);
   const shadeRef = useRef<HTMLSpanElement>(null);
@@ -28,6 +32,7 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
   const wall = useMemo(() => buildWall(seed, explicit), [seed, explicit]);
   const colors = useMemo(() => Array.from({ length: WAVE_BARS }, (_, i) => waveColor(i)), []);
   const dims = useMemo(() => Array.from({ length: WAVE_BARS }, (_, i) => waveColor(i, UNPLAYED_ALPHA)), []);
+  const best = useMemo(() => bestMoment(envelope), [envelope]);
 
   const stalled = () => { if (bufTimer.current === null) bufTimer.current = window.setTimeout(() => setBuffering(true), 600); };
   const flowing = () => { if (bufTimer.current !== null) { window.clearTimeout(bufTimer.current); bufTimer.current = null; } setBuffering(false); };
@@ -98,12 +103,32 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
     else { setPaused(true); a.pause(); }
   }
 
-  function seek(clientX: number) {
+  function seek(clientX: number, el: HTMLElement | null = track.current) {
     const a = ref.current;
-    const box = track.current?.getBoundingClientRect();
+    const box = el?.getBoundingClientRect();
     if (!a || !box || !a.duration) return;
     a.currentTime = Math.min(1, Math.max(0, (clientX - box.left) / box.width)) * a.duration;
+    setT(a.currentTime);
   }
+
+  function nudge(by: number) {
+    const a = ref.current;
+    if (!a || !a.duration) return;
+    a.currentTime = Math.min(a.duration, Math.max(0, a.currentTime + by));
+    setT(a.currentTime);
+  }
+
+  const wallArt = useMemo(() => (
+    <svg className="awall" viewBox={`0 0 ${WALL_W} ${WALL_H}`} preserveAspectRatio="xMidYMid slice" aria-hidden fill="none" strokeLinecap="round" strokeLinejoin="round">
+      {wall.doodles.map((d, i) => (
+        <g key={i} opacity={d.o} transform={`translate(${d.x} ${d.y}) scale(${d.s / 24}) rotate(${d.r} 12 12)`}>
+          <g stroke={d.color} fill={d.fill} strokeWidth={1.35}>
+            {d.paths.map((p, k) => <path key={k} d={p} />)}
+          </g>
+        </g>
+      ))}
+    </svg>
+  ), [wall]);
 
   const progress = dur ? t / dur : 0;
 
@@ -131,19 +156,7 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
           onTimeUpdate={(e) => setT(e.currentTarget.currentTime)}
         />
       ) : null}
-      <svg className="awall" viewBox={`0 0 ${WALL_W} ${WALL_H}`} preserveAspectRatio="xMidYMid slice" aria-hidden fill="none" strokeLinecap="round" strokeLinejoin="round">
-        {wall.doodles.map((d, i) => (
-          <g key={i} opacity={d.o} transform={`translate(${d.x} ${d.y}) scale(${d.s / 24}) rotate(${d.r} 12 12)`}>
-            <g
-              stroke={d.color}
-              fill={d.fill}
-              strokeWidth={1.35}
-            >
-              {d.paths.map((p, k) => <path key={k} d={p} />)}
-            </g>
-          </g>
-        ))}
-      </svg>
+      {wallArt}
       <span ref={shadeRef} className="awall-shade" aria-hidden />
       <span ref={glowRef} className="awall-glow" aria-hidden />
       <svg
@@ -160,10 +173,43 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
             : <path key={i} d={p.d} fill="#FF634A" fillOpacity={p.o} />
         ))}
       </svg>
-      <div className="astage-wave" aria-hidden>
-        {colors.map((c, i) => (
-          <i key={i} ref={(el) => { bars.current[i] = el; }} style={{ background: dims[i] }} />
-        ))}
+      <div className="astage-mid">
+        {active && muted && onUnmute ? (
+          <button type="button" className="astage-sound" onClick={(e) => { e.stopPropagation(); onUnmute(); }}>
+            <Volume2 aria-hidden /> Tap for sound
+          </button>
+        ) : null}
+        <div
+          ref={waveBox}
+          className="astage-wave"
+          role="slider"
+          tabIndex={active ? 0 : -1}
+          aria-label="Drag to jump"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(dur)}
+          aria-valuenow={Math.round(t)}
+          aria-valuetext={`${clock(t)} of ${clock(dur)}`}
+          onClick={(e) => { e.stopPropagation(); seek(e.clientX, waveBox.current); }}
+          onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY, on: false }; }}
+          onPointerMove={(e) => {
+            const d = drag.current;
+            if (!d) return;
+            if (!d.on && Math.abs(e.clientX - d.x) > 8 && Math.abs(e.clientX - d.x) > Math.abs(e.clientY - d.y)) {
+              d.on = true;
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }
+            if (d.on) seek(e.clientX, waveBox.current);
+          }}
+          onPointerUp={() => { drag.current = null; }}
+          onPointerCancel={() => { drag.current = null; }}
+          onKeyDown={(e) => { if (e.key === "ArrowRight") nudge(5); else if (e.key === "ArrowLeft") nudge(-5); }}
+        >
+          {colors.map((c, i) => (
+            <i key={i} ref={(el) => { bars.current[i] = el; }} style={{ background: dims[i] }} />
+          ))}
+        </div>
+        {dur ? <span className="astage-time">{clock(t)} / {clock(dur)}</span> : null}
+        {captions?.length ? <p className="astage-sub" aria-live="polite">{captionAt(captions, t)}</p> : null}
       </div>
       {active && paused ? <span className="play-badge" aria-hidden><Play fill="currentColor" strokeWidth={0} /></span> : null}
       {active ? (
@@ -178,6 +224,7 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
           onClick={(e) => { e.stopPropagation(); seek(e.clientX); }}
         >
           <span className="vp-progress"><span style={{ width: `${progress * 100}%` }} /></span>
+          {best !== null ? <span className="vp-best" style={{ left: `${best * 100}%` }} title="Best part" aria-hidden /> : null}
           {buffering ? <span className="vp-buffer" aria-hidden /> : null}
         </div>
       ) : null}

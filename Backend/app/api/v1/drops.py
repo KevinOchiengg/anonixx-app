@@ -1260,6 +1260,17 @@ async def unlike_drop(
     return {"message": "Drop unliked", "liked": False, "likes_count": max(0, updated.get("likes_count", 0))}
 
 
+@router.post("/{drop_id}/audiogram", summary="Share video for a voice drop (made on first ask)")
+async def drop_audiogram(drop_id: str, db = Depends(get_database)):
+    from app.services.audiogram import ensure_audiogram
+    if not ObjectId.is_valid(drop_id):
+        raise HTTPException(status_code=404, detail="Drop not found")
+    url = await ensure_audiogram(db, drop_id)
+    if not url:
+        raise HTTPException(status_code=409, detail="Couldn't make the video. Try again.")
+    return {"url": url}
+
+
 @router.post("/{drop_id}/not-interested")
 async def not_interested(
     drop_id: str,
@@ -2328,6 +2339,8 @@ async def batch_format_drops(drops: list, current_user_id: Optional[str], db) ->
             "promo_kind":       drop.get("promo_kind") if drop.get("promo_until") and _aware(drop["promo_until"]) > now_utc() else None,
             "audio_url":        drop.get("media_url") if drop.get("media_type") == "voice" else None,
             "audio_envelope":   drop.get("audio_envelope") or None if drop.get("media_type") == "voice" else None,
+            "audio_captions":   drop.get("audio_captions") or None if drop.get("media_type") == "voice" else None,
+            "audiogram_url":    drop.get("audiogram_url") if drop.get("media_type") == "voice" else None,
             "image_url":        drop.get("image_url"),
             # Multi-image posts: the photos in order.
             "images":           drop.get("images") or None,

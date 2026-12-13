@@ -96,7 +96,8 @@
           "cameraPermission": "Anonixx needs your camera for anonymous video calls and to share photos in chat."
         }
       ],
-      "react-native-compressor"
+      "react-native-compressor",
+      "expo-sharing"
     ],
     "extra": {
       "eas": {
