@@ -84,7 +84,7 @@ function ConfessionCard({ post, headline, fontStyle, onKnock, extend }: Props) {
       <CategoryLabel c={cat} />
       <div className={`cc-copy${open ? " open" : ""}`} ref={copyRef} id={`cc-${post.id}`}>
         {head ? <Head className={`cc-head${body ? "" : " solo"}`} style={fontStyle}>{head}</Head> : null}
-        {body ? (headline && !head ? <h1 className="cc-body lead">{segs ? <Marks segs={segs} /> : body}</h1> : <p className={`cc-body${head ? "" : " lead"}`}>{segs ? <Marks segs={segs} /> : body}</p>) : null}
+        {body ? (headline && !head ? <h1 className={`cc-body lead${segs ? "" : " plain"}`}>{segs ? <Marks segs={segs} /> : body}</h1> : <p className={`cc-body${head ? "" : " lead"}${segs ? "" : " plain"}`}>{segs ? <Marks segs={segs} /> : body}</p>) : null}
       </div>
       {cut || open ? (
         <button type="button" className="cc-more" onClick={toggle} aria-expanded={open} aria-controls={`cc-${post.id}`}>

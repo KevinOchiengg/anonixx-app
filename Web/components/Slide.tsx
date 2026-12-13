@@ -564,7 +564,7 @@ function Slide({
           <Text
             ref={textRef as React.RefObject<HTMLParagraphElement>}
             // until measured, CSS clamps it so the first paint never overflows
-            className={`confession${hasMedia && short === undefined ? " clamp" : ""}${textSlide ? " clamp-text" : ""}`}
+            className={`confession${hasMedia && short === undefined ? " clamp" : ""}${textSlide ? " clamp-text" : ""}${segs ? " marked" : ""}`}
             style={textSlide ? dropFontStyle(post.font_style) : undefined}
             onClick={mediaLong ? () => toggleCaption() : undefined}
           >
@@ -579,7 +579,7 @@ function Slide({
             {mediaLong && expanded ? <>{" "}<button type="button" className="more-inline" onClick={toggleCaption}>less</button></> : null}
           </Text>
         ) : null}
-        {hasMedia && post.content ? <p ref={measureRef} className="confession caption-measure" aria-hidden /> : null}
+        {hasMedia && post.content ? <p ref={measureRef} className={`confession caption-measure${segs ? " marked" : ""}`} aria-hidden /> : null}
         {longText && !card ? (
           <button className="read-full" onClick={() => setFullText(true)}>Read full confession</button>
         ) : null}

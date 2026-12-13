@@ -38,6 +38,8 @@
   display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden;
 }
 .cc-body.lead { font-size: 18px; color: var(--fg); }
+/* No Enter: the first line on screen is the headline. Same as the app. */
+.cc-body.lead.plain::first-line { font-size: clamp(20px, 5.4vw, 22px); font-weight: 700; letter-spacing: -0.01em; }
 /* "Read the rest" opens the text in place; long ones scroll inside the card. */
 .cc-copy.open {
   max-height: calc(100dvh - 340px); min-height: 0; overflow-y: auto; overscroll-behavior: contain;

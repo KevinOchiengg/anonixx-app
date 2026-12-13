@@ -16,6 +16,7 @@ import { rf, rp, rs, RADIUS, HIT_SLOP } from '../../utils/responsive';
 import { splitHook } from '../../utils/captionHook';
 import { timeLeft } from '../../config/linkup';
 import KnockLabel from './KnockLabel';
+import { FirstLineProbe, splitFirstLine } from '../common/FirstLine';
 
 export const CATEGORIES = {
   curiosity: { label: 'Confession', tint: T.primary, Icon: Sparkles },
@@ -102,14 +103,21 @@ function ConfessionCard({
   const meta = CATEGORIES[cat];
   // Admin text with *bold* / _italic_: the whole text as written, no automatic headline.
   const segs = useMemo(() => (post.is_admin_drop && hasMarks(post.content) ? parseMarks(post.content) : null), [post.is_admin_drop, post.content]);
-  const { head, body } = useMemo(() => (segs ? { head: null, body: plainOf(segs) } : splitConfession(post.content)), [post.content, segs]);
+  const split = useMemo(() => (segs ? { head: null, body: plainOf(segs) } : splitConfession(post.content)), [post.content, segs]);
+  // No Enter: the first line on screen is the headline, the rest stays normal (web: .cc-body.lead::first-line).
+  const needLine = !segs && !split.head && !!split.body;
+  const [line, setLine] = useState(undefined);
+  useEffect(() => { setLine(undefined); }, [post.content]);
+  const auto = needLine && line !== undefined ? splitFirstLine(split.body, line) : null;
+  const head = auto ? auto.hook : split.head;
+  const body = auto ? auto.rest : split.body;
   const facts = useMemo(
     () => (cat === 'linkup' ? linkUpFacts(post.hookup, post.live_until) : []),
     [cat, post.hookup, post.live_until],
   );
   const short = winH < 700;
   const bodyLines = short ? 5 : 8;
-  const headOnly = head && !body;
+  const headOnly = head && !body && !auto;
   // Rough fit check: anything past what the clamp shows gets "Read the rest".
   const cut = (body.length > (short ? 220 : 340)) || (head.length > 150);
   const canKnock = cat === 'linkup' && !isOwnPost && !post.is_admin_drop;
@@ -126,9 +134,10 @@ function ConfessionCard({
 
   const copy = (
     <View style={[c.copy, { borderLeftColor: alpha(meta.tint, 0.55) }]}>
+      {needLine && line === undefined ? <FirstLineProbe text={split.body} style={[c.head, headlineFont]} onLine={setLine} /> : null}
       {head ? (
         <Text
-          style={[c.head, headOnly && c.headBig, headlineFont]}
+          style={[c.head, headOnly && c.headBig, auto && c.headAuto, headlineFont]}
           numberOfLines={open ? undefined : (headOnly ? 6 : 4)}
         >
           {head}
@@ -252,6 +261,7 @@ const c = StyleSheet.create({
     fontFamily: 'DMSans-Bold', fontSize: rf(21), lineHeight: rf(28), color: T.text, letterSpacing: -0.2,
   },
   headBig: { fontSize: rf(24), lineHeight: rf(32) },
+  headAuto: { marginBottom: -rp(8) },
   body: {
     fontFamily: 'DMSans-Regular', fontSize: rf(17), lineHeight: rf(26), color: alpha(T.text, 0.82),
   },
