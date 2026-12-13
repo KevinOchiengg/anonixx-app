@@ -63,7 +63,7 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
         if (!el) return;
         el.style.transform = `scaleY(${hs[i].toFixed(3)})`;
         el.style.background = i < head ? colors[i] : i === head ? "#fff" : dims[i];
-        el.style.boxShadow = i <= head ? `0 0 3px ${i === head ? "#fff" : colors[i]}, 0 0 10px ${i === head ? "#fff" : colors[i]}` : "none";
+        el.style.boxShadow = i <= head ? `0 0 2px #fff, 0 0 6px ${i === head ? "#fff" : colors[i]}, 0 0 16px ${i === head ? "#fff" : colors[i]}` : "none";
       });
     };
     paint(0);

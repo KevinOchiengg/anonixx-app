@@ -86,7 +86,7 @@ export function AudioWall({ seed, explicit, envelope, player, playing }) {
 
 const COLORS = Array.from({ length: WAVE_BARS }, (_, i) => waveColor(i));
 const DIMS = Array.from({ length: WAVE_BARS }, (_, i) => waveColor(i, UNPLAYED_ALPHA));
-const HALO = [['0', '#0b0f18', 0.72], ['1', '#0b0f18', 0]];
+const HALO = [['0', '#070a11', 0.92], ['0.35', '#070a11', 0.92], ['1', '#070a11', 0]];
 
 export function SpikyWave({ envelope, player, playing }) {
   const [now, setNow] = useState({ head: -1, level: IDLE_LEVEL, frame: 0 });
@@ -129,7 +129,7 @@ export function SpikyWave({ envelope, player, playing }) {
 
 const s = StyleSheet.create({
   box: { alignItems: 'center', justifyContent: 'center' },
-  halo: { position: 'absolute', top: -40, bottom: -40, left: -50, right: -50 },
+  halo: { position: 'absolute', top: -70, bottom: -70, left: -80, right: -80 },
   wave: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 96 },
-  bar: { width: 2, height: '100%', shadowRadius: 6, shadowOffset: { width: 0, height: 0 } },
+  bar: { width: 2, height: '100%', shadowRadius: 9, shadowOffset: { width: 0, height: 0 } },
 });

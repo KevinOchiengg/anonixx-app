@@ -154,7 +154,7 @@ export function waveFrame(level, frame) {
 /** The wave runs through the rainbow, left to right; bars not played yet show the same colour, faint. */
 export function waveColor(i, alpha = 1) {
   const hue = Math.round(4 + (i / (WAVE_BARS - 1)) * 290);
-  return `hsla(${hue}, 95%, 63%, ${alpha})`;
+  return `hsla(${hue}, 100%, 67%, ${alpha})`;
 }
 
-export const UNPLAYED_ALPHA = 0.3;
+export const UNPLAYED_ALPHA = 0.42;
