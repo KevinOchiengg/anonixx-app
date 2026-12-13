@@ -6,7 +6,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, UNPLAYED_ALPHA, WAVE_BARS, buildWall, captionAt, clock, levelAt, waveColor, waveFrame } from '../../utils/doodleWall';
 
-const FRAME_MS = 260;   // slow, like a bedroom song: each frame glides into the next
+const FRAME_MS = 100;   // the envelope's step: one frame per measured moment of sound
 const GLIDE = { duration: 180, easing: Easing.out(Easing.quad), useNativeDriver: true };
 const IDLE_LEVEL = 0.3;
 
@@ -89,11 +89,11 @@ const COLORS = Array.from({ length: WAVE_BARS }, (_, i) => waveColor(i));
 const DIMS = Array.from({ length: WAVE_BARS }, (_, i) => waveColor(i, UNPLAYED_ALPHA));
 
 export function SpikyWave({ envelope, captions, player, playing }) {
-  const [now, setNow] = useState({ head: -1, level: IDLE_LEVEL, frame: 0, time: 0, length: 0 });
+  const [now, setNow] = useState({ head: -1, time: 0, length: 0 });
   const width = useRef(0);
-  const frame = useRef(0);
 
-  // Hair-thin bars with sharp bursts glide with the voice; played bars fill with colour up to a white playhead.
+  // The bars follow the sound itself (beats land in the middle and travel out); played bars fill with
+  // colour up to a white playhead.
   useEffect(() => {
     const read = () => {
       let time = 0;
@@ -101,8 +101,7 @@ export function SpikyWave({ envelope, captions, player, playing }) {
       try { time = player?.currentTime || 0; length = player?.duration || 0; } catch {}
       const progress = length ? time / length : 0;
       const head = progress > 0 ? Math.min(WAVE_BARS - 1, Math.floor(progress * WAVE_BARS)) : -1;
-      if (playing) frame.current += 1;
-      setNow({ head, level: playing ? levelAt(envelope, time) : IDLE_LEVEL, frame: playing ? frame.current : 0, time, length });
+      setNow({ head, time, length });
     };
     read();
     if (!playing) return undefined;
@@ -110,11 +109,7 @@ export function SpikyWave({ envelope, captions, player, playing }) {
     return () => clearInterval(id);
   }, [playing, envelope, player]);
 
-  const scales = useRef(Array.from({ length: WAVE_BARS }, () => new Animated.Value(0.1))).current;
-  useEffect(() => {
-    const hs = waveFrame(now.level, now.frame);
-    Animated.parallel(scales.map((v, i) => Animated.timing(v, { ...GLIDE, toValue: hs[i] }))).start();
-  }, [now.level, now.frame, scales]);
+  const heights = waveFrame(envelope, now.time);
   // Drag along the wave to jump, like a voice note.
   const seekTo = (x) => {
     let length = 0;
@@ -143,9 +138,9 @@ export function SpikyWave({ envelope, captions, player, playing }) {
         accessibilityLabel="Drag to jump"
         accessibilityValue={{ text: `${clock(now.time)} of ${clock(now.length)}` }}
       >
-        {scales.map((v, i) => {
+        {heights.map((h, i) => {
           const color = i < now.head ? COLORS[i] : i === now.head ? '#fff' : DIMS[i];
-          return <Animated.View key={i} style={[s.bar, { backgroundColor: color, transform: [{ scaleY: v }] }]} />;
+          return <View key={i} style={[s.bar, { backgroundColor: color, transform: [{ scaleY: h }] }]} />;
         })}
       </View>
       </GestureDetector>

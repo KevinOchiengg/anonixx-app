@@ -4,7 +4,7 @@ import { Play, Volume2 } from "lucide-react";
 import { TAP_GAP } from "./VideoPlayer";
 import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, UNPLAYED_ALPHA, WAVE_BARS, bestMoment, buildWall, captionAt, clock, levelAt, waveColor, waveFrame, type Caption } from "@/lib/doodleWall";
 
-const FRAME_MS = 260;   // slow, like a bedroom song: each frame glides into the next
+const FRAME_MS = 100;   // the envelope's step: one frame per measured moment of sound
 const IDLE_LEVEL = 0.3;
 
 /** An audio drop shown like a video: a doodle wall unique to the drop with coral splashes, lighting up with the voice,
@@ -51,10 +51,10 @@ export default function AudioStage({ src, seed, envelope, captions, explicit, ac
   }, [active, near]);
 
   const pausedAt = playing ? 0 : t;
-  // Thin spiky bars jump with the voice; played bars fill with colour up to a white playhead.
-  // The wall's light follows the voice too. Painted without re-rendering React.
+  // The bars follow the sound itself (beats land in the middle and travel out); played bars fill with
+  // colour up to a white playhead. The wall's light follows the voice too. Painted without re-rendering React.
   useEffect(() => {
-    const paint = (frame: number) => {
+    const paint = () => {
       const a = ref.current;
       const time = a?.currentTime ?? 0;
       const progress = a?.duration ? time / a.duration : 0;
@@ -63,14 +63,14 @@ export default function AudioStage({ src, seed, envelope, captions, explicit, ac
       if (shadeRef.current) shadeRef.current.style.opacity = (1 - level * 0.55).toFixed(3);
       if (glowRef.current) glowRef.current.style.opacity = (0.2 + level * 0.8).toFixed(3);
       if (splashRef.current) splashRef.current.style.opacity = (0.75 + level * 0.25).toFixed(3);
-      const hs = waveFrame(level, frame);
+      const hs = waveFrame(envelope, time);
       bars.current.forEach((el, i) => {
         if (!el) return;
         el.style.transform = `scaleY(${hs[i].toFixed(3)})`;
         el.style.background = i < head ? colors[i] : i === head ? "#fff" : dims[i];
       });
     };
-    paint(0);
+    paint();
     if (!playing) return;
     let raf = 0;
     let last = 0;
@@ -78,7 +78,7 @@ export default function AudioStage({ src, seed, envelope, captions, explicit, ac
       raf = requestAnimationFrame(tick);
       if (now - last < FRAME_MS) return;
       last = now;
-      paint(Math.floor(now / FRAME_MS));
+      paint();
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);

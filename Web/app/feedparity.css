@@ -230,7 +230,7 @@
 .astage-sound svg { width: 18px; height: 18px; }
 @keyframes astage-ping { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 99, 74, 0.55); } 50% { box-shadow: 0 0 0 10px rgba(255, 99, 74, 0); } }
 .vp-best { position: absolute; z-index: 5; bottom: 1.5px; width: 9px; height: 9px; margin-left: -4.5px; transform: translateY(50%); border-radius: 50%; background: var(--rose); border: 2px solid #fff; pointer-events: none; }
-.astage-wave i { flex: 1 1 0; max-width: 2px; height: 100%; border-radius: 1px; transform: scaleY(0.1); will-change: transform; transition: transform 0.18s ease-out, background-color 0.4s ease; }
+.astage-wave i { flex: 1 1 0; max-width: 2px; height: 100%; border-radius: 1px; transform: scaleY(0.1); will-change: transform; transition: transform 0.1s linear, background-color 0.4s ease; }
 @media (prefers-reduced-motion: reduce) { .astage-wave i, .awall-shade, .awall-glow, .asplash { transition: none; } .astage-sound { animation: none; } }
 .slide.text-slide .confession { font-size: clamp(20px, 5.4vw, 28px); }
 

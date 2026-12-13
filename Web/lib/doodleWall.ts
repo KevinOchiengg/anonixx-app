@@ -144,21 +144,17 @@ export function levelAt(envelope: string | null | undefined, t: number): number 
   return 0.35 + 0.2 * Math.max(0, Math.sin(t * 1.85)) + 0.15 * grain(Math.floor(t * 6), 3);
 }
 
-/** Bar heights (0..1) for one frame: a low hairline buzz with sharp bursts that fade out on both
- *  sides. Louder voice = more bursts, taller ones. */
-export function waveFrame(level: number, frame: number): number[] {
-  const bursts = Array.from({ length: 3 + Math.round(level * 5) }, (_, b) => ({
-    at: Math.floor(grain(b + 101, frame) * WAVE_BARS),
-    peak: (0.4 + 0.6 * level ** 1.3) * (0.55 + 0.45 * grain(b + 201, frame)),
-    reach: 1.5 + 3.5 * grain(b + 301, frame),
-  }));
+/** Bar heights (0..1) at `t` seconds, straight from the sound: the middle bar is the voice right now and
+ *  each bar further out is a moment earlier, so every beat lands in the middle and travels outward. */
+export function waveFrame(envelope: string | null | undefined, t: number): number[] {
+  const half = (WAVE_BARS - 1) / 2;
   return Array.from({ length: WAVE_BARS }, (_, i) => {
-    let h = 0.03 + 0.07 * grain(i, frame);
-    for (const { at, peak, reach } of bursts) {
-      const d = Math.abs(i - at);
-      h = Math.max(h, d === 0 ? peak : peak * Math.exp(-d / reach) * (0.5 + 0.5 * grain(i + at, frame)));
-    }
-    return Math.min(1, h);
+    const d = Math.abs(i - half);
+    const at = t - Math.round(d) * STEP;
+    const v = at < 0 ? 0 : levelAt(envelope, at);
+    const taper = 1 - 0.3 * (d / half);
+    const texture = 0.82 + 0.18 * grain(i, 7);
+    return Math.max(0.03, Math.min(1, v ** 2.2 * taper * texture));
   });
 }
 
