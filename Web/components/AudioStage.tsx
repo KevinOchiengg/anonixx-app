@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Play } from "lucide-react";
 import { TAP_GAP } from "./VideoPlayer";
-import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, WAVE_BARS, UNPLAYED, buildWall, levelAt, waveColor, waveHeights, waveShape } from "@/lib/doodleWall";
+import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, WAVE_BARS, UNPLAYED, buildWall, levelAt, waveColor, waveFrame } from "@/lib/doodleWall";
 
 const FRAME_MS = 110;
 const IDLE_LEVEL = 0.3;
@@ -27,7 +27,6 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
   const bufTimer = useRef<number | null>(null);
   const wall = useMemo(() => buildWall(seed, explicit), [seed, explicit]);
   const colors = useMemo(() => Array.from({ length: WAVE_BARS }, (_, i) => waveColor(wall, i)), [wall]);
-  const shape = useMemo(() => waveShape(envelope, seed), [envelope, seed]);
 
   const stalled = () => { if (bufTimer.current === null) bufTimer.current = window.setTimeout(() => setBuffering(true), 600); };
   const flowing = () => { if (bufTimer.current !== null) { window.clearTimeout(bufTimer.current); bufTimer.current = null; } setBuffering(false); };
@@ -46,10 +45,10 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
   }, [active, near]);
 
   const pausedAt = playing ? 0 : t;
-  // The wave is the clip itself: played bars fill with colour up to the playhead, the bars at the
-  // playhead bounce with the voice, and the wall's light follows it. Painted without re-rendering React.
+  // Thin spiky bars jump with the voice; played bars fill with colour up to a white playhead.
+  // The wall's light follows the voice too. Painted without re-rendering React.
   useEffect(() => {
-    const paint = () => {
+    const paint = (frame: number) => {
       const a = ref.current;
       const time = a?.currentTime ?? 0;
       const progress = a?.duration ? time / a.duration : 0;
@@ -58,7 +57,7 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
       if (shadeRef.current) shadeRef.current.style.opacity = (1 - level * 0.55).toFixed(3);
       if (glowRef.current) glowRef.current.style.opacity = (0.2 + level * 0.8).toFixed(3);
       if (splashRef.current) splashRef.current.style.opacity = (0.75 + level * 0.25).toFixed(3);
-      const hs = waveHeights(shape, playing ? head : -99, level);
+      const hs = waveFrame(level, frame);
       bars.current.forEach((el, i) => {
         if (!el) return;
         el.style.transform = `scaleY(${hs[i].toFixed(3)})`;
@@ -66,7 +65,7 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
         el.style.boxShadow = i <= head ? `0 0 6px ${i === head ? "#fff" : colors[i]}` : "none";
       });
     };
-    paint();
+    paint(0);
     if (!playing) return;
     let raf = 0;
     let last = 0;
@@ -74,11 +73,11 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
       raf = requestAnimationFrame(tick);
       if (now - last < FRAME_MS) return;
       last = now;
-      paint();
+      paint(Math.floor(now / FRAME_MS));
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, envelope, shape, colors, pausedAt]);
+  }, [playing, envelope, colors, pausedAt]);
 
   // A single tap pauses or plays; a quick second tap is the slide's double-tap like.
   const lastTap = useRef(0);

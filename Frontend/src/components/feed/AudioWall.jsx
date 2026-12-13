@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import Svg, { Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, WAVE_BARS, UNPLAYED, buildWall, levelAt, waveColor, waveHeights, waveShape } from '../../utils/doodleWall';
+import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, WAVE_BARS, UNPLAYED, buildWall, levelAt, waveColor, waveFrame } from '../../utils/doodleWall';
 
 const FRAME_MS = 110;
 const IDLE_LEVEL = 0.3;
@@ -86,11 +86,10 @@ export function AudioWall({ seed, explicit, envelope, player, playing }) {
 export function SpikyWave({ seed, explicit, envelope, player, playing }) {
   const wall = useMemo(() => buildWall(seed, explicit), [seed, explicit]);
   const colors = useMemo(() => Array.from({ length: WAVE_BARS }, (_, i) => waveColor(wall, i)), [wall]);
-  const shape = useMemo(() => waveShape(envelope, String(seed)), [envelope, seed]);
-  const [now, setNow] = useState({ head: -1, level: IDLE_LEVEL });
+  const [now, setNow] = useState({ head: -1, level: IDLE_LEVEL, frame: 0 });
+  const frame = useRef(0);
 
-  // The wave is the clip itself: played bars fill with colour up to the playhead, and the bars at the
-  // playhead bounce with the voice.
+  // Thin spiky bars jump with the voice; played bars fill with colour up to a white playhead.
   useEffect(() => {
     const read = () => {
       let time = 0;
@@ -98,7 +97,8 @@ export function SpikyWave({ seed, explicit, envelope, player, playing }) {
       try { time = player?.currentTime || 0; length = player?.duration || 0; } catch {}
       const progress = length ? time / length : 0;
       const head = progress > 0 ? Math.min(WAVE_BARS - 1, Math.floor(progress * WAVE_BARS)) : -1;
-      setNow({ head, level: playing ? levelAt(envelope, time) : IDLE_LEVEL });
+      if (playing) frame.current += 1;
+      setNow({ head, level: playing ? levelAt(envelope, time) : IDLE_LEVEL, frame: playing ? frame.current : 0 });
     };
     read();
     if (!playing) return undefined;
@@ -106,7 +106,7 @@ export function SpikyWave({ seed, explicit, envelope, player, playing }) {
     return () => clearInterval(id);
   }, [playing, envelope, player]);
 
-  const heights = waveHeights(shape, playing ? now.head : -99, now.level);
+  const heights = waveFrame(now.level, now.frame);
   return (
     <View style={s.wave} pointerEvents="none">
       {heights.map((h, i) => {
@@ -118,6 +118,6 @@ export function SpikyWave({ seed, explicit, envelope, player, playing }) {
 }
 
 const s = StyleSheet.create({
-  wave: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 150 },
+  wave: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 96 },
   bar: { width: 2, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
 });
