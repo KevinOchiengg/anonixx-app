@@ -2,9 +2,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Play } from "lucide-react";
 import { TAP_GAP } from "./VideoPlayer";
-import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, WAVE_BARS, UNPLAYED, buildWall, levelAt, waveColor, waveFrame } from "@/lib/doodleWall";
+import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, UNPLAYED_ALPHA, WAVE_BARS, buildWall, levelAt, waveColor, waveFrame } from "@/lib/doodleWall";
 
-const FRAME_MS = 110;
+const FRAME_MS = 520;   // slow, like a bedroom song: each frame glides into the next
 const IDLE_LEVEL = 0.3;
 
 /** An audio drop shown like a video: a doodle wall unique to the drop with coral splashes, lighting up with the voice,
@@ -26,7 +26,8 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
   const [buffering, setBuffering] = useState(false);
   const bufTimer = useRef<number | null>(null);
   const wall = useMemo(() => buildWall(seed, explicit), [seed, explicit]);
-  const colors = useMemo(() => Array.from({ length: WAVE_BARS }, (_, i) => waveColor(wall, i)), [wall]);
+  const colors = useMemo(() => Array.from({ length: WAVE_BARS }, (_, i) => waveColor(i)), []);
+  const dims = useMemo(() => Array.from({ length: WAVE_BARS }, (_, i) => waveColor(i, UNPLAYED_ALPHA)), []);
 
   const stalled = () => { if (bufTimer.current === null) bufTimer.current = window.setTimeout(() => setBuffering(true), 600); };
   const flowing = () => { if (bufTimer.current !== null) { window.clearTimeout(bufTimer.current); bufTimer.current = null; } setBuffering(false); };
@@ -61,8 +62,8 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
       bars.current.forEach((el, i) => {
         if (!el) return;
         el.style.transform = `scaleY(${hs[i].toFixed(3)})`;
-        el.style.background = i < head ? colors[i] : i === head ? "#fff" : UNPLAYED;
-        el.style.boxShadow = i <= head ? `0 0 6px ${i === head ? "#fff" : colors[i]}` : "none";
+        el.style.background = i < head ? colors[i] : i === head ? "#fff" : dims[i];
+        el.style.boxShadow = i <= head ? `0 0 3px ${i === head ? "#fff" : colors[i]}, 0 0 10px ${i === head ? "#fff" : colors[i]}` : "none";
       });
     };
     paint(0);
@@ -77,7 +78,7 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, envelope, colors, pausedAt]);
+  }, [playing, envelope, colors, dims, pausedAt]);
 
   // A single tap pauses or plays; a quick second tap is the slide's double-tap like.
   const lastTap = useRef(0);
@@ -162,7 +163,7 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
       </svg>
       <div className="astage-wave" aria-hidden>
         {colors.map((c, i) => (
-          <i key={i} ref={(el) => { bars.current[i] = el; }} style={{ background: UNPLAYED }} />
+          <i key={i} ref={(el) => { bars.current[i] = el; }} style={{ background: dims[i] }} />
         ))}
       </div>
       {active && paused ? <span className="play-badge" aria-hidden><Play fill="currentColor" strokeWidth={0} /></span> : null}

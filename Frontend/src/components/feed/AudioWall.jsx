@@ -1,11 +1,12 @@
 /** Audio drop background: a doodle wall unique to the drop with coral splashes, lighting up with the voice, and a thin
  * spiky wave. Web twin: Web/components/AudioStage.tsx. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, WAVE_BARS, UNPLAYED, buildWall, levelAt, waveColor, waveFrame } from '../../utils/doodleWall';
+import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, UNPLAYED_ALPHA, WAVE_BARS, buildWall, levelAt, waveColor, waveFrame } from '../../utils/doodleWall';
 
-const FRAME_MS = 110;
+const FRAME_MS = 520;   // slow, like a bedroom song: each frame glides into the next
+const GLIDE = { duration: FRAME_MS, easing: Easing.inOut(Easing.sin), useNativeDriver: true };
 const IDLE_LEVEL = 0.3;
 
 const Doodles = React.memo(({ wall }) => (
@@ -60,7 +61,7 @@ export function AudioWall({ seed, explicit, envelope, player, playing }) {
     const id = setInterval(() => {
       let time = 0;
       try { time = player?.currentTime || 0; } catch {}
-      level.setValue(levelAt(envelope, time));
+      Animated.timing(level, { ...GLIDE, toValue: levelAt(envelope, time), duration: 900 }).start();
     }, FRAME_MS);
     return () => clearInterval(id);
   }, [playing, envelope, player, level]);
@@ -83,9 +84,11 @@ export function AudioWall({ seed, explicit, envelope, player, playing }) {
   );
 }
 
-export function SpikyWave({ seed, explicit, envelope, player, playing }) {
-  const wall = useMemo(() => buildWall(seed, explicit), [seed, explicit]);
-  const colors = useMemo(() => Array.from({ length: WAVE_BARS }, (_, i) => waveColor(wall, i)), [wall]);
+const COLORS = Array.from({ length: WAVE_BARS }, (_, i) => waveColor(i));
+const DIMS = Array.from({ length: WAVE_BARS }, (_, i) => waveColor(i, UNPLAYED_ALPHA));
+const HALO = [['0', '#0b0f18', 0.72], ['1', '#0b0f18', 0]];
+
+export function SpikyWave({ envelope, player, playing }) {
   const [now, setNow] = useState({ head: -1, level: IDLE_LEVEL, frame: 0 });
   const frame = useRef(0);
 
@@ -106,18 +109,27 @@ export function SpikyWave({ seed, explicit, envelope, player, playing }) {
     return () => clearInterval(id);
   }, [playing, envelope, player]);
 
-  const heights = waveFrame(now.level, now.frame);
+  const scales = useRef(Array.from({ length: WAVE_BARS }, () => new Animated.Value(0.1))).current;
+  useEffect(() => {
+    const hs = waveFrame(now.level, now.frame);
+    Animated.parallel(scales.map((v, i) => Animated.timing(v, { ...GLIDE, toValue: hs[i] }))).start();
+  }, [now.level, now.frame, scales]);
   return (
-    <View style={s.wave} pointerEvents="none">
-      {heights.map((h, i) => {
-        const color = i < now.head ? colors[i] : i === now.head ? '#fff' : UNPLAYED;
-        return <View key={i} style={[s.bar, { height: `${(h * 100).toFixed(1)}%`, backgroundColor: color, shadowColor: color, shadowOpacity: i <= now.head ? 0.8 : 0 }]} />;
-      })}
+    <View style={s.box} pointerEvents="none">
+      <View style={s.halo}><Light id="awHalo" stops={HALO} /></View>
+      <View style={s.wave}>
+        {scales.map((v, i) => {
+          const color = i < now.head ? COLORS[i] : i === now.head ? '#fff' : DIMS[i];
+          return <Animated.View key={i} style={[s.bar, { backgroundColor: color, shadowColor: color, shadowOpacity: i <= now.head ? 1 : 0, transform: [{ scaleY: v }] }]} />;
+        })}
+      </View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  box: { alignItems: 'center', justifyContent: 'center' },
+  halo: { position: 'absolute', top: -40, bottom: -40, left: -50, right: -50 },
   wave: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 96 },
-  bar: { width: 2, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
+  bar: { width: 2, height: '100%', shadowRadius: 6, shadowOffset: { width: 0, height: 0 } },
 });

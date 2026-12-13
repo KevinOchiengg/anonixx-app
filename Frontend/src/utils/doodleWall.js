@@ -151,11 +151,10 @@ export function waveFrame(level, frame) {
   });
 }
 
-export const UNPLAYED = 'rgba(255,255,255,0.22)';
-
-export function waveColor(wall, i) {
-  const f = Math.abs((i / (WAVE_BARS - 1)) * 2 - 1);
-  const p = (h, o) => parseInt(h.slice(o, o + 2), 16);
-  const c = (o) => Math.round(p(wall.soft, o) * (1 - f) + p(wall.main, o) * f);
-  return `rgb(${c(1)},${c(3)},${c(5)})`;
+/** The wave runs through the rainbow, left to right; bars not played yet show the same colour, faint. */
+export function waveColor(i, alpha = 1) {
+  const hue = Math.round(4 + (i / (WAVE_BARS - 1)) * 290);
+  return `hsla(${hue}, 95%, 63%, ${alpha})`;
 }
+
+export const UNPLAYED_ALPHA = 0.3;

@@ -965,7 +965,7 @@ const AudioSlide = ({
       </GestureDetector>
 
       <View style={as.waveCenter} pointerEvents="none">
-        <SpikyWave seed={post.id} explicit={post.sensitivity === 'mature'} envelope={post.audio_envelope} player={audioPlayer} playing={playing} />
+        <SpikyWave envelope={post.audio_envelope} player={audioPlayer} playing={playing} />
       </View>
 
       {duration > 0 && !chromeHidden && (
