@@ -43,7 +43,7 @@ export default function ShareSheet({ dropId, uid, video, onClose, onCopied }: {
     setMaking(true);
     setVideoError("");
     try {
-      const { url: src } = await api<{ url: string }>(`/drops/${dropId}/audiogram`, { method: "POST" });
+      const { url: src } = await api<{ url: string }>(`/drops/${dropId}/audiogram`, { method: "POST", timeout: 150000 });
       const blob = await (await fetch(src)).blob();
       const file = new File([blob], "anonixx.mp4", { type: "video/mp4" });
       if (navigator.canShare?.({ files: [file] })) {

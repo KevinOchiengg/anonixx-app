@@ -88,6 +88,20 @@ async def _caption_next(db) -> bool:
     return True
 
 
+async def _audiogram_next(db) -> bool:
+    """Makes the next share video ahead of time, so sharing is instant."""
+    from app.services.audiogram import ensure_audiogram
+    drop = await db["drops"].find_one(
+        {"media_type": "voice", "is_active": True, "media_url": {"$nin": [None, ""]},
+         "audiogram_url": {"$exists": False}, "audiogram_failed": {"$exists": False}},
+        {"_id": 1}, sort=[("created_at", -1)],
+    )
+    if not drop:
+        return False
+    await ensure_audiogram(db, str(drop["_id"]))
+    return True
+
+
 async def _loop():
     from app.database import get_database
     await asyncio.sleep(STARTUP_DELAY)
@@ -99,10 +113,8 @@ async def _loop():
                 {"media_url": 1}, sort=[("created_at", -1)],
             )
             if not drop:
-                if not (settings.OPENAI_API_KEY and await _caption_next(db)):
-                    await asyncio.sleep(IDLE_SLEEP)
-                else:
-                    await asyncio.sleep(BETWEEN)
+                busy = (settings.OPENAI_API_KEY and await _caption_next(db)) or await _audiogram_next(db)
+                await asyncio.sleep(BETWEEN if busy else IDLE_SLEEP)
                 continue
             env = envelope(await _pcm(drop["media_url"]))
             await db["drops"].update_many({"media_url": drop["media_url"]}, {"$set": {"audio_envelope": env}})

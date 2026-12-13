@@ -20,7 +20,7 @@ log = logging.getLogger(__name__)
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 MAX_SECONDS = 60
 TIMEOUT = 240
-FPS = 24
+FPS = 20
 
 _jobs: dict[str, asyncio.Task] = {}
 _EMOJI = re.compile("[\U00010000-\U0010ffff☀-➿️‍]")
@@ -62,13 +62,13 @@ async def _render(drop: dict, out: str, work: str) -> bool:
         + f"drawtext=fontfile='{bold}':text='Listen on anonixx.com':expansion=none:fontsize=24:fontcolor=0xFFFFFFB3:x=(w-tw)/2:y=870[v]"
     )
     proc = await asyncio.create_subprocess_exec(
-        _ffmpeg(), "-hide_banner", "-nostdin", "-y", "-threads", "2",
+        _ffmpeg(), "-hide_banner", "-nostdin", "-y", "-threads", "0",
         "-loop", "1", "-framerate", str(FPS), "-i", str(_background(str(drop["_id"]))),
         "-i", drop["media_url"],
         "-loop", "1", "-framerate", str(FPS), "-i", str(ASSETS / "audiogram" / "wave.png"),
         "-filter_complex", graph, "-map", "[v]", "-map", "1:a",
         "-t", str(MAX_SECONDS), "-shortest",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p", "-r", str(FPS),
+        "-c:v", "libx264", "-preset", "ultrafast", "-tune", "stillimage", "-crf", "27", "-pix_fmt", "yuv420p", "-r", str(FPS),
         "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out,
         stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
     )
@@ -88,6 +88,7 @@ async def _make(db, drop: dict) -> Optional[str]:
     try:
         out = os.path.join(work, "out.mp4")
         if not await _render(drop, out, work):
+            await db["drops"].update_one({"_id": drop["_id"]}, {"$set": {"audiogram_failed": True}})
             return None
         url = await asyncio.to_thread(r2_storage.upload_path_at, out, f"anonixx/audiograms/{drop['_id']}.mp4", "video/mp4")
         await db["drops"].update_one({"_id": drop["_id"]}, {"$set": {"audiogram_url": url}})
@@ -100,13 +101,13 @@ async def ensure_audiogram(db, drop_id: str) -> Optional[str]:
     """The drop's share video, made on first ask. Concurrent asks for one drop share a single render."""
     drop = await db["drops"].find_one(
         {"_id": ObjectId(drop_id), "media_type": "voice", "is_active": True},
-        {"media_url": 1, "confession": 1, "audiogram_url": 1},
+        {"media_url": 1, "confession": 1, "audiogram_url": 1, "audiogram_failed": 1},
     )
     if not drop or not drop.get("media_url"):
         return None
     if drop.get("audiogram_url"):
         return drop["audiogram_url"]
-    if not r2_storage.is_configured():
+    if not r2_storage.is_configured() or drop.get("audiogram_failed"):
         return None
     job = _jobs.get(drop_id)
     if job is None:

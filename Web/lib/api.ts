@@ -206,7 +206,7 @@ function errorText(body: unknown, fallback: string): string {
 
 export async function api<T = unknown>(
   path: string,
-  opts: { method?: string; body?: unknown; adult?: boolean } = {},
+  opts: { method?: string; body?: unknown; adult?: boolean; timeout?: number } = {},
 ): Promise<T> {
   const headers: Record<string, string> = placeHeaders();
   if (path.startsWith("/auth/") || path.startsWith("/search") || path.startsWith("/ads") || path.startsWith("/referrals")) headers["X-Device-Id"] = getDeviceId();
@@ -225,7 +225,7 @@ export async function api<T = unknown>(
 
   // Uploads can legitimately take a while; everything else gives up on a stalled connection.
   const ctl = isForm ? null : new AbortController();
-  const timer = ctl ? setTimeout(() => ctl.abort(), 25000) : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), opts.timeout ?? 25000) : null;
   let res: Response;
   let text: string;
   try {
