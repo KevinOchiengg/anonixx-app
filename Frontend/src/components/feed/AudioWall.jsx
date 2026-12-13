@@ -91,7 +91,7 @@ export function SpikyWave({ envelope, player, playing }) {
   const [now, setNow] = useState({ head: -1, level: IDLE_LEVEL, frame: 0 });
   const frame = useRef(0);
 
-  // Spindle bars (sharp tips, wide middle) glide with the voice; played bars fill with colour up to a white playhead.
+  // Hair-thin bars with sharp bursts glide with the voice; played bars fill with colour up to a white playhead.
   useEffect(() => {
     const read = () => {
       let time = 0;
@@ -118,13 +118,7 @@ export function SpikyWave({ envelope, player, playing }) {
       <View style={s.wave}>
         {scales.map((v, i) => {
           const color = i < now.head ? COLORS[i] : i === now.head ? '#fff' : DIMS[i];
-          return (
-            <Animated.View key={i} style={[s.bar, { transform: [{ scaleY: v }] }]}>
-              <Svg width="100%" height="100%" viewBox="0 0 10 100" preserveAspectRatio="none">
-                <Path d="M5 0 L10 50 L5 100 L0 50 Z" fill={color} />
-              </Svg>
-            </Animated.View>
-          );
+          return <Animated.View key={i} style={[s.bar, { backgroundColor: color, transform: [{ scaleY: v }] }]} />;
         })}
       </View>
     </View>
@@ -133,6 +127,6 @@ export function SpikyWave({ envelope, player, playing }) {
 
 const s = StyleSheet.create({
   box: { alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', paddingHorizontal: 16 },
-  wave: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2, height: 180, width: '100%', maxWidth: 334 },
-  bar: { flex: 1, maxWidth: 5, height: '100%' },
+  wave: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 1, height: 180, width: '100%', maxWidth: 340 },
+  bar: { flex: 1, maxWidth: 2, height: '100%', borderRadius: 1 },
 });

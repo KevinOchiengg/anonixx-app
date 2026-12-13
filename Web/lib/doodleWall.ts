@@ -127,7 +127,7 @@ export const SPLASHES: { line: boolean; o: number; d: string }[] = [
 ];
 export const SPLASH_FLIPS = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
 
-export const WAVE_BARS = 48;
+export const WAVE_BARS = 110;
 const STEP = 0.1;
 
 const grain = (i: number, k: number) => {
@@ -144,19 +144,33 @@ export function levelAt(envelope: string | null | undefined, t: number): number 
   return 0.35 + 0.2 * Math.max(0, Math.sin(t * 1.85)) + 0.15 * grain(Math.floor(t * 6), 3);
 }
 
-/** Bar heights (0..1) for one frame: spiky, and much taller when the voice gets louder. */
+/** Bar heights (0..1) for one frame: a low hairline buzz with sharp bursts that fade out on both
+ *  sides. Louder voice = more bursts, taller ones. */
 export function waveFrame(level: number, frame: number): number[] {
+  const bursts = Array.from({ length: 2 + Math.round(level * 4) }, (_, b) => ({
+    at: Math.floor(grain(b + 101, frame) * WAVE_BARS),
+    peak: (0.3 + 0.7 * level ** 1.4) * (0.55 + 0.45 * grain(b + 201, frame)),
+    reach: 1.5 + 3.5 * grain(b + 301, frame),
+  }));
   return Array.from({ length: WAVE_BARS }, (_, i) => {
-    const hump = 0.35 + 0.65 * Math.sin((i / (WAVE_BARS - 1)) * Math.PI);
-    const spike = grain(i, frame) < 0.14 ? 1 : 0.12 + 0.6 * grain(i + 31, frame);
-    return Math.max(0.04, hump * (0.12 + 0.88 * level ** 1.5) * spike);
+    let h = 0.03 + 0.07 * grain(i, frame);
+    for (const { at, peak, reach } of bursts) {
+      const d = Math.abs(i - at);
+      h = Math.max(h, d === 0 ? peak : peak * Math.exp(-d / reach) * (0.5 + 0.5 * grain(i + at, frame)));
+    }
+    return Math.min(1, h);
   });
 }
 
-/** The wave runs through the rainbow, left to right; bars not played yet show the same colour, faint. */
+const WAVE_STOPS = [[143, 209, 79], [255, 178, 26], [255, 122, 26], [255, 59, 48], [255, 31, 107]];
+
+/** Green in the middle through yellow, orange and red to pink at both ends; bars not played yet are faint. */
 export function waveColor(i: number, alpha = 1): string {
-  const hue = Math.round(4 + (i / (WAVE_BARS - 1)) * 290);
-  return `hsla(${hue}, 95%, 63%, ${alpha})`;
+  const x = Math.abs((i / (WAVE_BARS - 1)) * 2 - 1) * (WAVE_STOPS.length - 1);
+  const k = Math.min(WAVE_STOPS.length - 2, Math.floor(x));
+  const f = x - k;
+  const [r, g, b] = WAVE_STOPS[k].map((v, j) => Math.round(v * (1 - f) + WAVE_STOPS[k + 1][j] * f));
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 export const UNPLAYED_ALPHA = 0.3;
