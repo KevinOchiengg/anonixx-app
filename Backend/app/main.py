@@ -68,6 +68,7 @@ async def _ensure_indexes():
             [("user_id", 1), ("drop_id", 1)], unique=True, background=True
         )
         await db["drop_threads"].create_index([("drop_id", 1)],    background=True)
+        await db["drop_poll_votes"].create_index([("drop_id", 1), ("user_id", 1)], background=True)
         await db["lives"].create_index([("status", 1), ("starts_at", 1)], background=True)
         await db["lives"].create_index([("host_id", 1), ("created_at", -1)], background=True)
         await db["live_members"].create_index([("live_id", 1), ("user_id", 1)], unique=True, background=True)

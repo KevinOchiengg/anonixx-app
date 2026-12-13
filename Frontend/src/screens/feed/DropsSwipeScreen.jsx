@@ -1732,6 +1732,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
             ...p.poll,
             voted_option: data.voted_option,
             total_votes: data.total_votes,
+            by_gender: data.by_gender || [],
             options: p.poll.options.map((o, i) => ({ ...o, votes: data.options[i].votes, percent: data.options[i].percent })),
           },
         } : p)));

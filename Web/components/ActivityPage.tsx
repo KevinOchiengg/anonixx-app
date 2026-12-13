@@ -33,6 +33,8 @@ const KIND_ICON: Record<string, { Icon: LucideIcon; tone: string }> = {
 };
 const FALLBACK_ICON = { Icon: Bell, tone: "rose" };
 
+type Actor = ActivityItem["actors"][number];
+
 function iconFor(kind: string) {
   return KIND_ICON[kind] || FALLBACK_ICON;
 }
@@ -41,9 +43,13 @@ function Who({ item }: { item: ActivityItem }) {
   const [first, second] = item.actors;
   if (!first) return null;
   const others = item.count - 1;
-  if (others <= 0) return <b>{first.name}</b>;
-  if (others === 1 && second) return <><b>{first.name}</b> and <b>{second.name}</b></>;
-  return <><b>{first.name}</b> and {others} others</>;
+  if (others <= 0) return <Person p={first} />;
+  if (others === 1 && second) return <><Person p={first} /> and <Person p={second} /></>;
+  return <><Person p={first} /> and {others} others</>;
+}
+
+function Person({ p }: { p: Actor }) {
+  return <Link href={`/room/${p.id}`} className="act-person"><b>{p.name}</b></Link>;
 }
 
 function Avatar({ item }: { item: ActivityItem }) {
@@ -53,13 +59,13 @@ function Avatar({ item }: { item: ActivityItem }) {
     <span className={`act-ava${second ? " stack" : ""}`}>
       {first ? (
         <>
-          <span className="act-face">
+          <Link href={`/room/${first.id}`} className="act-face" aria-label={`${first.name}'s Room`}>
             <AuthorAvatar src={first.avatar_url} seed={first.id} name={first.name} gender={first.gender} size={48} />
-          </span>
+          </Link>
           {second ? (
-            <span className="act-face back">
+            <Link href={`/room/${second.id}`} className="act-face back" aria-label={`${second.name}'s Room`}>
               <AuthorAvatar src={second.avatar_url} seed={second.id} name={second.name} gender={second.gender} size={48} />
-            </span>
+            </Link>
           ) : null}
           <i className={`act-kind ${tone}`}><Icon strokeWidth={2.4} aria-hidden /></i>
         </>
@@ -97,8 +103,12 @@ function Row({ item }: { item: ActivityItem }) {
       <Thumb item={item} />
     </>
   );
-  const cls = `act-row${item.read ? "" : " unread"}`;
-  return item.url ? <Link href={item.url} className={cls}>{body}</Link> : <div className={cls}>{body}</div>;
+  return (
+    <div className={`act-row${item.read ? "" : " unread"}`}>
+      {item.url ? <Link href={item.url} className="act-open" aria-label="Open" /> : null}
+      {body}
+    </div>
+  );
 }
 
 function Inner() {

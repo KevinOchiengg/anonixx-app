@@ -163,12 +163,16 @@ export default function Studio() {
   }
 
   const opts = s.options.map((o) => o.trim()).filter(Boolean);
+  const pollMode = s.pollMode || "none";
+  const pollPics = pollMode === "none" ? [] : (s.pollPics || []).filter(Boolean).slice(0, pollMode === "two" ? 2 : 1);
   const blocker =
     s.format === "video" ? (!s.clip ? "Add a video." : total < 1 ? "The video must be at least a second long." : total > MAX_CLIP_SECONDS + 0.5 ? "Trim the video to 3 minutes or less." : "")
     : s.format === "photo" ? (s.photos.length ? "" : "Add a photo.")
     : s.format === "text" ? (s.text.trim() ? "" : "Write something to post.")
     : s.format === "voice" ? (voiceFile ? "" : "Add an audio file.")
-    : !s.question.trim() ? "Ask a question." : opts.length < 2 ? "Add at least two options." : "";
+    : !s.question.trim() ? "Ask a question." : opts.length < 2 ? "Add at least two options."
+    : pollMode === "two" && pollPics.length < 2 ? "Add both photos."
+    : pollMode === "one" && !pollPics.length ? "Add the photo." : "";
   const laterBad = s.laterAt && new Date(s.laterAt).getTime() < Date.now() + 60000 ? "Pick a time at least a minute from now." : "";
   const isOffer = isSuper && s.offer.on && (s.format === "video" || s.format === "photo");
   const offerBad = !isOffer ? ""
@@ -288,7 +292,7 @@ export default function Studio() {
         setBusy("Uploading audio…");
         media = { media_type: "voice", media_url: await uploadFile(voiceFile.blob, "voice"), duration_seconds: voiceFile.seconds, waveform_data: voiceFile.waveform };
       } else if (s.format === "poll") {
-        media = { poll: { question: s.question.trim(), options: opts.slice(0, 4) } };
+        media = { poll: { question: s.question.trim(), options: opts.slice(0, pollPics.length ? 2 : 4), ...(pollPics.length ? { images: pollPics } : {}) } };
       }
 
       const body = {

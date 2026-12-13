@@ -10,6 +10,7 @@ import { useConfirm } from "@/lib/confirm";
 import Sheet from "./Sheet";
 import { markLinked } from "./LinkedUp";
 import { markKnocked } from "@/lib/knocked";
+import { canAskPush, markPushAsked, turnOnPush } from "@/lib/pushAsk";
 
 type Pack = { id: string; coins: number; display_price: string };
 type Target = { id: string; anonymous_name?: string | null; kind?: string | null; ask?: boolean };
@@ -38,16 +39,19 @@ export function useKnock(onToast?: (m: string) => void) {
       else if (r.status === "pending") {
         markKnocked(post.id);
         const who = post.anonymous_name || "They";
-        const seeKnocks = await confirm({
+        const ask = !r.already && await canAskPush();
+        if (ask) markPushAsked();
+        const yes = await confirm({
           title: r.already ? "Already sent." : "Knock sent.",
           message: r.already ? `Waiting for ${who} to answer.`
             : user?.is_premium ? `${who} decides.` : `${who} decides. No answer in 7 days, your coins come back.`,
           icon: "sent",
           tone: "success",
-          confirmLabel: "See my knocks",
+          confirmLabel: ask ? "Tell me when they answer" : "See my knocks",
           cancelLabel: "Done",
         });
-        if (seeKnocks) router.push("/inbox?tab=sent");
+        if (yes && ask) await turnOnPush(onToast);
+        else if (yes) router.push("/inbox?tab=sent");
       }
     } catch (e) {
       if (e instanceof ApiError && e.code === "coins_short") setPay(post);

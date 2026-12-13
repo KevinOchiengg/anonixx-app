@@ -5,7 +5,7 @@ import Slider from '@react-native-community/slider';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import * as VideoThumbnails from 'expo-video-thumbnails';
 import {
-  BarChart2, Bookmark, Coins, EyeOff, Flag, Heart, Link2, MessageCircle, MessageSquareMore, MoreHorizontal, Play, Share2, UserX, VolumeX, X, Eye,
+  BarChart2, Bookmark, Check, Coins, EyeOff, Flag, Heart, Link2, MessageCircle, MessageSquareMore, MoreHorizontal, Play, Share2, UserX, VolumeX, X, Eye,
 } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -336,9 +336,11 @@ export const PollCard = React.memo(({ poll, postId, isAuthenticated, onVote, hid
       <View style={styles.pollTopRow}>
         <BarChart2 size={rs(12)} color={T.primary} strokeWidth={2} />
         <Text style={styles.pollLabel}>{isExpired ? 'poll ended' : 'poll · 24h'}</Text>
-        {hasVoted && <Text style={styles.pollVoteCount}>{poll.total_votes} vote{poll.total_votes !== 1 ? 's' : ''}</Text>}
       </View>
       {!hideQuestion && <Text style={styles.pollQuestion}>{poll.question}</Text>}
+      {poll.images?.length ? (
+        <PicturePoll poll={poll} canVote={!hasVoted && !isExpired && isAuthenticated} onVote={onVote} />
+      ) : (
       <View style={styles.pollOptions}>
         {poll.options.map((opt, i) => {
           const isChosen = poll.voted_option === i;
@@ -349,7 +351,10 @@ export const PollCard = React.memo(({ poll, postId, isAuthenticated, onVote, hid
               <View key={i} style={styles.pollResultRow}>
                 <View style={[styles.pollResultBar, isChosen && styles.pollResultBarChosen]}>
                   <Animated.View style={[styles.pollResultFill, { width: barWidth }, isChosen && styles.pollResultFillChosen]} />
-                  <Text style={[styles.pollResultText, isChosen && styles.pollResultTextChosen]} numberOfLines={1}>{opt.text}</Text>
+                  <View style={styles.pollResultLabel}>
+                    {isChosen && <View style={styles.pollTick}><Check size={rs(11)} color="#fff" strokeWidth={3} /></View>}
+                    <Text style={[styles.pollResultText, isChosen && styles.pollResultTextChosen]} numberOfLines={1}>{opt.text}</Text>
+                  </View>
                 </View>
                 <Text style={[styles.pollPercent, isChosen && styles.pollPercentChosen]}>{opt.percent ?? 0}%</Text>
               </View>
@@ -363,10 +368,81 @@ export const PollCard = React.memo(({ poll, postId, isAuthenticated, onVote, hid
           );
         })}
       </View>
+      )}
+      {hasVoted ? <PollResults poll={poll} /> : poll.images?.length && isAuthenticated && !isExpired ? (
+        <Text style={styles.pollHint}>Tap a side to vote.</Text>
+      ) : null}
       {!hasVoted && !isExpired && !isAuthenticated && <Text style={styles.pollSignInHint}>Sign in to vote anonymously</Text>}
     </View>
   );
 });
+
+const GENDER = { female: 'Women', male: 'Men' };
+
+function PollResults({ poll }) {
+  const mine = poll.options[poll.voted_option]?.percent ?? 0;
+  return (
+    <>
+      <Text style={styles.pollTotal}>
+        <Text style={styles.pollTotalNum}>{(poll.total_votes || 0).toLocaleString()} {poll.total_votes === 1 ? 'vote' : 'votes'}</Text>
+        {" · You're with the "}<Text style={styles.pollTotalMine}>{mine}%</Text>
+      </Text>
+      {poll.by_gender?.length ? (
+        <View style={styles.pollSplit}>
+          <Text style={styles.pollSplitHead}>HOW THEY VOTED</Text>
+          {poll.by_gender.map((g) => (
+            <View key={g.gender} style={styles.pollSplitRow}>
+              <Text style={styles.pollSplitWho}>{GENDER[g.gender]}</Text>
+              <Text style={styles.pollSplitPick} numberOfLines={1}>{poll.options[g.option]?.text}</Text>
+              <Text style={styles.pollSplitPct}>{g.percent}%</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+/** Two photos side by side (or one split photo); tap a side to vote. Left is option A. */
+function PicturePoll({ poll, canVote, onVote }) {
+  const voted = poll.voted_option !== null && poll.voted_option !== undefined;
+  const [a, b] = poll.images;
+  return (
+    <View style={styles.picPoll}>
+      {!b && <Image source={{ uri: a }} style={StyleSheet.absoluteFill} resizeMode="cover" />}
+      {poll.options.slice(0, 2).map((o, i) => {
+        const mine = poll.voted_option === i;
+        return (
+          <TouchableOpacity key={i} style={styles.picSide} activeOpacity={0.85} disabled={!canVote}
+            onPress={() => onVote(i)} accessibilityRole="button" accessibilityLabel={`Vote ${o.text}`}>
+            {b && <Image source={{ uri: i ? b : a }} style={StyleSheet.absoluteFill} resizeMode="cover" />}
+            {voted && !mine && <View style={[StyleSheet.absoluteFill, styles.picDim]} />}
+            {voted ? (
+              <View style={styles.picRes}>
+                <Text style={styles.picPct}>{o.percent ?? 0}%</Text>
+                <Text style={styles.picResLabel} numberOfLines={1}>{o.text}</Text>
+              </View>
+            ) : (
+              <Text style={[styles.picLabel, i ? { right: rp(10) } : { left: rp(10) }]} numberOfLines={1}>{o.text}</Text>
+            )}
+            {mine && (
+              <>
+                <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.picMine, i ? styles.picMineRight : styles.picMineLeft]} />
+                <View style={styles.picTick}><Check size={rs(14)} color="#fff" strokeWidth={3} /></View>
+              </>
+            )}
+          </TouchableOpacity>
+        );
+      })}
+      {!voted && (
+        <>
+          <View pointerEvents="none" style={styles.picDivider} />
+          <View pointerEvents="none" style={styles.picOr}><Text style={styles.picOrText}>or</Text></View>
+        </>
+      )}
+    </View>
+  );
+}
 
 // ─── Menu Item ────────────────────────────────────────────────
 const MenuItem = React.memo(({ item }) => (
@@ -490,6 +566,7 @@ function DropCard({
           ...prev,
           voted_option: data.voted_option,
           total_votes:  data.total_votes,
+          by_gender:    data.by_gender || [],
           options: prev.options.map((o, i) => ({ ...o, votes: data.options[i].votes, percent: data.options[i].percent })),
         }));
       } else {
@@ -774,7 +851,7 @@ const styles = StyleSheet.create({
   menuItemText:     { fontSize: FONT.md, fontWeight: '500', color: T.text },
   cancelBtn:        { margin: rp(16), padding: rp(16), borderRadius: RADIUS.md, alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.04)' },
   cancelText:       { fontSize: FONT.md, fontWeight: '600', color: T.textSecondary },
-  pollWrap:             { marginTop: rp(4), marginBottom: rp(14), padding: rp(14), backgroundColor: 'rgba(255,99,74,0.06)', borderRadius: RADIUS.md, borderWidth: 1, borderColor: 'rgba(255,99,74,0.15)' },
+  pollWrap:             { alignSelf: 'stretch', marginTop: rp(4), marginBottom: rp(14), padding: rp(14), backgroundColor: 'rgba(255,99,74,0.06)', borderRadius: RADIUS.md, borderWidth: 1, borderColor: 'rgba(255,99,74,0.15)' },
   pollTopRow:           { flexDirection: 'row', alignItems: 'center', gap: rp(5), marginBottom: rp(8) },
   pollLabel:            { fontSize: rf(10), fontWeight: '700', color: T.primary, textTransform: 'uppercase', letterSpacing: rs(0.7), flex: 1 },
   pollVoteCount:        { fontSize: rf(10), color: T.textSecondary },
@@ -792,6 +869,32 @@ const styles = StyleSheet.create({
   pollResultTextChosen: { color: T.text, fontWeight: '600' },
   pollPercent:          { fontSize: FONT.xs, color: T.textSecondary, fontWeight: '600', minWidth: rs(32), textAlign: 'right' },
   pollPercentChosen:    { color: T.primary },
+  pollResultLabel:      { flexDirection: 'row', alignItems: 'center', paddingLeft: rp(10) },
+  pollTick:             { width: rs(18), height: rs(18), borderRadius: rs(9), backgroundColor: T.primary, alignItems: 'center', justifyContent: 'center' },
+  pollHint:             { fontSize: FONT.xs, color: T.textSecondary, marginTop: rp(10) },
+  pollTotal:            { fontSize: FONT.sm, color: T.textSecondary, marginTop: rp(10) },
+  pollTotalNum:         { color: T.text, fontWeight: '700' },
+  pollTotalMine:        { color: T.primary, fontWeight: '800' },
+  pollSplit:            { marginTop: rp(10), padding: rp(12), gap: rp(7), borderRadius: RADIUS.md, backgroundColor: 'rgba(21,25,36,0.9)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+  pollSplitHead:        { fontSize: rf(10), fontWeight: '700', letterSpacing: rs(0.8), color: T.textSecondary },
+  pollSplitRow:         { flexDirection: 'row', alignItems: 'center', gap: rp(10) },
+  pollSplitWho:         { width: rs(52), fontSize: FONT.xs, fontWeight: '700', color: T.text },
+  pollSplitPick:        { flex: 1, fontSize: FONT.xs, color: '#c9c9d1' },
+  pollSplitPct:         { fontSize: FONT.xs, fontWeight: '800', color: T.text },
+  picPoll:              { flexDirection: 'row', aspectRatio: 7 / 4, borderRadius: rs(18), overflow: 'hidden', backgroundColor: '#151924' },
+  picSide:              { flex: 1, overflow: 'hidden' },
+  picDim:               { backgroundColor: 'rgba(11,15,24,0.55)' },
+  picLabel:             { position: 'absolute', bottom: rp(10), maxWidth: '85%', paddingHorizontal: rp(11), paddingVertical: rp(5), borderRadius: 999, overflow: 'hidden', backgroundColor: 'rgba(11,15,24,0.78)', color: '#fff', fontSize: rf(12), fontWeight: '700' },
+  picRes:               { position: 'absolute', left: 0, right: 0, bottom: 0, padding: rp(10), paddingHorizontal: rp(12), backgroundColor: 'rgba(0,0,0,0.5)' },
+  picPct:               { color: '#fff', fontSize: rf(26), fontWeight: '800', lineHeight: rf(28) },
+  picResLabel:          { color: 'rgba(255,255,255,0.9)', fontSize: rf(12), fontWeight: '600', marginTop: rp(2) },
+  picMine:              { borderWidth: 3, borderColor: T.primary },
+  picMineLeft:          { borderTopLeftRadius: rs(18), borderBottomLeftRadius: rs(18) },
+  picMineRight:         { borderTopRightRadius: rs(18), borderBottomRightRadius: rs(18) },
+  picTick:              { position: 'absolute', top: rp(10), right: rp(10), width: rs(26), height: rs(26), borderRadius: rs(13), backgroundColor: T.primary, alignItems: 'center', justifyContent: 'center' },
+  picDivider:           { position: 'absolute', top: 0, bottom: 0, left: '50%', width: 2, marginLeft: -1, backgroundColor: 'rgba(255,255,255,0.85)' },
+  picOr:                { position: 'absolute', left: '50%', top: '50%', width: rs(36), height: rs(36), marginLeft: -rs(18), marginTop: -rs(18), borderRadius: rs(18), backgroundColor: '#0b0f18', borderWidth: 2, borderColor: 'rgba(255,255,255,0.9)', alignItems: 'center', justifyContent: 'center' },
+  picOrText:            { color: '#fff', fontSize: rf(15), fontStyle: 'italic' },
   pollSignInHint:       { fontSize: FONT.xs, color: T.textSecondary, fontStyle: 'italic', marginTop: rp(8), textAlign: 'center' },
 });
 

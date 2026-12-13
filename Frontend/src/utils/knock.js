@@ -6,6 +6,7 @@ import { API_BASE_URL } from '../config/api';
 import store from '../store';
 import { confirm } from './confirm';
 import { markKnocked } from './knocked';
+import { canAskPush, markPushAsked, turnOnPush } from './pushAsk';
 
 export const LINKUP_COST = 6;
 
@@ -66,15 +67,18 @@ export function knockCopy(post) {
 async function knockSent(navigation, post, who, already) {
   markKnocked(post.id);
   const premium = store.getState().auth.user?.is_premium;
-  const seeKnocks = await confirm({
+  const ask = !already && await canAskPush();
+  if (ask) markPushAsked();
+  const yes = await confirm({
     title: already ? 'Already sent.' : 'Knock sent.',
     message: already ? `Waiting for ${who} to answer.` : premium ? `${who} decides.` : `${who} decides. No answer in 7 days, your coins come back.`,
     icon: 'sent',
     tone: 'success',
-    confirmLabel: 'See my knocks',
+    confirmLabel: ask ? 'Tell me when they answer' : 'See my knocks',
     cancelLabel: 'Done',
   });
-  if (seeKnocks) navigation.navigate('UnlockRequestsScreen', { view: 'sent' });
+  if (yes && ask) await turnOnPush();
+  else if (yes) navigation.navigate('UnlockRequestsScreen', { view: 'sent' });
 }
 
 /** After payIn: into the chat, a sent notice, or Coins / the age check first. */

@@ -5,7 +5,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Ban, BellOff, CircleCheck, Coins, DoorOpen, Flag, Info, LogOut, Radio, Rocket, Trash2, TriangleAlert,
+  Ban, BellOff, BellRing, CircleCheck, Coins, DoorOpen, Flag, Info, LogOut, Radio, Rocket, Trash2, TriangleAlert,
 } from 'lucide-react-native';
 import { registerConfirmHost } from '../../utils/confirm';
 import { rf, rp, rs } from '../../utils/responsive';
@@ -24,6 +24,7 @@ const ICONS = {
   warning: TriangleAlert,
   info: Info,
   sent: CircleCheck,
+  bell: BellRing,
 };
 
 const TONES = {

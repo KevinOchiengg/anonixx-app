@@ -113,11 +113,15 @@ export default function StudioScreen({ navigation }) {
   };
 
   const opts = st.options.map((o) => o.trim()).filter(Boolean);
+  const pollMode = st.pollMode || 'none';
+  const pollPics = pollMode === 'none' ? [] : (st.pollPics || []).filter(Boolean).slice(0, pollMode === 'two' ? 2 : 1);
   const blocker =
     st.format === 'video' ? (!st.clip ? 'Add a video.' : total < 1 ? 'The video must be at least a second long.' : total > MAX_CLIP_SECONDS + 0.5 ? 'Trim the video to 3 minutes or less.' : '')
     : st.format === 'photo' ? (st.photos.length ? '' : 'Add a photo.')
     : st.format === 'text' ? (st.text.trim() ? '' : 'Write something to post.')
-    : !st.question.trim() ? 'Ask a question.' : opts.length < 2 ? 'Add at least two options.' : '';
+    : !st.question.trim() ? 'Ask a question.' : opts.length < 2 ? 'Add at least two options.'
+    : pollMode === 'two' && pollPics.length < 2 ? 'Add both photos.'
+    : pollMode === 'one' && !pollPics.length ? 'Add the photo.' : '';
   const isOffer = isSuper && st.offer?.on && (st.format === 'video' || st.format === 'photo');
   const canPay = isSuper && canStream && st.format === 'video' && !isOffer;
   const offerBad = !isOffer ? ''
@@ -212,7 +216,7 @@ export default function StudioScreen({ navigation }) {
         }
         media = out.length > 1 ? { images: out, ...(st.photoSeconds ? { images_auto: st.photoSeconds } : {}) } : { media_type: 'image', media_url: out[0] };
       } else if (st.format === 'poll') {
-        media = { poll: { question: st.question.trim(), options: opts.slice(0, 4) } };
+        media = { poll: { question: st.question.trim(), options: opts.slice(0, pollPics.length ? 2 : 4), ...(pollPics.length ? { images: pollPics } : {}) } };
       }
 
       const body = {

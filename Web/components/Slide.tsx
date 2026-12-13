@@ -3,7 +3,8 @@ import Link from "next/link";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { splitHook } from "@/lib/captionHook";
 import { appendSegs, hasMarks, Marks, parseMarks, plainOf, sliceSegs } from "@/lib/captionMarks";
-import { api, API_URL, compact, getDeviceId, getToken, type Post } from "@/lib/api";
+import { api, API_URL, compact, getDeviceId, getToken, type Poll, type Post } from "@/lib/api";
+import PollView from "./PollView";
 import { useAuth } from "@/lib/auth";
 import { useRouter } from "next/navigation";
 import AuthorAvatar from "./AuthorAvatar";
@@ -377,8 +378,9 @@ function Slide({
         voted_option: number;
         total_votes: number;
         options: { text: string; votes: number; percent: number }[];
+        by_gender: NonNullable<Poll["by_gender"]>;
       }>(`/drops/${post.id}/vote`, { body: { option_index: i } });
-      onPatch(post.id, { poll: { ...post.poll, options: r.options, total_votes: r.total_votes, voted_option: r.voted_option } });
+      onPatch(post.id, { poll: { ...post.poll, options: r.options, total_votes: r.total_votes, voted_option: r.voted_option, by_gender: r.by_gender } });
     } catch (e) {
       onToast((e as Error).message);
     }
@@ -399,7 +401,6 @@ function Slide({
       <KnockLabel name={post.anonymous_name} />
     </button>
   );
-  const voted = post.poll ? post.poll.voted_option !== null : false;
 
   const left = post.kind === "hookup" ? timeLeft(post.live_until) : null;
   const tags = hookupTags(post.hookup);
@@ -592,23 +593,7 @@ function Slide({
         ) : null}
         {canLinkUp && !hasMedia && !card ? linkBtn : null}
 
-        {post.poll ? (
-          <div className="poll">
-            {post.poll.question && post.poll.question.trim() !== (post.content || "").trim() ? <div className="poll-q">{post.poll.question}</div> : null}
-            {post.poll.options.map((o, i) => (
-              <button
-                key={i}
-                className={post.poll!.voted_option === i ? "picked" : ""}
-                disabled={voted}
-                onClick={() => vote(i)}
-                style={voted ? ({ "--pct": `${o.percent ?? 0}%` } as React.CSSProperties) : undefined}
-              >
-                <span>{o.text}</span>
-                {voted ? <em>{o.percent ?? 0}%</em> : null}
-              </button>
-            ))}
-          </div>
-        ) : null}
+        {post.poll ? <PollView poll={post.poll} content={post.content || ""} onVote={vote} /> : null}
 
         {audioSrc && !audioOnly && near && !mature ? <audio className="voice" controls preload="none" src={audioSrc} /> : null}
       </div>

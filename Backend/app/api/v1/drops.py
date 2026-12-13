@@ -121,6 +121,9 @@ def drop_category(drop: dict) -> str:
 class DropPollInput(BaseModel):
     question: str
     options: List[str]  # 2–4 items
+    # A picture poll: two photos side by side, or one photo already split down the middle.
+    # Left is option A, right is option B.
+    images: Optional[List[str]] = None
 
 
 class DropVoteRequest(BaseModel):
@@ -711,10 +714,17 @@ async def create_drop(
             raise HTTPException(status_code=400, detail="Poll question cannot be empty.")
         if not contacts_ok and (contains_contact_info(data.poll.question) or any(contains_contact_info(o) for o in poll_options)):
             raise HTTPException(status_code=400, detail=CONTACT_INFO_ERROR)
+        poll_images = [u.strip() for u in (data.poll.images or []) if u and u.strip()]
+        if poll_images:
+            if len(poll_images) > 2 or not all(u.startswith("https://") for u in poll_images):
+                raise HTTPException(status_code=400, detail="A picture poll takes one or two photos.")
+            if len(poll_options) != 2:
+                raise HTTPException(status_code=400, detail="A picture poll has two options, left and right.")
         poll_data = {
             "question": data.poll.question.strip(),
             "options": [{"text": o, "votes": 0} for o in poll_options],
             "total_votes": 0,
+            **({"images": poll_images} if poll_images else {}),
         }
 
     if data.is_group and (not data.group_size or data.group_size < 2 or data.group_size > 10):
@@ -1107,10 +1117,12 @@ async def vote_on_drop_poll(
     if existing:
         raise HTTPException(status_code=400, detail="You've already voted on this poll.")
 
+    voter = await db["users"].find_one({"_id": ObjectId(current_user_id)}, {"gender": 1})
     await db["drop_poll_votes"].insert_one({
         "drop_id": drop_id,
         "user_id": current_user_id,
         "option_index": data.option_index,
+        "gender": (voter or {}).get("gender") if (voter or {}).get("gender") in SPLIT_GENDERS else None,
         "created_at": now_utc(),
     })
 
@@ -1136,11 +1148,40 @@ async def vote_on_drop_poll(
         for o in updated_poll["options"]
     ]
 
+    splits = await poll_splits(db, [drop_id])
     return {
         "voted_option": data.option_index,
         "total_votes": total,
         "options": options_out,
+        "by_gender": splits.get(drop_id, []),
     }
+
+
+SPLIT_GENDERS = ("female", "male")
+SPLIT_MIN_VOTES = 10
+
+
+async def poll_splits(db, drop_ids: list) -> dict:
+    """Per poll: the option each gender picked most, once that gender has enough votes to stay anonymous."""
+    if not drop_ids:
+        return {}
+    rows = await db["drop_poll_votes"].aggregate([
+        {"$match": {"drop_id": {"$in": drop_ids}, "gender": {"$in": list(SPLIT_GENDERS)}}},
+        {"$group": {"_id": {"d": "$drop_id", "g": "$gender", "o": "$option_index"}, "n": {"$sum": 1}}},
+    ]).to_list(None)
+    counts: dict = {}
+    for r in rows:
+        counts.setdefault(r["_id"]["d"], {}).setdefault(r["_id"]["g"], {})[r["_id"]["o"]] = r["n"]
+    out: dict = {}
+    for did, by_g in counts.items():
+        for g in SPLIT_GENDERS:
+            opts = by_g.get(g) or {}
+            total = sum(opts.values())
+            if total < SPLIT_MIN_VOTES:
+                continue
+            top = max(opts, key=opts.get)
+            out.setdefault(did, []).append({"gender": g, "option": top, "percent": round(opts[top] / total * 100)})
+    return out
 
 
 # ==================== CARD IMAGE ====================
@@ -2218,6 +2259,8 @@ async def batch_format_drops(drops: list, current_user_id: Optional[str], db) ->
         )
     } if offer_oids else {}
 
+    split_map = await poll_splits(db, [str(d["_id"]) for d in drops if d.get("poll") and str(d["_id"]) in voted_map])
+
     formatted = []
     for drop in drops:
         did = str(drop["_id"])
@@ -2239,6 +2282,8 @@ async def batch_format_drops(drops: list, current_user_id: Optional[str], db) ->
                 "options":      options_out,
                 "total_votes":  total,
                 "voted_option": voted_option,
+                "images":       raw_poll.get("images") or None,
+                "by_gender":    split_map.get(did, []) if voted_option is not None else [],
             }
 
         confession = drop.get("confession") or ""

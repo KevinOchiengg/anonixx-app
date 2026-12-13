@@ -23,6 +23,7 @@ import ChatBubble, { type Msg } from "./chat/ChatBubble";
 import "../app/chat-media.css";
 import { ArrowLeft, BellOff, Camera, EllipsisVertical, ImagePlus, Mic, Phone, SendHorizontal, Video, X } from "lucide-react";
 import { askConfirm } from "@/lib/confirm";
+import { offerPush } from "@/lib/pushAsk";
 import AuthorAvatar from "./AuthorAvatar";
 import LinkedUp from "./LinkedUp";
 
@@ -151,6 +152,7 @@ function Inner({ id }: { id: string }) {
   async function post(body: Record<string, unknown>, reload = true) {
     await api(`/drops/connections/${id}/message`, { body: { content: "", ...body, ...(replyTo ? { reply_to_id: replyTo.id } : {}) } });
     setReplyTo(null);
+    void offerPush(setError);
     if (reload) await load();
   }
 

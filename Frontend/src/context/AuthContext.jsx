@@ -19,7 +19,7 @@ export const useAuth = () => {
 };
 
 // ── Push token registration ──────────────────────────────────
-async function registerPushToken(token) {
+export async function registerPushToken(token) {
   if (!Notifications) return;
 
   try {

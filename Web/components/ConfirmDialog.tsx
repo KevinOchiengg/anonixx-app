@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import {
-  Ban, BellOff, CircleCheck, Coins, DoorOpen, Flag, Info, LogOut, Radio, Rocket, Trash2, TriangleAlert, type LucideIcon,
+  Ban, BellOff, BellRing, CircleCheck, Coins, DoorOpen, Flag, Info, LogOut, Radio, Rocket, Trash2, TriangleAlert, type LucideIcon,
 } from "lucide-react";
 import "@/app/confirm.css";
 
 export type AlertIcon =
-  | "delete" | "block" | "report" | "coins" | "boost" | "live" | "leave" | "logout" | "mute" | "warning" | "info" | "sent";
+  | "delete" | "block" | "report" | "coins" | "boost" | "live" | "leave" | "logout" | "mute" | "warning" | "info" | "sent" | "bell";
 
 export type PromptField = {
   name: string;
@@ -45,6 +45,7 @@ const ICONS: Record<AlertIcon, LucideIcon> = {
   warning: TriangleAlert,
   info: Info,
   sent: CircleCheck,
+  bell: BellRing,
 };
 
 type Props = ConfirmOptions & { onConfirm: (values: Record<string, string>) => void; onCancel: () => void };

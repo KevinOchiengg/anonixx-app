@@ -10,6 +10,7 @@ import { rf, rs, SPACING, RADIUS, HIT_SLOP } from '../../../utils/responsive';
 import T from '../../../utils/theme';
 import SoundPanel from './SoundPanel';
 import StudioOffer from './StudioOffer';
+import StudioPollPhotos from './StudioPollPhotos';
 import { MAX_TEXT, PAID_PREVIEW_SECONDS, PAID_PRICES, PROMO_HOURS, clipLength, mediaOf } from './model';
 
 const presets = () => {
@@ -85,6 +86,7 @@ function Preview({ st }) {
 
 export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPaid, canPay, bestTimes }) {
   const put = (k, v) => set((x) => ({ ...x, [k]: v }));
+  const picPoll = st.format === 'poll' && !!st.pollMode && st.pollMode !== 'none';
   const total = clipLength(st.clip);
   const later = !!st.laterAt;
   const canOffer = isSuper && (st.format === 'video' || st.format === 'photo');
@@ -110,7 +112,7 @@ export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPai
           {st.options.map((o, i) => (
             <View key={i} style={s.optRow}>
               <Text style={s.optLetter}>{String.fromCharCode(65 + i)}</Text>
-              <TextInput style={[s.input, { flex: 1 }]} value={o} maxLength={60} placeholder={`Option ${i + 1}`} placeholderTextColor={T.textMuted}
+              <TextInput style={[s.input, { flex: 1 }]} value={o} maxLength={60} placeholder={picPoll ? (i ? 'Right side' : 'Left side') : `Option ${i + 1}`} placeholderTextColor={T.textMuted}
                 onChangeText={(v) => put('options', st.options.map((x, j) => (j === i ? v : x)))} />
               {st.options.length > 2 ? (
                 <TouchableOpacity onPress={() => put('options', st.options.filter((_, j) => j !== i))} hitSlop={HIT_SLOP} accessibilityLabel="Remove option">
@@ -119,7 +121,10 @@ export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPai
               ) : null}
             </View>
           ))}
-          {st.options.length < 4 ? <Chip label="Add option" onPress={() => put('options', [...st.options, ''])} /> : null}
+          {st.options.length < 4 && !picPoll ? <Chip label="Add option" onPress={() => put('options', [...st.options, ''])} /> : null}
+          <StudioPollPhotos mode={st.pollMode || 'none'} pics={st.pollPics || []} labels={st.options}
+            onMode={(m) => set((x) => ({ ...x, pollMode: m, options: m === 'none' ? x.options : x.options.slice(0, 2) }))}
+            onPics={(p) => put('pollPics', p)} />
         </View>
       ) : null}
 

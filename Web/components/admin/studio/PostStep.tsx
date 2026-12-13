@@ -8,6 +8,7 @@ import AudioPicker from "../../compose/AudioPicker";
 import type { VoiceDraft } from "../../compose/VoiceRecorder";
 import { toLocalInput } from "../ScheduledDrops";
 import SoundPanel from "./SoundPanel";
+import PollPhotos from "./PollPhotos";
 import OfferPanel, { type OfferMeta } from "./OfferPanel";
 import { MAX_TEXT, PROMO_HOURS, clipLength, mediaOf, type Studio } from "./model";
 
@@ -33,6 +34,7 @@ export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoic
   const coverT = (s.clip?.start ?? 0) + coverAt;
   const firstPhoto = s.format === "photo" ? s.media.find((m) => m.id === s.photos[0]) : null;
   const later = !!s.laterAt;
+  const picPoll = s.format === "poll" && !!s.pollMode && s.pollMode !== "none";
   const put = <K extends keyof Studio>(k: K, v: Studio[K]) => set((x) => ({ ...x, [k]: v }));
 
   const wrapSel = (mark: string) => {
@@ -97,12 +99,18 @@ export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoic
             {s.options.map((o, i) => (
               <div className="st-opt-row" key={i}>
                 <span>{String.fromCharCode(65 + i)}</span>
-                <input type="text" maxLength={60} value={o} onChange={(e) => put("options", s.options.map((x, j) => (j === i ? e.target.value : x)))} placeholder={`Option ${i + 1}`} aria-label={`Option ${i + 1}`} />
+                <input type="text" maxLength={60} value={o} onChange={(e) => put("options", s.options.map((x, j) => (j === i ? e.target.value : x)))} placeholder={picPoll ? (i ? "Right side" : "Left side") : `Option ${i + 1}`} aria-label={`Option ${i + 1}`} />
                 {s.options.length > 2 ? <button type="button" className="st-mini" aria-label="Remove option" onClick={() => put("options", s.options.filter((_, j) => j !== i))}><X size={16} strokeWidth={2} /></button> : null}
               </div>
             ))}
-            {s.options.length < 4 ? <button type="button" className="st-chip" onClick={() => put("options", [...s.options, ""])}>Add option</button> : null}
+            {s.options.length < 4 && !picPoll ? <button type="button" className="st-chip" onClick={() => put("options", [...s.options, ""])}>Add option</button> : null}
           </div>
+        ) : null}
+
+        {s.format === "poll" ? (
+          <PollPhotos mode={s.pollMode || "none"} pics={s.pollPics || []} labels={s.options} onError={onError}
+            onMode={(m) => set((x) => ({ ...x, pollMode: m, options: m === "none" ? x.options : x.options.slice(0, 2) }))}
+            onPics={(p) => put("pollPics", p)} />
         ) : null}
 
         <div className="st-caption">

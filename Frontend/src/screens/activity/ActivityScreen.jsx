@@ -38,17 +38,24 @@ const COIN_KINDS = new Set(['gift', 'live_join', 'coins']);
 
 const iconFor = (kind) => KIND_ICON[kind] || FALLBACK_ICON;
 
-function Who({ item }) {
+function Who({ item, onPerson }) {
   const [first, second] = item.actors;
   const others = item.count - 1;
-  if (others <= 0) return <Text style={s.bold}>{first.name}</Text>;
-  if (others === 1 && second) {
-    return <><Text style={s.bold}>{first.name}</Text> and <Text style={s.bold}>{second.name}</Text></>;
-  }
-  return <><Text style={s.bold}>{first.name}</Text> and {others} others</>;
+  const name = (p) => <Text style={s.bold} onPress={() => onPerson(p.id)} suppressHighlighting>{p.name}</Text>;
+  if (others <= 0) return name(first);
+  if (others === 1 && second) return <>{name(first)} and {name(second)}</>;
+  return <>{name(first)} and {others} others</>;
 }
 
-const RowAvatar = React.memo(({ item }) => {
+function Face({ p, size, style, onPerson }) {
+  return (
+    <TouchableOpacity activeOpacity={0.7} style={style} onPress={() => onPerson(p.id)} accessibilityLabel={`${p.name}'s Room`} hitSlop={4}>
+      <Avatar uri={p.avatar_url} seed={p.id} name={p.name} gender={p.gender} size={size} />
+    </TouchableOpacity>
+  );
+}
+
+const RowAvatar = React.memo(({ item, onPerson }) => {
   const { Icon, color } = iconFor(item.kind);
   const [first, second] = item.actors;
   if (!first) {
@@ -62,15 +69,11 @@ const RowAvatar = React.memo(({ item }) => {
     <View style={s.ava}>
       {second ? (
         <>
-          <View style={s.backFace}>
-            <Avatar uri={second.avatar_url} seed={second.id} name={second.name} gender={second.gender} size={rs(36)} />
-          </View>
-          <View style={s.frontFace}>
-            <Avatar uri={first.avatar_url} seed={first.id} name={first.name} gender={first.gender} size={rs(36)} />
-          </View>
+          <Face p={second} size={rs(36)} style={s.backFace} onPerson={onPerson} />
+          <Face p={first} size={rs(36)} style={s.frontFace} onPerson={onPerson} />
         </>
       ) : (
-        <Avatar uri={first.avatar_url} seed={first.id} name={first.name} gender={first.gender} size={rs(48)} />
+        <Face p={first} size={rs(48)} onPerson={onPerson} />
       )}
       <View style={[s.kind, { backgroundColor: color }]}>
         <Icon size={rs(11)} color={color === T.gold ? '#1a1205' : '#fff'} strokeWidth={2.6} />
@@ -93,17 +96,17 @@ function Thumb({ item }) {
   return null;
 }
 
-const Row = React.memo(({ item, onPress }) => (
+const Row = React.memo(({ item, onPress, onPerson }) => (
   <TouchableOpacity
     activeOpacity={0.7}
     disabled={!item.url}
     onPress={() => onPress(item)}
     style={[s.row, !item.read && s.rowUnread]}
   >
-    <RowAvatar item={item} />
+    <RowAvatar item={item} onPerson={onPerson} />
     <View style={s.body}>
       <Text style={s.line}>
-        {item.actors.length ? <><Who item={item} /> {item.action}</> : <Text style={s.bold}>{item.title}</Text>}
+        {item.actors.length ? <><Who item={item} onPerson={onPerson} /> {item.action}</> : <Text style={s.bold}>{item.title}</Text>}
         <Text style={s.time}>{` · ${timeAgo(item.at)}`}</Text>
       </Text>
       {item.text ? (
@@ -175,6 +178,7 @@ export default function ActivityScreen({ navigation }) {
   }, [items]);
 
   const onPressRow = useCallback((item) => openActivity(navigation, item.url), [navigation]);
+  const onPerson = useCallback((userId) => navigation.navigate('Room', { userId }), [navigation]);
 
   return (
     <SafeAreaView style={s.screen} edges={['top']}>
@@ -207,7 +211,7 @@ export default function ActivityScreen({ navigation }) {
         <SectionList
           sections={sections}
           keyExtractor={(it) => it.id}
-          renderItem={({ item }) => <Row item={item} onPress={onPressRow} />}
+          renderItem={({ item }) => <Row item={item} onPress={onPressRow} onPerson={onPerson} />}
           renderSectionHeader={({ section }) => <Text style={s.section}>{section.title}</Text>}
           stickySectionHeadersEnabled={false}
           onEndReached={loadMore}

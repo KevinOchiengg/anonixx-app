@@ -1,6 +1,7 @@
 import type { VideoOverlay } from "@/lib/videoEdit";
 
 export type Format = "video" | "photo" | "text" | "voice" | "poll";
+export type PollMode = "none" | "two" | "one";
 export type Step = "pick" | "edit" | "post";
 
 // A picked file. `url` plays it here (object URL, or the uploaded copy for a draft);
@@ -48,6 +49,8 @@ export type Studio = {
   text: string;
   question: string;
   options: string[];
+  pollMode?: PollMode;
+  pollPics?: string[];       // uploaded photo urls: left, right (or one split photo)
   mature: boolean;
   share: boolean;
   guestPreview: boolean;

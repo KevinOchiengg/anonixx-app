@@ -9,6 +9,7 @@ import {
   ActivityIndicator, Animated, Image, Pressable, Platform,
 } from 'react-native';
 import { Alert } from '../../utils/confirm';
+import { offerPush } from '../../utils/pushAsk';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -141,6 +142,7 @@ export default function DropChatScreen({ route, navigation }) {
     const sent = await res.json();
     setMessages((prev) => [...prev, { ...sent, is_own: true, seen: false }]);
     scrollToEnd();
+    offerPush();
   }, [connectionId, replyingTo, scrollToEnd]);
 
   const handleSend = useCallback(async () => {

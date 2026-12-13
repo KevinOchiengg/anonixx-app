@@ -18,6 +18,8 @@ export type Poll = {
   options: { text: string; votes: number | null; percent: number | null }[];
   total_votes: number;
   voted_option: number | null;
+  images?: string[] | null;
+  by_gender?: { gender: "female" | "male"; option: number; percent: number }[];
 };
 
 export type Post = {
