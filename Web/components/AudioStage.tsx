@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Play } from "lucide-react";
 import { TAP_GAP } from "./VideoPlayer";
-import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, WAVE_BARS, buildWall, levelAt, waveColor, waveFrame } from "@/lib/doodleWall";
+import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, WAVE_BARS, UNPLAYED, buildWall, levelAt, waveColor, waveHeights, waveShape } from "@/lib/doodleWall";
 
 const FRAME_MS = 110;
 const IDLE_LEVEL = 0.3;
@@ -14,8 +14,11 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
 }) {
   const ref = useRef<HTMLAudioElement>(null);
   const track = useRef<HTMLDivElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
+
   const bars = useRef<(HTMLElement | null)[]>([]);
+  const shadeRef = useRef<HTMLSpanElement>(null);
+  const glowRef = useRef<HTMLSpanElement>(null);
+  const splashRef = useRef<SVGSVGElement>(null);
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
   const [t, setT] = useState(0);
@@ -24,6 +27,7 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
   const bufTimer = useRef<number | null>(null);
   const wall = useMemo(() => buildWall(seed, explicit), [seed, explicit]);
   const colors = useMemo(() => Array.from({ length: WAVE_BARS }, (_, i) => waveColor(wall, i)), [wall]);
+  const shape = useMemo(() => waveShape(envelope, seed), [envelope, seed]);
 
   const stalled = () => { if (bufTimer.current === null) bufTimer.current = window.setTimeout(() => setBuffering(true), 600); };
   const flowing = () => { if (bufTimer.current !== null) { window.clearTimeout(bufTimer.current); bufTimer.current = null; } setBuffering(false); };
@@ -41,26 +45,40 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
     else a.pause();
   }, [active, near]);
 
-  // The light and the wave follow the voice, a few frames a second, without re-rendering React.
+  const pausedAt = playing ? 0 : t;
+  // The wave is the clip itself: played bars fill with colour up to the playhead, the bars at the
+  // playhead bounce with the voice, and the wall's light follows it. Painted without re-rendering React.
   useEffect(() => {
-    const paint = (level: number, frame: number) => {
-      stage.current?.style.setProperty("--lvl", level.toFixed(3));
-      const hs = waveFrame(level, frame);
-      bars.current.forEach((el, i) => { if (el) el.style.height = `${(hs[i] * 100).toFixed(1)}%`; });
+    const paint = () => {
+      const a = ref.current;
+      const time = a?.currentTime ?? 0;
+      const progress = a?.duration ? time / a.duration : 0;
+      const head = progress > 0 ? Math.min(WAVE_BARS - 1, Math.floor(progress * WAVE_BARS)) : -1;
+      const level = playing ? levelAt(envelope, time) : IDLE_LEVEL;
+      if (shadeRef.current) shadeRef.current.style.opacity = (1 - level * 0.55).toFixed(3);
+      if (glowRef.current) glowRef.current.style.opacity = (0.2 + level * 0.8).toFixed(3);
+      if (splashRef.current) splashRef.current.style.opacity = (0.75 + level * 0.25).toFixed(3);
+      const hs = waveHeights(shape, playing ? head : -99, level);
+      bars.current.forEach((el, i) => {
+        if (!el) return;
+        el.style.transform = `scaleY(${hs[i].toFixed(3)})`;
+        el.style.background = i < head ? colors[i] : i === head ? "#fff" : UNPLAYED;
+        el.style.boxShadow = i <= head ? `0 0 6px ${i === head ? "#fff" : colors[i]}` : "none";
+      });
     };
-    if (!playing) { paint(IDLE_LEVEL, 0); return; }
+    paint();
+    if (!playing) return;
     let raf = 0;
     let last = 0;
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
       if (now - last < FRAME_MS) return;
       last = now;
-      const time = ref.current?.currentTime ?? 0;
-      paint(levelAt(envelope, time), Math.floor(now / FRAME_MS));
+      paint();
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, envelope]);
+  }, [playing, envelope, shape, colors, pausedAt]);
 
   // A single tap pauses or plays; a quick second tap is the slide's double-tap like.
   const lastTap = useRef(0);
@@ -92,9 +110,8 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
 
   return (
     <div
-      ref={stage}
       className={`astage${playing ? " on" : ""}`}
-      style={{ ["--aw-rgb" as string]: wall.rgb, ["--lvl" as string]: IDLE_LEVEL }}
+      style={{ ["--aw-rgb" as string]: wall.rgb }}
       onClick={tap}
     >
       {near ? (
@@ -119,20 +136,19 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
         {wall.doodles.map((d, i) => (
           <g key={i} opacity={d.o} transform={`translate(${d.x} ${d.y}) scale(${d.s / 24}) rotate(${d.r} 12 12)`}>
             <g
-              className={d.twinkle ? "tw" : undefined}
               stroke={d.color}
               fill={d.fill}
               strokeWidth={1.35}
-              style={d.twinkle ? { animationDelay: `${-(i % 9) * 0.45}s` } : undefined}
             >
               {d.paths.map((p, k) => <path key={k} d={p} />)}
             </g>
           </g>
         ))}
       </svg>
-      <span className="awall-shade" aria-hidden />
-      <span className="awall-glow" aria-hidden />
+      <span ref={shadeRef} className="awall-shade" aria-hidden />
+      <span ref={glowRef} className="awall-glow" aria-hidden />
       <svg
+        ref={splashRef}
         className="asplash"
         viewBox={`0 0 ${SPLASH_W} ${SPLASH_H}`}
         preserveAspectRatio="xMidYMid slice"
@@ -147,7 +163,7 @@ export default function AudioStage({ src, seed, envelope, explicit, active, near
       </svg>
       <div className="astage-wave" aria-hidden>
         {colors.map((c, i) => (
-          <i key={i} ref={(el) => { bars.current[i] = el; }} style={{ background: c, color: c }} />
+          <i key={i} ref={(el) => { bars.current[i] = el; }} style={{ background: UNPLAYED }} />
         ))}
       </div>
       {active && paused ? <span className="play-badge" aria-hidden><Play fill="currentColor" strokeWidth={0} /></span> : null}

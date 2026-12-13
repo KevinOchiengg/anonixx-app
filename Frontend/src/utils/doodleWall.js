@@ -142,14 +142,32 @@ export function levelAt(envelope, t) {
   return 0.35 + 0.2 * Math.max(0, Math.sin(t * 1.85)) + 0.15 * grain(Math.floor(t * 6), 3);
 }
 
-/** Bar heights (0..1) for one frame: thin, spiky, taller as the voice gets louder. */
-export function waveFrame(level, frame) {
-  return Array.from({ length: WAVE_BARS }, (_, i) => {
-    const hump = 0.35 + 0.65 * Math.sin((i / (WAVE_BARS - 1)) * Math.PI);
-    const spike = grain(i, frame) < 0.14 ? 1 : 0.12 + 0.6 * grain(i + 31, frame);
-    return Math.max(0.03, hump * Math.max(0.18, level) * spike);
-  });
+/** The whole clip as thin spiky bars (0..1): the loudest moment in each slice of the real voice.
+ *  Without an envelope yet, a rough made-up shape from the seed. */
+export function waveShape(envelope, seed) {
+  if (envelope) {
+    const n = envelope.length;
+    return Array.from({ length: WAVE_BARS }, (_, i) => {
+      const from = Math.floor((i * n) / WAVE_BARS);
+      const to = Math.max(from + 1, Math.floor(((i + 1) * n) / WAVE_BARS));
+      let top = 0;
+      for (let k = from; k < to && k < n; k++) top = Math.max(top, parseInt(envelope[k], 36));
+      return Math.max(0.06, top / 35);
+    });
+  }
+  let h = 7;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) % 9973;
+  return Array.from({ length: WAVE_BARS }, (_, i) => (grain(i, h) < 0.14 ? 1 : 0.12 + 0.6 * grain(i + 31, h)));
 }
+
+export const HEAD_REACH = 2;
+
+/** Bar heights for this moment: the bars at the playhead bounce with the live voice. */
+export function waveHeights(shape, head, level) {
+  return shape.map((v, i) => (Math.abs(i - head) <= HEAD_REACH ? Math.min(1, v * (0.75 + 0.6 * level)) : v));
+}
+
+export const UNPLAYED = 'rgba(255,255,255,0.22)';
 
 export function waveColor(wall, i) {
   const f = Math.abs((i / (WAVE_BARS - 1)) * 2 - 1);

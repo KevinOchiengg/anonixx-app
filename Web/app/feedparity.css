@@ -216,17 +216,14 @@
 /* Double tap to like must not flash or select anything. */
 .slide .media, .slide .rail { -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
 .astage { overflow: hidden; }
-.awall { position: absolute; inset: 0; width: 100%; height: 100%; animation: awall-breathe 6s ease-in-out infinite; transform-origin: 50% 48%; }
-.awall .tw { animation: awall-twinkle 3.6s ease-in-out infinite; }
-.asplash { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: calc(0.75 + var(--lvl) * 0.25); transition: opacity 0.12s linear; }
-.awall-shade, .awall-glow { position: absolute; inset: 0; pointer-events: none; transition: opacity 0.12s linear; }
-.awall-shade { background: radial-gradient(circle at 50% 48%, rgba(11, 15, 24, 0.5) 0, rgba(11, 15, 24, 0.12) 22%, rgba(11, 15, 24, 0.82) 78%); opacity: calc(1 - var(--lvl) * 0.55); }
-.awall-glow { background: radial-gradient(circle at 50% 48%, rgba(var(--aw-rgb), 0.16) 0, rgba(var(--aw-rgb), 0) 62%); opacity: calc(0.2 + var(--lvl) * 0.8); }
+.awall { position: absolute; inset: 0; width: 100%; height: 100%; contain: strict; }
+.asplash { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0.82; transition: opacity 0.12s linear; will-change: opacity; }
+.awall-shade, .awall-glow { position: absolute; inset: 0; pointer-events: none; transition: opacity 0.12s linear; will-change: opacity; }
+.awall-shade { background: radial-gradient(circle at 50% 48%, rgba(11, 15, 24, 0.5) 0, rgba(11, 15, 24, 0.12) 22%, rgba(11, 15, 24, 0.82) 78%); opacity: 0.84; }
+.awall-glow { background: radial-gradient(circle at 50% 48%, rgba(var(--aw-rgb), 0.16) 0, rgba(var(--aw-rgb), 0) 62%); opacity: 0.44; }
 .astage-wave { position: relative; z-index: 1; display: flex; align-items: center; gap: 2px; height: 150px; margin-bottom: 60px; }
-.astage-wave i { width: 2px; height: 10%; box-shadow: 0 0 6px currentColor; transition: height 0.09s linear; }
-@keyframes awall-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
-@keyframes awall-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .awall, .awall .tw { animation: none; } .astage-wave i, .awall-shade, .awall-glow { transition: none; } }
+.astage-wave i { width: 2px; height: 100%; transform: scaleY(0.1); will-change: transform; transition: transform 0.09s linear, background-color 0.15s linear; }
+@media (prefers-reduced-motion: reduce) { .astage-wave i, .awall-shade, .awall-glow, .asplash { transition: none; } }
 .slide.text-slide .confession { font-size: clamp(20px, 5.4vw, 28px); }
 
 @media (max-height: 720px) {
