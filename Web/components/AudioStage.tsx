@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Play, Volume2 } from "lucide-react";
 import { TAP_GAP } from "./VideoPlayer";
-import { SPLASHES, SPLASH_H, SPLASH_W, PLAYED, WALL_H, WALL_W, WAVE_BARS, bestMoment, buildWall, captionAt, clock, levelAt, waveColor, waveFrame, type Caption } from "@/lib/doodleWall";
+import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, UNPLAYED_ALPHA, WAVE_BARS, bestMoment, buildWall, captionAt, clock, levelAt, waveColor, waveFrame, type Caption } from "@/lib/doodleWall";
 
 const FRAME_MS = 100;   // the envelope's step: one frame per measured moment of sound
 const IDLE_LEVEL = 0.3;
@@ -31,6 +31,7 @@ export default function AudioStage({ src, seed, envelope, captions, explicit, ac
   const bufTimer = useRef<number | null>(null);
   const wall = useMemo(() => buildWall(seed, explicit), [seed, explicit]);
   const colors = useMemo(() => Array.from({ length: WAVE_BARS }, (_, i) => waveColor(i)), []);
+  const dims = useMemo(() => Array.from({ length: WAVE_BARS }, (_, i) => waveColor(i, UNPLAYED_ALPHA)), []);
   const best = useMemo(() => bestMoment(envelope), [envelope]);
 
   const stalled = () => { if (bufTimer.current === null) bufTimer.current = window.setTimeout(() => setBuffering(true), 600); };
@@ -50,8 +51,8 @@ export default function AudioStage({ src, seed, envelope, captions, explicit, ac
   }, [active, near]);
 
   const pausedAt = playing ? 0 : t;
-  // The bars follow the sound itself (beats land in the middle and travel out); the coral progress
-  // wipes over the rainbow as it plays. The wall's light follows the voice too. Painted without re-rendering React.
+  // The bars follow the sound itself (beats land in the middle and travel out); played bars light up in
+  // full colour up to a white playhead. The wall's light follows the voice too. Painted without re-rendering React.
   useEffect(() => {
     const paint = () => {
       const a = ref.current;
@@ -66,7 +67,7 @@ export default function AudioStage({ src, seed, envelope, captions, explicit, ac
       bars.current.forEach((el, i) => {
         if (!el) return;
         el.style.transform = `scaleY(${hs[i].toFixed(3)})`;
-        el.style.background = i <= head ? PLAYED : colors[i];
+        el.style.background = i < head ? colors[i] : i === head ? "#fff" : dims[i];
       });
     };
     paint();
@@ -81,7 +82,7 @@ export default function AudioStage({ src, seed, envelope, captions, explicit, ac
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, envelope, colors, pausedAt]);
+  }, [playing, envelope, colors, dims, pausedAt]);
 
   // A single tap pauses or plays; a quick second tap is the slide's double-tap like.
   const lastTap = useRef(0);
@@ -204,7 +205,7 @@ export default function AudioStage({ src, seed, envelope, captions, explicit, ac
           onKeyDown={(e) => { if (e.key === "ArrowRight") nudge(5); else if (e.key === "ArrowLeft") nudge(-5); }}
         >
           {colors.map((c, i) => (
-            <i key={i} ref={(el) => { bars.current[i] = el; }} style={{ background: c }} />
+            <i key={i} ref={(el) => { bars.current[i] = el; }} style={{ background: dims[i] }} />
           ))}
         </div>
         {dur ? <span className="astage-time">{clock(t)} / {clock(dur)}</span> : null}

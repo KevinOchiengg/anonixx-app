@@ -150,18 +150,24 @@ export function waveFrame(envelope, t) {
     const d = Math.abs(i - half);
     const at = t - Math.round(d) * STEP;
     const v = at < 0 ? 0 : levelAt(envelope, at);
-    const taper = 1 - 0.3 * (d / half);
+    const taper = (1 - d / (half + 1)) ** 1.6;   // narrows to a sharp point at both ends
     const texture = 0.82 + 0.18 * grain(i, 7);
     return Math.max(0.03, Math.min(1, v ** 2.2 * taper * texture));
   });
 }
 
-/** Bars not played yet: the soft light text colour. Played bars turn coral as the drop plays. */
-export function waveColor() {
-  return 'rgba(234, 234, 240, 0.4)';
+const WAVE_STOPS = [[143, 209, 79], [255, 178, 26], [255, 122, 26], [255, 59, 48], [255, 31, 107]];
+
+/** Green in the middle through yellow, orange and red to pink at both ends; bars not played yet are faint. */
+export function waveColor(i, alpha = 1) {
+  const x = Math.abs((i / (WAVE_BARS - 1)) * 2 - 1) * (WAVE_STOPS.length - 1);
+  const k = Math.min(WAVE_STOPS.length - 2, Math.floor(x));
+  const f = x - k;
+  const [r, g, b] = WAVE_STOPS[k].map((v, j) => Math.round(v * (1 - f) + WAVE_STOPS[k + 1][j] * f));
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-export const PLAYED = '#FF634A';
+export const UNPLAYED_ALPHA = 0.3;
 
 /** Where the voice is loudest for about two seconds, as 0..1 of the clip; null without an envelope. */
 export function bestMoment(envelope) {

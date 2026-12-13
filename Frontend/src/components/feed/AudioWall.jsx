@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { SPLASHES, SPLASH_H, SPLASH_W, PLAYED, WALL_H, WALL_W, WAVE_BARS, buildWall, captionAt, clock, levelAt, waveColor, waveFrame } from '../../utils/doodleWall';
+import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, UNPLAYED_ALPHA, WAVE_BARS, buildWall, captionAt, clock, levelAt, waveColor, waveFrame } from '../../utils/doodleWall';
 
 const FRAME_MS = 100;   // the envelope's step: one frame per measured moment of sound
 const GLIDE = { duration: 180, easing: Easing.out(Easing.quad), useNativeDriver: true };
@@ -86,13 +86,14 @@ export function AudioWall({ seed, explicit, envelope, player, playing }) {
 }
 
 const COLORS = Array.from({ length: WAVE_BARS }, (_, i) => waveColor(i));
+const DIMS = Array.from({ length: WAVE_BARS }, (_, i) => waveColor(i, UNPLAYED_ALPHA));
 
 export function SpikyWave({ envelope, captions, player, playing }) {
   const [now, setNow] = useState({ head: -1, time: 0, length: 0 });
   const width = useRef(0);
 
-  // The bars follow the sound itself (beats land in the middle and travel out); the coral progress
-  // wipes over the rainbow as it plays.
+  // The bars follow the sound itself (beats land in the middle and travel out); played bars light up in
+  // full colour up to a white playhead.
   useEffect(() => {
     const read = () => {
       let time = 0;
@@ -138,7 +139,7 @@ export function SpikyWave({ envelope, captions, player, playing }) {
         accessibilityValue={{ text: `${clock(now.time)} of ${clock(now.length)}` }}
       >
         {heights.map((h, i) => {
-          const color = i <= now.head ? PLAYED : COLORS[i];
+          const color = i < now.head ? COLORS[i] : i === now.head ? '#fff' : DIMS[i];
           return <View key={i} style={[s.bar, { backgroundColor: color, transform: [{ scaleY: h }] }]} />;
         })}
       </View>
