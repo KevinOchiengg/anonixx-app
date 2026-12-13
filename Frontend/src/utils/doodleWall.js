@@ -156,18 +156,13 @@ export function waveFrame(envelope, t) {
   });
 }
 
-const WAVE_STOPS = [[143, 209, 79], [255, 178, 26], [255, 122, 26], [255, 59, 48], [255, 31, 107]];
-
-/** Green in the middle through yellow, orange and red to pink at both ends; bars not played yet are faint. */
-export function waveColor(i, alpha = 1) {
-  const x = Math.abs((i / (WAVE_BARS - 1)) * 2 - 1) * (WAVE_STOPS.length - 1);
-  const k = Math.min(WAVE_STOPS.length - 2, Math.floor(x));
-  const f = x - k;
-  const [r, g, b] = WAVE_STOPS[k].map((v, j) => Math.round(v * (1 - f) + WAVE_STOPS[k + 1][j] * f));
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+/** The wave is a rainbow, red to violet, left to right; played bars turn coral. */
+export function waveColor(i) {
+  const hue = Math.round((i / (WAVE_BARS - 1)) * 280);
+  return `hsl(${hue}, 95%, 62%)`;
 }
 
-export const UNPLAYED_ALPHA = 0.3;
+export const PLAYED = '#FF634A';
 
 /** Where the voice is loudest for about two seconds, as 0..1 of the clip; null without an envelope. */
 export function bestMoment(envelope) {
