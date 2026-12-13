@@ -1,0 +1,91 @@
+# Features
+
+Unless marked, each feature is on both web and app. Prices are in coins.
+
+## Navigation (app tabs)
+
+| Tab | Label | What |
+| --- | --- | --- |
+| Feed | Desires | Full-screen swipe feed |
+| Messages | Rooms | Link Up chats, Room settings |
+| Create | + | Post a drop |
+| Lives | Lives | Live sessions |
+| Activity | Activity | Notifications (sign-in needed) |
+
+The website has the same parts, plus public pages for Google: guides, topics, city confession pages (`/confessions/<place>`) and share images.
+
+## Drops
+
+| Kind | How it works |
+| --- | --- |
+| Confession | Text, free to post. No Link Up button; people knock from the Room |
+| Hookup post | 18+, costs coins to post, live for 12h by default (48h max), has a Link Up button, deleted after 7 days |
+| Photo / video / audio | Media with a caption. Member media is hidden from guests and Google until an admin marks it safe or adult |
+| Poll | A question with 2–4 options, or a picture poll (see below) |
+| Official drop | Posted by admins, always shown as "Anonixx" |
+
+- **Posting cost:** 3 coins (`DROP_POST_COST`) for hookup and other non-confession drops. Free for confessions, official drops and premium members.
+- **Boost:** 9 coins for 24h (`BOOST_COST`).
+- **Captions:** the first line is big (up to the first Enter, or else the first line on screen) and the rest is normal size. On media it's 17 px over 15 px.
+- **Sounds:** admins upload tracks tagged by mood, and drops get a track that fits their words.
+- **Feed:** a mix of drops ranked by a hidden taste engine (`Backend/app/utils/taste.py`, `feed_mix.py`). Users never see why a drop was shown.
+- **Search:** across every drop type. Saved searches can alert you.
+- **Discover:** "Near" (fresh Link Ups and Rooms by a place people chose) and "Stories" (latest, unanswered, trending, topic, mood).
+
+## Polls
+
+- After you vote you see the total votes and "You're with the X%".
+- **Picture polls:** two photos side by side, or one photo split down the middle, exactly 2 options. The option names show as labels on each side (e.g. "Short sleeve" / "Long sleeve").
+- **Women vs men split:** shown once a gender has 10+ votes (`SPLIT_MIN_VOTES`).
+- Code: `Web/components/PollView.tsx`, `Frontend/src/components/feed/DropCard.jsx`, `poll_splits()` in `Backend/app/api/v1/drops.py`.
+
+## Rooms, Knocks and Link Up
+
+1. Every poster has a **Room**: theme, font, picture, gallery (up to 3), welcome note or audio, door rules, call permissions.
+2. Others **Knock** for free. The Link Up fee (6 coins, `COINS_UNLOCK_COST`) is held when the knock is sent.
+3. The owner **Lets them In**. The fee is kept and a **Link Up** chat opens. Decline, cancel, no answer in 7 days, or a deleted post gives the coins back.
+4. If the owner never writes within 7 days of letting someone in, the fee is refunded.
+5. Mutual knocks connect free. Premium members link up free.
+6. **Calls:** direct audio/video calls and group sessions in a Room (4 guests free, more can be bought). Built on Agora.
+7. **Deceptive hookup report:** only someone who linked up can report it. If confirmed, the reporter is refunded and the poster gets a strike (2nd = 7-day posting ban, 3rd = account disabled).
+
+## Lives
+
+- A host goes live or schedules one, and sets an entry price (1–500 coins).
+- Viewers get one 30-second preview, then pay to stay until the live ends.
+- Members chat and send gifts (Rose 1 → Crown 25 coins).
+- The host keeps 80% of entry fees and 100% of gifts. Anonixx keeps 20% of entry fees.
+- Hosts can pay to promote a live in the feed: 1h = 3, 6h = 10, 24h = 25 coins.
+- Payouts are manual and weekly (M-Pesa in Kenya, PayPal or bank anywhere). An admin verifies ID first.
+- Adult lives are built but switched off (`ADULT_LIVES_ENABLED`).
+
+## Activity and alerts
+
+- **Activity centre:** knocks, replies and other things people do on your drops. Tap a face or name to open that person's Room and knock.
+- **Push alerts:** website (web push) and app (Expo). After you send a knock or a message, a soft "Know when they reply" card asks at most once every 7 days.
+
+## Money
+
+| Item | Detail |
+| --- | --- |
+| Welcome coins | 33 on signup (`WELCOME_BONUS`) |
+| Coin packs | Starter (3 coins) and Popular (6 coins). Price by country tier (`geo_pricing.py`) |
+| Pay with | Card (Stripe), Google Play, M-Pesa (Kenya only, KES only shown there) |
+| Premium | Monthly. Free posting and Link Ups, longer chat time after a Link Up (14 days instead of 7), no ads |
+| Referrals | Both sides get credit when the new person finishes onboarding |
+| Daily rewards | Ended. Old routes stay so older apps don't break |
+| Refunds | Requested through support, decided by a super admin |
+
+## Other user features
+
+- **Send to WhatsApp:** send a confession to someone anonymously. They first get a consent message with no confession text (Accept / Decline / Block).
+- **Support chat:** one conversation per user.
+- **Profile:** my posts, saved, coins, premium, referrals, dashboard (my stats), edit profile.
+- **Settings:** block list, feed location, moderation history, change password, delete account, legal.
+- **Ads Manager:** advertisers buy campaigns charged per person reached. House and affiliate ads are posted from the Post Studio. Adult interests are never stored on anyone.
+
+## Admin (web and app)
+
+Post Studio (drafts on the server, picture polls, auto-captions), moderation, media review, users, posts, ads and advertisers, Link Ups, refunds, deception reports, Lives and payouts, search tools, caption bank and AI captions, sounds, support inbox, visitors and growth, money, audit log, alerts, and the **Agents control room** (team goal, stop-all switch, budget, daily Pulse, per-agent autonomy, approve and undo).
+
+Background jobs (`Backend/app/tasks/`): scheduled drops, social publishing (TikTok, Facebook, Instagram, X), video compression and streaming pieces, AI captions, search upkeep, cleanup and refunds, and an admin monitor that sends alerts and a daily digest.

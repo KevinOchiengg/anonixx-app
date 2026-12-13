@@ -1,0 +1,52 @@
+# Design
+
+The full rules (voice, words, logo, colours, fonts, icons) are in the brand guidelines: `.claude/skills/anonixx_brand_guidelines_skill/guidelines.md`. Live copy: https://claude.ai/artifact/WDoyrNSE2pPAgYgwgNp3xj. This page is the quick version, plus the main building blocks on screen.
+
+## The look in one line
+
+Dark night navy, soft light text, and one coral colour that carries every action. A serif italic for feeling, a clean sans for everything else.
+
+| Token | Hex | Use |
+| --- | --- | --- |
+| Coral | #FF634A | Main action, active tab, liked/saved, live, logo |
+| Night | #0b0f18 | Background |
+| Surface | #151924 | Cards, inputs, sheets |
+| Text | #EAEAF0 | Reading text |
+| Muted | #9A9AA3 | Meta, timestamps |
+| Gold | #fbbf24 | Coins and premium only |
+
+- **Fonts:** Fraunces SemiBold Italic (feeling) and DM Sans in the app; the system sans on the web.
+- **Icons:** Lucide only, stroke 2. Menu rows use a coral icon in a soft rounded tile. No emoji as icons.
+- **Design reference:** Canva-level polish. One coral thing per screen should draw the eye.
+- **Tokens in code:** `Frontend/src/utils/theme.js`, `Web/app/globals.css`.
+
+## Main screens and components
+
+| Piece | Web | App |
+| --- | --- | --- |
+| Swipe feed slide | `components/Slide.tsx` | `screens/feed/DropsSwipeScreen.jsx` |
+| Text confession card | `components/ConfessionCard.tsx` | `components/feed/ConfessionCard.jsx` |
+| Poll | `components/PollView.tsx` | `components/feed/DropCard.jsx` (PollCard) |
+| Caption with big first line | `app/feedparity.css` | `components/common/InlineMoreText.jsx`, `FirstLine.jsx` |
+| Knock and pay sheet | `components/KnockPay.tsx` | `utils/knock.js` |
+| Confirm dialog | `components/ConfirmDialog.tsx` | `components/ui/ConfirmHost.jsx` |
+| Activity | `components/ActivityPage.tsx` | `screens/activity/ActivityScreen.jsx` |
+| Post Studio | `components/admin/studio/` | `screens/admin/studio/` |
+
+## Caption system (drops over media)
+
+| Part | Size | Style |
+| --- | --- | --- |
+| First line | 17 px | Serif italic 600, white |
+| Rest | 15 px, line height 1.4 | Sans 400, white 90% |
+| Cut | 3 lines | Ends in "… more" |
+
+Text-only confession cards: the first line is the headline (20–22 px, bold) and the rest is normal.
+
+## Pictures
+
+Keep screenshots and mockups in [`images/`](images/), named `feature-what.png` (for example `poll-picture-results.png`).
+
+| Picture | Link |
+| --- | --- |
+| Picture poll mockups (before and after voting, text poll) | https://claude.ai/artifact/6XHqvS9MPoj2D1RTgMzAv5 |

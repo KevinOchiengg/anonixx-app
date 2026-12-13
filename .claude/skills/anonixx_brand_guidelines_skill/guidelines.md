@@ -161,7 +161,7 @@ Anonixx is dark by default: night navy surfaces, soft light text, and one coral 
 
 - One coral thing per view should draw the eye: the main action.
 - Soft tints of coral (8–18% opacity) fill icon tiles, the active tab and coral borders.
-- Captions over media use warm white `rgba(246,230,236,0.78)` with a dark text shadow; "more" and "less" are bold pure white.
+- Captions over media use white at 90% `rgba(255,255,255,0.9)` with a dark text shadow; "more" and "less" are bold pure white.
 - Never use gold, green or red for decoration; they carry meaning.
 - No light theme. Light backgrounds appear only inside imagery.
 
@@ -178,8 +178,8 @@ A serif italic carries feeling (the confession), and a clean sans carries everyt
 
 | Element | Size | Style |
 | --- | --- | --- |
-| Hook line | 17 px | Serif italic 600, white 88% |
-| Body | 15 px, line height 1.4 | Sans 400, warm white 78% |
+| First line | 17 px | Serif italic 600, white (up to the first Enter, else the first line on screen) |
+| Body | 15 px, line height 1.4 | Sans 400, white 90% |
 | more / less | Same as body | Bold, pure white |
 | Cut | 3 lines, hook included | Ends in "… more"; a tap anywhere folds it back |
 

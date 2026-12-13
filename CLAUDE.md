@@ -18,6 +18,10 @@ The founder's standing rules for every task on Anonixx. They are updated as we g
 6. **Proven features.** Stick to ideas and features that have already succeeded in the market.
 7. **Canva-level design.** Use Canva's design techniques as the reference for every design.
 
+## Handbook
+
+`handbook/` explains all of Anonixx: features, design, building blocks, decisions and what's next. Read the pages a task touches before building. When a feature, price, design or decision changes, update the page in the same commit. It's published for the founder's phone at https://claude.ai/artifact/BuKmZBduXpZD4Tdk4AcjxU (rebuild with `python handbook/build_page.py <out.html>` and republish to that URL after changes).
+
 ## Brand
 
 Before creating anything user-facing (copy, UI, design, marketing, official drops), use the `anonixx_brand_guidelines_skill` skill (`.claude/skills/anonixx_brand_guidelines_skill/`). When the founder asks for something that breaks it, follow the request and update the guidelines.

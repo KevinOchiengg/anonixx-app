@@ -1,0 +1,64 @@
+# Building blocks
+
+Think of Anonixx as a shop: the website and app are the shop windows, the API is the shop assistant, and the database is the storeroom.
+
+## The three codebases
+
+| Folder | What | Built with |
+| --- | --- | --- |
+| `Web/` | Website and web admin | Next.js (App Router), TypeScript |
+| `Frontend/` | Android and iOS app | React Native + Expo, Redux Toolkit plus AuthContext |
+| `Backend/` | API and background jobs | Python FastAPI, MongoDB (Motor) |
+
+## Outside services
+
+| Service | Used for |
+| --- | --- |
+| Vercel | Hosts the website |
+| Render | Hosts the API (it sleeps when idle) |
+| MongoDB Atlas | Database `anonixx` (the old `anonispill` database is kept as a backup) |
+| Cloudflare R2 | Photos, videos, audio |
+| Cloudflare Stream | Some video drops |
+| Agora | Room calls and Lives |
+| Socket.IO | Live chat and updates |
+| Expo push / Web push (VAPID) | Push alerts |
+| Stripe, Google Play, M-Pesa | Payments |
+| TikTok, Facebook, Instagram, X | Social auto-publishing of drops |
+| EAS | Builds the Android APK |
+
+## Backend map (`Backend/app/api/v1/`)
+
+| Area | File |
+| --- | --- |
+| Sign up, login | `auth.py`, `users.py` |
+| Drops, feed, polls, boost | `drops.py` |
+| Knocks and Link Up | `unlock_requests.py` |
+| Rooms (profile, theme, gallery) | `chat_profile.py` |
+| Calls | `drop_calls.py` |
+| Lives | `lives.py` |
+| Coins, premium, prices by country | `coins.py`, `premium.py`, `geo_pricing.py` (all coin moves go through `utils/coin_service.py`) |
+| Search and discover | `search.py`, `discover.py` |
+| Activity and badges | `notifications.py` |
+| Public website reads | `public.py` |
+| Upload | `upload.py` |
+| Ads | `ads.py`, `ad_manager.py` |
+| Admin | `admin.py`, `admin_insights.py`, `media_review.py`, `studio.py`, `captions.py`, `caption_ai.py`, `sounds.py` |
+| Agents | `control_room.py`, `agent_hub.py` |
+| Support, referrals, WhatsApp, visitors | `support.py`, `referrals.py`, `whatsapp.py`, `visits.py` |
+
+Every router is registered in `Backend/app/main.py`.
+
+## Accounts and safety
+
+- Login uses a 30-day token (JWT). There are no refresh tokens.
+- Signup asks for gender (male, female, non-binary). It feeds things like the women vs men poll split.
+- 18+ check before adult content.
+- Website analytics are anonymous: a random browser id, no IPs (`Web/lib/track.ts`).
+
+## Deploying
+
+| What | How |
+| --- | --- |
+| Website and API | `git push` to `main`. Vercel and Render build on their own |
+| App | Build a new APK with EAS. App changes reach phones only after a new build |
+| Secrets | Set in Vercel / Render settings, never in code or chat |

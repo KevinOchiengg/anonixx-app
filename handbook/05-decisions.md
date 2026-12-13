@@ -1,0 +1,20 @@
+# Decisions
+
+Newest first. Each one: what, why, and what it means for building. Don't reopen one without new facts.
+
+| Date | Decision | Why | So when building |
+| --- | --- | --- | --- |
+| 2026-12-13 | Caption first line is big, the rest normal, on every drop. Media sizes are 17 px over 15 px | 20 px covered the photo or video | Keep the first line bigger but small enough to leave the media clear |
+| 2026-12-12 | Picture polls: two photos side by side or one split photo, with option labels on each side, and a women vs men split after 10 votes | Make people stop scrolling and vote | Images are picked like normal posts. No drawing tools |
+| 2026-12-10 | Traffic first, website first. Affiliates on hold | 9k visitors a month is too small to earn from affiliates | Rank work by how much web traffic it brings |
+| 2026-12-10 | Explain things simply, like to a 9-year-old | Founder's request | Simple words, short |
+| 2026-11-29 | Every change goes into both web and app | Some work had shipped on the web only | Find the twin screen and change it too |
+| 2026-11-29 | A local currency is fine only when shown to people in that country | Stay global | Never show KES to everyone |
+| 2026-11-21 | The Requests tab became paid **Lives**: hosts set prices and get 80%. Adult lives are built but off | Creator earnings live here, away from hookups | Never let host prices or earnings reach hookups or Link Up |
+| 2026-11-21 | Professional code, few short comments | Founder's request | Clean names, no backstory comments |
+| 2026-11-14 | The feed's learning stays invisible | Quality should sell sign-up, not "we learned you" | No "because you watched", no taste hints sent to apps |
+| 2026-11-12 | Copy is one short line, no stacked reassurances | Over-explaining felt weak | Titles under ~8 words, body under ~12 |
+| 2026-10-23 | Neutral and global, not a Kenyan app | Appeal everywhere | No city names, slang or local currency in shared copy |
+| 2026-10-22 | Link Up is a fixed fee to Anonixx. Posters never set prices or earn | Paying a person for a hookup is a legal and payment-provider risk | Reward posters with visibility and control, not money |
+| 2026-08-31 | All copy sounds like Anonixx (anonymity, desire, connection), never generic | Brand | Check the brand guidelines before any user-facing text |
+| Earlier | Daily rewards ended; new accounts get welcome coins, then buy. The AI writer was retired: people write in their own words | Real people, real desire | Old routes stay only so older apps don't break |
