@@ -26,7 +26,7 @@ The website has the same parts, plus public pages for Google: guides, topics, ci
 
 - **Posting cost:** 3 coins (`DROP_POST_COST`) for hookup and other non-confession drops. Free for confessions, official drops and premium members.
 - **Boost:** 9 coins for 24h (`BOOST_COST`).
-- **Captions:** the first line is big (up to the first Enter, or else the first line on screen) and the rest is normal size. On media it's 17 px over 15 px.
+- **Captions:** the first line is big (up to the first Enter, or else the first line on screen) and the rest is normal size. On media it's 17 px over 15 px, cut at 2 lines with "… more".
 - **Sounds:** admins upload tracks tagged by mood, and drops get a track that fits their words.
 - **Audio drops:** each one sits on its own doodle wall (about 240 small line drawings, shuffled and coloured from the drop's ID) with a thin spiky wave. The server measures each voice's loudness once (`audio_envelope`, `Backend/app/tasks/voice_envelope.py`), so the wall and wave follow the real voice. Explicit doodles only on mature drops.
 - **Feed:** a mix of drops ranked by a hidden taste engine (`Backend/app/utils/taste.py`, `feed_mix.py`). Users never see why a drop was shown.

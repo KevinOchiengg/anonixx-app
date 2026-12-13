@@ -181,7 +181,7 @@ A serif italic carries feeling (the confession), and a clean sans carries everyt
 | First line | 17 px | Serif italic 600, white (up to the first Enter, else the first line on screen) |
 | Body | 15 px, line height 1.4 | Sans 400, white 90% |
 | more / less | Same as body | Bold, pure white |
-| Cut | 3 lines, hook included | Ends in "… more"; a tap anywhere folds it back |
+| Cut | 2 lines, hook included | Ends in "… more"; a tap anywhere folds it back |
 
 **Rules**
 

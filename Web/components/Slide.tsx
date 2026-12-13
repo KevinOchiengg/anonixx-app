@@ -55,7 +55,7 @@ type Props = {
 const SPEEDS = [0.5, 1, 1.5, 2];
 
 // Lines a cut caption shows in all, the headline included; the last ends in "… more".
-const CAPTION_LINES = 3;
+const CAPTION_LINES = 2;
 
 // Cuts text to `len` characters, ending on a whole word when one is close and
 // dropping trailing punctuation (an "…" follows).
@@ -228,7 +228,7 @@ function Slide({
   const chosen = post.sound && !audioSrc && !mature ? post.sound : null;
   const ambient = chosen;
   const muteClip = Boolean(chosen?.mute_original);
-  // Caption: a serif hook (up to two lines) and body, three lines in all, the last ending in "… more".
+  // Caption: a serif hook and body, two lines in all, the last ending in "… more".
   // What fits is measured from a hidden copy before paint.
   const textRef = useRef<HTMLElement>(null);
   const measureRef = useRef<HTMLParagraphElement>(null);

@@ -22,7 +22,7 @@ function trimTo(text, len) {
   return tidy(text.slice(0, cut));
 }
 
-export default function InlineMoreText({ text, style, moreStyle, hookStyle, lines = 3, expanded = false, marked = false }) {
+export default function InlineMoreText({ text, style, moreStyle, hookStyle, lines = 2, expanded = false, marked = false }) {
   // Admin captions with *bold* / _italic_ use exactly that formatting instead of the automatic hook.
   const segs = useMemo(() => (marked && hasMarks(text) ? parseMarks(text) : null), [marked, text]);
   const enter = useMemo(() => (hookStyle && !segs ? splitHook(text) : null), [hookStyle, text, segs]);
