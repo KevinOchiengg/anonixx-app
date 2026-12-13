@@ -209,7 +209,7 @@ The interface steps back so the confession can speak: full-screen drops, few con
 - Faces are never required. Mood beats identity: hands, silhouettes, city lights, sheets, shadows, phone glow.
 - Dark, warm and low-lit, close to the night palette, with coral as the only bright accent.
 - Text-only drops are shown as a confession card in the serif, not a stock photo.
-- Audio drops sit on a doodle wall: monoline drawings (one colour, one thin line weight, no fills, only the lines that make the object) packed edge to edge, faint so they never shout, in the drop's own two colours, with the sign-up page's coral splashes over them, warming with the voice. Explicit doodles (penis, vulva, condom, sex toys and the like) appear only on drops marked mature, which guests, crawlers and the store app never get; everywhere else the wall uses the non-explicit set.
+- Audio drops sit on a doodle wall: monoline drawings (one colour, one thin line weight, no fills, only the lines that make the object) packed edge to edge, faint so they never shout, in the drop's own two colours, with the sign-up page's coral splashes over them, warming with the voice. Explicit doodles (penis, vulva, condom, sex toys and the like) appear on drops marked mature and, on the website, on every audio drop for signed-in viewers who confirmed they're 18+; guests, crawlers and the store app never get them; everywhere else the wall uses the non-explicit set.
 - Never use images of real people who didn't consent, minors or anyone who looks young, or explicit nudity in marketing or store assets.
 
 **UI patterns**

@@ -517,7 +517,7 @@ function Slide({
           ) : singleImage ? (
             <FitImage src={singleImage} alt={post.content.slice(0, 100)} priority={near} />
           ) : audioOnly && audioSrc ? (
-            <AudioStage src={audioSrc} seed={post.id} envelope={post.audio_envelope} captions={post.audio_captions} onUnmute={onToggleMute} explicit={post.sensitivity === "mature"} active={active && !mature} near={near && !mature} muted={muted} />
+            <AudioStage src={audioSrc} seed={post.id} envelope={post.audio_envelope} captions={post.audio_captions} onUnmute={onToggleMute} explicit={post.sensitivity === "mature" || !!user?.age_verified} active={active && !mature} near={near && !mature} muted={muted} />
           ) : null}
           {(videoSrc || slides || singleImage) && !mature ? <span className="wm" aria-hidden>anonixx</span> : null}
           {videoSrc && locked && previewDone ? (
