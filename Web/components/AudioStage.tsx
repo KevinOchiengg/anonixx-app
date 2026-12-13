@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Play, Volume2 } from "lucide-react";
 import { TAP_GAP } from "./VideoPlayer";
-import { SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, UNPLAYED_ALPHA, WAVE_BARS, bestMoment, buildWall, captionAt, clock, levelAt, waveColor, waveFrame, type Caption } from "@/lib/doodleWall";
+import { ICON_GRID, SPARKLE, SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, UNPLAYED_ALPHA, WAVE_BARS, bestMoment, buildWall, captionAt, clock, levelAt, waveColor, waveFrame, type Caption } from "@/lib/doodleWall";
 
 const FRAME_MS = 100;   // the envelope's step: one frame per measured moment of sound
 const IDLE_LEVEL = 0.3;
@@ -121,8 +121,8 @@ export default function AudioStage({ src, seed, envelope, captions, explicit, ac
   const wallArt = useMemo(() => (
     <svg className="awall" viewBox={`0 0 ${WALL_W} ${WALL_H}`} preserveAspectRatio="xMidYMid slice" aria-hidden fill="none" strokeLinecap="round" strokeLinejoin="round">
       {wall.doodles.map((d, i) => (
-        <g key={i} opacity={d.o} transform={`translate(${d.x} ${d.y}) scale(${d.s / 24}) rotate(${d.r} 12 12)`}>
-          <g stroke={d.color} fill={d.fill} strokeWidth={1.35}>
+        <g key={i} opacity={d.o} transform={`translate(${d.x} ${d.y}) scale(${d.s / ICON_GRID}) rotate(${d.r} 32 32)`}>
+          <g stroke={d.color} strokeWidth={1.15}>
             {d.paths.map((p, k) => <path key={k} d={p} />)}
           </g>
         </g>
@@ -171,6 +171,13 @@ export default function AudioStage({ src, seed, envelope, captions, explicit, ac
           p.line
             ? <path key={i} d={p.d} fill="none" stroke="#FF634A" strokeWidth={1.6} strokeOpacity={p.o} strokeLinejoin="round" />
             : <path key={i} d={p.d} fill="#FF634A" fillOpacity={p.o} />
+        ))}
+      </svg>
+      <svg className="astars" viewBox={`0 0 ${WALL_W} ${WALL_H}`} preserveAspectRatio="xMidYMid slice" aria-hidden>
+        {wall.stars.map((st, i) => <circle key={i} cx={st.x} cy={st.y} r={st.size / 2} fill="#FF634A" opacity={st.o} />)}
+        {wall.sparkles.map((sp, i) => (
+          <path key={i} className="astar-tw" d={SPARKLE} fill="#FF634A" opacity={sp.o}
+            transform={`translate(${sp.x} ${sp.y}) scale(${sp.s})`} style={{ animationDelay: `${-i * 0.9}s` }} />
         ))}
       </svg>
       <div className="astage-mid">
