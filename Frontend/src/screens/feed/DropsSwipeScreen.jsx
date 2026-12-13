@@ -992,7 +992,7 @@ const AudioSlide = ({
 
       {duration > 0 && !chromeHidden && (
         <View style={ss.progressWrap} pointerEvents="none">
-          <View style={[ss.progressFill, { width: `${progress * 100}%` }]} />
+          <View style={[ss.progressFill, { width: `${progress * 100}%`, opacity: 0.6 }]} />
           {best !== null ? <View style={[as.best, { left: `${best * 100}%` }]} /> : null}
         </View>
       )}
