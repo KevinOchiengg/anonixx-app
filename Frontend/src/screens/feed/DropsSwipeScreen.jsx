@@ -130,6 +130,25 @@ const shareVoiceVideo = async (p, toast) => {
   }
 };
 
+// Super admin: a video or photo drop with its caption and an anonixx.com watermark, for posting by hand.
+const shareDropFile = async (p, toast) => {
+  const video = p.media_type === 'video';
+  toast({ type: 'info', message: video ? 'Making your video…' : 'Making your photos…' });
+  try {
+    const r = await apiFetch(`/drops/${p.id}/share-file`, { method: 'POST' });
+    if (!r.ok || !r.data?.urls?.length) throw new Error('share-file');
+    for (const [i, url] of r.data.urls.entries()) {
+      const dest = new File(Paths.cache, `anonixx-${p.id}-${i}.${video ? 'mp4' : 'jpg'}`);
+      if (dest.exists) dest.delete();
+      const file = await File.downloadFileAsync(url, dest);
+      await Sharing.shareAsync(file.uri, { mimeType: video ? 'video/mp4' : 'image/jpeg', dialogTitle: 'Share' });
+    }
+    signal(p.id, 'share');
+  } catch {
+    toast({ type: 'error', message: video ? "Couldn't make the video. Try again." : "Couldn't make the photos. Try again." });
+  }
+};
+
 const FEED_AD_FREQUENCY = 9;
 // A like, save, share, comments or a long look at a drop is a moment of interest: an offer that fits
 // it may come right after, once MOMENT_GAP drops have passed since the last ad. Same as the website.
@@ -1674,15 +1693,22 @@ export default function DropsSwipeScreen({ navigation, route }) {
     showToast({ type: 'warning', message: 'Sign in to share' });
     navigation.navigate('AuthNav', { screen: 'Login' });
   }, [showToast, navigation]);
+  const isSuper = useIsSuperAdmin();
   const handleShare = useCallback((post) => {
     if (!isAuthenticated) { askToSignIn(); return; }
+    if (isSuper && post.social_share) {
+      const video = post.media_type === 'video';
+      confirm({ title: video ? 'Share as video?' : 'Share as photos?', message: 'With the caption and anonixx.com on it.', confirmLabel: video ? 'Share as video' : 'Share as photos', cancelLabel: 'Just the link', icon: 'info' })
+        .then((yes) => (yes ? shareDropFile(post, showToast) : sharePost(post)));
+      return;
+    }
     if (post.media_type === 'voice' && post.audio_url) {
       confirm({ title: 'Share as video?', message: 'Ready for TikTok, Instagram or Status.', confirmLabel: 'Share as video', cancelLabel: 'Just the link', icon: 'info' })
         .then((video) => (video ? shareVoiceVideo(post, showToast) : sharePost(post)));
       return;
     }
     sharePost(post);
-  }, [isAuthenticated, askToSignIn, showToast]);
+  }, [isAuthenticated, isSuper, askToSignIn, showToast]);
 
   // Not interested: gone from this feed now, and the server keeps it out of later pages.
   const handleNotInterested = useCallback(async (post) => {

@@ -3,8 +3,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Svg, { Circle, Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { ICON_GRID, SPARKLE, SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, UNPLAYED_ALPHA, WAVE_BARS, buildWall, captionAt, clock, levelAt, waveColor, waveFrame } from '../../utils/doodleWall';
+import Svg, { Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { ICON_GRID, SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, UNPLAYED_ALPHA, WAVE_BARS, buildWall, captionAt, clock, levelAt, waveColor, waveFrame } from '../../utils/doodleWall';
 
 const FRAME_MS = 100;   // the envelope's step: one frame per measured moment of sound
 const GLIDE = { duration: 180, easing: Easing.out(Easing.quad), useNativeDriver: true };
@@ -35,16 +35,6 @@ const Splashes = React.memo(() => (
       p.line
         ? <Path key={i} d={p.d} fill="none" stroke="#FF634A" strokeWidth={1.6} strokeOpacity={p.o} strokeLinejoin="round" />
         : <Path key={i} d={p.d} fill="#FF634A" fillOpacity={p.o} />
-    ))}
-  </Svg>
-));
-
-// A sky of coral stars, like the sign-up page.
-const Stars = React.memo(({ wall }) => (
-  <Svg style={StyleSheet.absoluteFill} viewBox={`0 0 ${WALL_W} ${WALL_H}`} preserveAspectRatio="xMidYMid slice">
-    {wall.stars.map((st, i) => <Circle key={i} cx={st.x} cy={st.y} r={st.size / 2} fill="#FF634A" opacity={st.o} />)}
-    {wall.sparkles.map((sp, i) => (
-      <Path key={`s${i}`} d={SPARKLE} fill="#FF634A" opacity={sp.o} transform={`translate(${sp.x} ${sp.y}) scale(${sp.s})`} />
     ))}
   </Svg>
 ));
@@ -91,9 +81,6 @@ export function AudioWall({ seed, explicit, envelope, player, playing }) {
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: splash, transform: [{ scaleX: wall.flip[0] }, { scaleY: wall.flip[1] }] }]}>
         <Splashes />
       </Animated.View>
-      <View style={StyleSheet.absoluteFill} renderToHardwareTextureAndroid shouldRasterizeIOS>
-        <Stars wall={wall} />
-      </View>
     </View>
   );
 }

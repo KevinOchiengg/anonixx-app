@@ -6,9 +6,6 @@ export const WALL_H = 900;
 const CELL = 58;
 export const ICON_GRID = 64;
 
-/** A four-point sparkle centred on 0,0 with arms of length 1. */
-export const SPARKLE = 'M0 -1 C0.08 -0.3 0.3 -0.08 1 0 C0.3 0.08 0.08 0.3 0 1 C-0.08 0.3 -0.3 0.08 -1 0 C-0.3 -0.08 -0.08 -0.3 0 -1 Z';
-
 // Monoline drawings on a 64-unit grid: one colour, one line weight, no fills, only the lines that make the object.
 const ICONS = {
   rose: [
@@ -216,14 +213,7 @@ export function buildWall(seed, explicit) {
     }
   }
   const flip = SPLASH_FLIPS[Math.floor(r() * SPLASH_FLIPS.length)];
-  // A sky of coral stars, like the sign-up page: tiny dots and a few four-point sparkles.
-  const stars = Array.from({ length: 40 }, () => ({
-    x: Math.round(r() * WALL_W), y: Math.round(r() * WALL_H), size: Math.round((0.6 + r() * 1.8) * 10) / 10, o: Math.round((0.15 + r() * 0.45) * 100) / 100,
-  }));
-  const sparkles = Array.from({ length: 6 }, () => ({
-    x: Math.round(20 + r() * (WALL_W - 40)), y: Math.round(40 + r() * (WALL_H - 120)), s: Math.round(8 + r() * 9), o: Math.round((0.35 + r() * 0.35) * 100) / 100,
-  }));
-  return { ...pal, doodles, flip, stars, sparkles };
+  return { ...pal, doodles, flip };
 }
 
 // Coral paint splashes from the sign-up background (Web/public/bg-drops.svg), drawn over the wall.

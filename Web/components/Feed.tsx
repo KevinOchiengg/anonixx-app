@@ -823,7 +823,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
         {profileFor ? <AuthorSheet post={profileFor} onClose={() => setProfileFor(null)} onLinkUp={knockIn} /> : null}
         {knockUi}
         {shareFor ? (
-          <ShareSheet dropId={shareFor.id} uid={user?.id} video={shareFor.media_type === "voice" && !!shareFor.audio_url} onClose={() => setShareFor(null)} onCopied={() => flash("Link copied.")} />
+          <ShareSheet dropId={shareFor.id} uid={user?.id} video={shareFor.media_type === "voice" && !!shareFor.audio_url} file={user?.is_super_admin && shareFor.social_share ? (shareFor.media_type === "video" ? "video" : "photo") : undefined} onClose={() => setShareFor(null)} onCopied={() => flash("Link copied.")} />
         ) : null}
         {reportFor ? (
           <ReportSheet

@@ -16,13 +16,14 @@ import math
 import time
 
 from app.database import get_database
-from app.dependencies import get_current_user_id, get_optional_user_id, is_super_admin_user
+from app.dependencies import get_current_user_id, get_optional_user_id, is_super_admin_user, require_super_admin
 from app.config import settings
 from app.utils.coin_service import debit_coins, credit_coins
 from app.utils.location import build_location, build_feed_location_filter, build_location_search_filter
 from app.utils.contact_filter import contains_contact_info, CONTACT_INFO_ERROR
 from app.utils.moderation import violates_policy, MODERATION_ERROR
 from app.services.confession_writer import MONEY as CLARITY_MONEY
+from app.services.share_file import shareable as share_file_ok
 from app.utils.ad_targeting import drop_interests
 from app.utils.content_mode import classify_sensitivity, mature_allowed, apply_content_mode, socials_safe, hold_for_review, held
 from app.utils.fingerprint import fingerprint_hash
@@ -1271,6 +1272,17 @@ async def drop_audiogram(drop_id: str, db = Depends(get_database)):
     return {"url": url}
 
 
+@router.post("/{drop_id}/share-file", summary="Super admin: the drop's video or photos with caption and watermark")
+async def drop_share_file(drop_id: str, _: str = Depends(require_super_admin), db = Depends(get_database)):
+    from app.services.share_file import ensure_share_files
+    if not ObjectId.is_valid(drop_id):
+        raise HTTPException(status_code=404, detail="Drop not found")
+    made = await ensure_share_files(db, drop_id)
+    if not made:
+        raise HTTPException(status_code=409, detail="Couldn't make the file. Try again.")
+    return {"kind": made[0], "urls": made[1]}
+
+
 @router.post("/{drop_id}/not-interested")
 async def not_interested(
     drop_id: str,
@@ -2341,6 +2353,7 @@ async def batch_format_drops(drops: list, current_user_id: Optional[str], db) ->
             "audio_envelope":   drop.get("audio_envelope") or None if drop.get("media_type") == "voice" else None,
             "audio_captions":   drop.get("audio_captions") or None if drop.get("media_type") == "voice" else None,
             "audiogram_url":    drop.get("audiogram_url") if drop.get("media_type") == "voice" else None,
+            "social_share":     share_file_ok(drop),
             "image_url":        drop.get("image_url"),
             # Multi-image posts: the photos in order.
             "images":           drop.get("images") or None,

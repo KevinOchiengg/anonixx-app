@@ -1,13 +1,13 @@
 "use client";
 // WhatsApp first: where most shares go. Every link is tagged and carries the sharer's invite code.
 import { useEffect, useState } from "react";
-import { AtSign, Film, Link2, MessageCircle, Send, Share2 } from "lucide-react";
+import { AtSign, Film, ImageIcon, Link2, MessageCircle, Send, Share2 } from "lucide-react";
 import Sheet from "./Sheet";
 import { api } from "@/lib/api";
 import { dropShareUrl, myInviteCode, shareTarget, type ShareMedium } from "@/lib/shareLink";
 
-export default function ShareSheet({ dropId, uid, video, onClose, onCopied }: {
-  dropId: string; uid?: string; video?: boolean; onClose: () => void; onCopied: () => void;
+export default function ShareSheet({ dropId, uid, video, file, onClose, onCopied }: {
+  dropId: string; uid?: string; video?: boolean; file?: "video" | "photo"; onClose: () => void; onCopied: () => void;
 }) {
   const [making, setMaking] = useState(false);
   const [videoError, setVideoError] = useState("");
@@ -38,27 +38,40 @@ export default function ShareSheet({ dropId, uid, video, onClose, onCopied }: {
     onClose();
   }
 
-  // A voice drop as a short video (wall, moving wave, caption) for TikTok, Instagram and Status.
+  // Shares the files through the phone's share menu, or downloads them where that isn't available.
+  async function sendFiles(srcs: string[], type: string, ext: string) {
+    const blobs = await Promise.all(srcs.map(async (s) => (await fetch(s)).blob()));
+    const files = blobs.map((b, i) => new File([b], `anonixx-${i + 1}.${ext}`, { type }));
+    if (navigator.canShare?.({ files })) {
+      await navigator.share({ files, text: url("native") }).catch(() => {});
+      return;
+    }
+    blobs.forEach((b, i) => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(b);
+      a.download = files[i].name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    });
+  }
+
+  // A voice drop as a short video (wall, moving wave, caption); for the super admin, a video or photo
+  // drop with its caption and an anonixx.com watermark. Ready for TikTok, Instagram and Status.
   async function shareVideo() {
     setMaking(true);
     setVideoError("");
     try {
-      const { url: src } = await api<{ url: string }>(`/drops/${dropId}/audiogram`, { method: "POST", timeout: 150000 });
-      const blob = await (await fetch(src)).blob();
-      const file = new File([blob], "anonixx.mp4", { type: "video/mp4" });
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], text: url("native") }).catch(() => {});
+      if (file) {
+        const { urls } = await api<{ urls: string[] }>(`/drops/${dropId}/share-file`, { method: "POST", timeout: 330000 });
+        await (file === "video" ? sendFiles(urls, "video/mp4", "mp4") : sendFiles(urls, "image/jpeg", "jpg"));
       } else {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = "anonixx.mp4";
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        const { url: src } = await api<{ url: string }>(`/drops/${dropId}/audiogram`, { method: "POST", timeout: 150000 });
+        await sendFiles([src], "video/mp4", "mp4");
       }
       counted();
       onClose();
     } catch {
-      setVideoError("Couldn't make the video. Try again.");
+      setVideoError(file === "photo" ? "Couldn't make the photos. Try again." : "Couldn't make the video. Try again.");
     } finally {
       setMaking(false);
     }
@@ -67,9 +80,10 @@ export default function ShareSheet({ dropId, uid, video, onClose, onCopied }: {
   return (
     <Sheet title="Share" onClose={onClose} closeX>
       <div className="post-menu">
-        {video ? (
+        {video || file ? (
           <button type="button" className="opt-row" onClick={shareVideo} disabled={making}>
-            <span className="pm-ic"><Film aria-hidden /></span>{making ? "Making your video…" : "Share as video"}
+            <span className="pm-ic">{file === "photo" ? <ImageIcon aria-hidden /> : <Film aria-hidden />}</span>
+            {file === "photo" ? (making ? "Making your photos…" : "Share as photos") : (making ? "Making your video…" : "Share as video")}
           </button>
         ) : null}
         {videoError ? <p className="small err" role="alert">{videoError}</p> : null}
