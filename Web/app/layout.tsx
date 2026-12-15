@@ -40,7 +40,7 @@ export const metadata: Metadata = {
     images: [{ url: "/og", width: 1200, height: 630, alt: "Anonixx: anonymous confessions, dating and connections." }],
   },
   twitter: { card: "summary_large_image", images: ["/og"] },
-  icons: { icon: "/icon.png", apple: "/icon.png" },
+  icons: { icon: [{ url: "/favicon.ico", sizes: "48x48" }, { url: "/icon.png", type: "image/png" }], apple: "/icon.png" },
   robots: { index: true, follow: true },
   // Google Search Console HTML-tag verification, if that method is used instead of DNS.
   ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION

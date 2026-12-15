@@ -92,9 +92,9 @@ async def _make(db, drop: dict) -> Optional[list[str]]:
         if drop["media_type"] == "video":
             out = os.path.join(work, "out.mp4")
             ok = await _ffmpeg_run([
-                "-threads", "0", "-i", drop.get("media_download_url") or drop["media_url"],
+                "-threads", "2", "-i", drop.get("media_download_url") or drop["media_url"],
                 "-vf", _filter(cap_file, VIDEO), "-map", "0:v:0", "-map", "0:a:0?", "-t", str(MAX_SECONDS),
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p",
+                "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out,
             ])
             if not ok or os.path.getsize(out) < 1024:

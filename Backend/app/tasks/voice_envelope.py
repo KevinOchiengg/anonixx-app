@@ -93,7 +93,8 @@ async def _audiogram_next(db) -> bool:
     from app.services.audiogram import ensure_audiogram
     drop = await db["drops"].find_one(
         {"media_type": "voice", "is_active": True, "media_url": {"$nin": [None, ""]},
-         "audiogram_hd_url": {"$exists": False}, "audiogram_hd_failed": {"$exists": False}},
+         "audiogram_hd_url": {"$exists": False}, "audiogram_hd_failed": {"$exists": False},
+         "audiogram_hd_tries": {"$exists": False}},
         {"_id": 1}, sort=[("created_at", -1)],
     )
     if not drop:
