@@ -78,7 +78,7 @@ export default CoralBackdrop;
 export function BrandMark({ style }) {
   return (
     <View style={[bm.row, style]} accessibilityRole="header" accessibilityLabel="Anonixx">
-      <Wordmark height={rs(15)} />
+      <Wordmark height={rs(20)} />
     </View>
   );
 }

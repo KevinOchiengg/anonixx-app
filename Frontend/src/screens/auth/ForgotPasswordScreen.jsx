@@ -163,7 +163,7 @@ export default function ForgotPasswordScreen({ navigation }) {
         >
           {/* Brand */}
           <View style={styles.brandMark}>
-            <Wordmark height={rs(18)} />
+            <Wordmark height={rs(24)} />
           </View>
 
           {/* ── Step 1: Email ── */}

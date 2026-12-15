@@ -170,7 +170,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         <div className="adm-backdrop" onClick={() => setOpen(false)} />
         <aside className="adm-side">
           <div className="adm-sidehead">
-            <Link href="/" className="adm-brand" title="Home feed" aria-label="Anonixx home feed"><img src="/icon.png" alt="" className="mark" /><Wordmark height={17} ink="currentColor" /></Link>
+            <Link href="/" className="adm-brand" title="Home feed" aria-label="Anonixx home feed"><img src="/icon.png" alt="" className="mark" /><Wordmark height={22} ink="currentColor" /></Link>
             <button type="button" className="adm-iconbtn adm-only-mobile" onClick={() => setOpen(false)} aria-label="Close menu"><IcClose /></button>
           </div>
           <nav className="adm-sidenav" aria-label="Admin">

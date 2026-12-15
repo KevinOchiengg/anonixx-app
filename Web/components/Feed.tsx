@@ -702,7 +702,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     <div className="stage">
       <div className="phone hasnav">
         <header className="topbar">
-          <Link href="/" className="wordmark" aria-label="Anonixx home"><Wordmark height={18} /></Link>
+          <Link href="/" className="wordmark" aria-label="Anonixx home"><Wordmark height={24} /></Link>
           <span className="topbar-actions">
             {user && user.feed_location_scope && user.feed_location_scope !== "off" ? (
               <Link href="/location" className="loc-pill"><MapPin />{LOCATION_LABELS[user.feed_location_scope] || "Nearby"}</Link>

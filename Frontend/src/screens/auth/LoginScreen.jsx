@@ -169,7 +169,7 @@ export default function LoginScreen({ navigation }) {
 
       {/* Brand — top-left, matching SignUpScreen */}
       <View style={styles.brandMark}>
-        <Wordmark height={rs(18)} />
+        <Wordmark height={rs(24)} />
       </View>
 
       <KeyboardAvoidingView

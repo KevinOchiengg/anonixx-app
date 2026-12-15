@@ -8,7 +8,7 @@ import { Wordmark } from "./Wordmark";
 
 /** The Anonixx wordmark at the top of pages, as on sign-in and in the app. */
 export function BrandMark() {
-  return <Link href="/" className="brand-row" aria-label="Anonixx home"><Wordmark height={15} /></Link>;
+  return <Link href="/" className="brand-row" aria-label="Anonixx home"><Wordmark height={20} /></Link>;
 }
 
 export default function AppShell({

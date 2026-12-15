@@ -43,7 +43,7 @@ export function AuthShell({ children, scroll = false, embedded = false }: { chil
             <button type="button" className="au-back" onClick={back} aria-label="Back"><IcBack /></button>
           </div>
         )}
-        <Link href="/" className="au-brand" aria-label="Anonixx home"><Wordmark height={18} /></Link>
+        <Link href="/" className="au-brand" aria-label="Anonixx home"><Wordmark height={24} /></Link>
         <div className="au-body">{children}</div>
       </div>
     </main>
