@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { videoFills } from "@/lib/mediaFit";
 import { fmtTime, isTimed, type VideoEdit } from "@/lib/videoEdit";
 import VideoOverlays from "./VideoOverlays";
+import { useReconnected } from "@/lib/reconnect";
 import { Play } from "lucide-react";
 
 type Props = {
@@ -75,6 +76,17 @@ export default function VideoPlayer({ src: preferred, fallback, poster, active, 
   const hlsRef = useRef<{ startLoad(): void; stopLoad(): void; destroy(): void } | null>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
+  useReconnected(() => {
+    const v = ref.current;
+    if (!v || !activeRef.current || paused) return;
+    if (hlsRef.current) hlsRef.current.startLoad();
+    else if (v.error) {
+      const at = v.currentTime;
+      v.addEventListener("loadedmetadata", () => { v.currentTime = at; }, { once: true });
+      v.load();
+    }
+    v.play().catch(() => {});
+  });
   useEffect(() => {
     const v = ref.current;
     if (!hls || !near || !v) return;

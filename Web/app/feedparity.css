@@ -462,13 +462,17 @@
 .net-bar.back { background: #1f8f5a; }
 @keyframes netin { from { transform: translateY(-100%); } to { transform: none; } }
 .srv-down { position: fixed; inset: 0; z-index: 450; display: grid; place-items: center; padding: 16px; background: rgba(7, 10, 17, 0.78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: aw-in 0.3s ease-out; }
-.srv-card { width: min(340px, 100%); padding: 28px 22px 24px; border-radius: 22px; text-align: center; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); }
+.srv-card { position: relative; width: min(340px, 100%); padding: 28px 22px 24px; border-radius: 22px; text-align: center; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); }
 .srv-card h2 { margin: 16px 0 6px; font-family: var(--font-serif), serif; font-style: italic; font-weight: 600; font-size: 24px; color: var(--fg); }
 .srv-card p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
 .srv-card small { display: block; margin-top: 16px; font-size: 12px; color: var(--faint); }
 .srv-card .pill { margin-top: 18px; }
+.srv-card .pill:disabled { opacity: 0.7; cursor: default; }
+.srv-close { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.srv-close:hover { background: rgba(255, 255, 255, 0.06); color: var(--fg); }
+.srv-close:focus-visible { outline: 2px solid var(--rose); outline-offset: 2px; }
 .srv-pulse { display: block; width: 14px; height: 14px; margin: 0 auto; border-radius: 50%; background: var(--rose); box-shadow: 0 0 0 0 var(--rose-dim); animation: srv-pulse 1.8s ease-out infinite; }
-.srv-pulse.ok { background: #1f8f5a; animation: none; }
+.srv-icon { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto; border-radius: 16px; background: var(--rose-dim); color: var(--rose); }
 @keyframes srv-pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 99, 74, 0.45); } 100% { box-shadow: 0 0 0 18px rgba(255, 99, 74, 0); } }
 @media (prefers-reduced-motion: reduce) { .srv-down, .srv-pulse { animation: none; } }
 .net-slide .pill { margin-top: 8px; }

@@ -18,6 +18,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
+import { useReconnected } from '../../utils/reconnect';
 import {
   Activity, Bookmark, Check, Eye, Heart, Link2, Lock, LockOpen, MapPin, Menu, MessageCircle, MessageSquareMore, Pause, Pencil, Play, Pointer, Search, Share2, ShieldCheck, VolumeX, Music,
 } from 'lucide-react-native';
@@ -565,6 +566,7 @@ const VideoSlide = ({
   const player = useVideoPlayer(null, (p) => { p.loop = true; p.muted = false; });
   const activeRef = useRef(isActive);
   activeRef.current = isActive;
+  const userPaused = useRef(false);
   // Until the player has drawn its first frame, the cover sits on top of it.
   const [frameReady, setFrameReady] = useState(false);
   // Fill vs. whole-over-blur (utils/mediaFit) — decided once the track's size and the slide's are known.
@@ -678,6 +680,7 @@ const VideoSlide = ({
     }
     if (isActive) {
       wasEverActive.current = true;
+      userPaused.current = false;
       if (sourceLoaded.current) player.play();
     } else if (wasEverActive.current) {
       player.pause();
@@ -714,6 +717,16 @@ const VideoSlide = ({
       setPreviewDone(true);
     }
   }, [locked, previewDone, isActive, videoCurrentTime, pw, player]);
+
+  useReconnected(() => {
+    if (!activeRef.current || !sourceLoaded.current || userPaused.current || locked) return;
+    if (player.status !== 'error') return player.play();
+    const at = player.currentTime || clipStart;
+    player.replaceAsync({ uri: fullUrl || (onHls.current ? post.hls_url : post.video_url) }).then(() => {
+      player.currentTime = at;
+      if (activeRef.current) player.play();
+    }).catch(() => {});
+  });
 
   const handleUnlock = async () => {
     if (unlocking) return;
@@ -807,7 +820,11 @@ const VideoSlide = ({
   // A tap pauses or plays; a double tap likes (never unlikes) and drops a heart where the
   // finger landed. Quick extra taps keep adding hearts.
   const { gesture: tapGesture, hearts, removeHeart, cancelPending } = useDoubleTapLike({
-    onSingle: () => { if (expanded) setExpanded(false); else if (playingRef.current) player.pause(); else player.play(); },
+    onSingle: () => {
+      if (expanded) return setExpanded(false);
+      userPaused.current = playingRef.current;
+      if (playingRef.current) player.pause(); else player.play();
+    },
     onDoubleLike: () => { if (!likedRef.current) { likedRef.current = true; handleLikeWithAnim(); } },
     onLong: onHold,
     onLongEnd: () => setHeld(false),
@@ -991,9 +1008,24 @@ const AudioSlide = ({
     return () => { cancelled = true; };
   }, [isActive, post.audio_url]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const userPaused = useRef(false);
+  useEffect(() => { if (isActive) userPaused.current = false; }, [isActive]);
   const togglePlay = useCallback(() => {
+    userPaused.current = playingRef.current;
     try { playingRef.current ? audioPlayer.pause() : audioPlayer.play(); } catch {}
   }, [audioPlayer]);
+
+  useReconnected(() => {
+    if (!isActive || userPaused.current || !post.audio_url) return;
+    try {
+      if (!audioStatus.isLoaded) {
+        const at = position;
+        audioPlayer.replace({ uri: post.audio_url });
+        if (at) audioPlayer.seekTo(at);
+      }
+      audioPlayer.play();
+    } catch {}
+  });
 
   // A tap pauses or plays; a double tap likes; hold for the menu.
   const likedRef = useRef(liked);

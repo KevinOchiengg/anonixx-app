@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Play, Volume2 } from "lucide-react";
 import { TAP_GAP } from "./VideoPlayer";
+import { useReconnected } from "@/lib/reconnect";
 import { ICON_GRID, SPLASHES, SPLASH_H, SPLASH_W, WALL_H, WALL_W, UNPLAYED_ALPHA, WAVE_BARS, bestMoment, buildWall, captionAt, clock, levelAt, waveColor, waveFrame, type Caption } from "@/lib/doodleWall";
 
 const FRAME_MS = 100;   // the envelope's step: one frame per measured moment of sound
@@ -41,6 +42,17 @@ export default function AudioStage({ src, seed, envelope, captions, explicit, ac
   useEffect(() => {
     if (ref.current) ref.current.muted = muted;
   }, [muted, near]);
+
+  useReconnected(() => {
+    const a = ref.current;
+    if (!a || !active || paused) return;
+    if (a.error) {
+      const at = a.currentTime;
+      a.addEventListener("loadedmetadata", () => { a.currentTime = at; }, { once: true });
+      a.load();
+    }
+    a.play().catch(() => {});
+  });
 
   useEffect(() => {
     const a = ref.current;
