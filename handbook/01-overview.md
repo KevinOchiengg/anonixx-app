@@ -12,7 +12,7 @@ An anonymous confession and connection app for adults (18+). People post **drops
 
 | Place | What |
 | --- | --- |
-| anonixx.com | Website (Next.js on Vercel). The main growth channel right now |
+| anonixx.com | Website (Next.js on Render). The main growth channel right now |
 | Android app | React Native + Expo, built as an APK with EAS |
 | iOS app | Same code, not the focus yet |
 | API | FastAPI on Render: `https://anonixx-app.onrender.com/api/v1` |

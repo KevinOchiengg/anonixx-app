@@ -107,17 +107,19 @@ Use our product words exactly as written, every time, on web and app. Never inve
 
 ## Name and logo
 
-The name is always **Anonixx**: one word, capital A, double x. The mark is a coral serif "A" on night navy.
+The name is always **Anonixx**: one word, capital A, double x. The logo is the lowercase "anonixx" wordmark with a coral i-dot, and the icon is a coral padlock "a" on night navy.
 
 **The name**
 
-- Write Anonixx. Never ANONIXX, anonixx (except in URLs and handles), Anonix, Anonyx or Anon.
+- Write Anonixx. Never ANONIXX, anonixx (except in URLs, handles and the logo itself), Anonix, Anonyx or Anon.
 - Official drops are signed "Anonixx". The team never posts under a person's name.
 - The deep link scheme is `anonixx://`.
 
-**The mark**
+**The logo (December 2026)**
 
-- A bold serif capital A in Coral `#FF634A`, centred on Night `#0b0f18`. It is used for the app icon, favicon and social avatar (`Web/public/icon.png`).
+- Wordmark: "anonixx" in bold geometric lowercase, with the founder's open "n" (a hooked stroke) as the second letter and the i-dot in Coral `#FF634A`. White on dark, Night on light. Drawn as SVG: `Web/components/Wordmark.tsx`, `Frontend/src/components/common/Wordmark.jsx`. Used at the top of pages, on sign-in and on share cards.
+- Icon: a solid lowercase "a" in Coral whose round body is a padlock with a keyhole, on Night `#0b0f18`. The keyhole takes the colour of the background behind it. Used for the app icon, favicon and social avatars (`Web/public/icon.png`, `Frontend/assets/icon.png`).
+- The i-dot stays the only coral in the wordmark: never colour the "xx" (it reads as "XXX").
 - Keep clear space around it of at least a quarter of its height.
 - Minimum size: 24 px on screen.
 

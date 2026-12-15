@@ -8,7 +8,7 @@ Dark night navy, soft light text, and one coral colour that carries every action
 
 | Token | Hex | Use |
 | --- | --- | --- |
-| Coral | #FF634A | Main action, active tab, liked/saved, live, logo |
+| Coral | #FF634A | Main action, active tab, liked/saved, live, the logo's i-dot and padlock icon |
 | Night | #0b0f18 | Background |
 | Surface | #151924 | Cards, inputs, sheets |
 | Text | #EAEAF0 | Reading text |
@@ -16,6 +16,7 @@ Dark night navy, soft light text, and one coral colour that carries every action
 | Gold | #fbbf24 | Coins and premium only |
 
 - **Fonts:** Fraunces SemiBold Italic (feeling) and DM Sans in the app; the system sans on the web.
+- **Logo:** lowercase "anonixx" wordmark (the founder's open n, coral i-dot) plus a coral padlock "a" icon on night navy. Code: `Web/components/Wordmark.tsx` / `Frontend/src/components/common/Wordmark.jsx`; icon files `Web/public/icon.png`, `Frontend/assets/`. Concepts board: https://claude.ai/artifact/89fAKhHLe1G5dQ9RciEidE
 - **Icons:** Lucide only, stroke 2, except platform logos (WhatsApp, Telegram, X share rows and the WhatsApp quick-share button), which use each platform's own logo and colour. Menu rows use a coral icon in a soft rounded tile. No emoji as icons.
 - **Design reference:** Canva-level polish. One coral thing per screen should draw the eye.
 - **Tokens in code:** `Frontend/src/utils/theme.js`, `Web/app/globals.css`.

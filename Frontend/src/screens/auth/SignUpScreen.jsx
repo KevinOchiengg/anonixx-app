@@ -33,6 +33,7 @@ import {
 import { API_BASE_URL } from '../../config/api';
 import { storedInvite } from '../../utils/shareLink';
 import { THEME } from '../../utils/theme';
+import Wordmark from '../../components/common/Wordmark';
 import { ANONYMOUS_NAME_RE, ANONYMOUS_NAME_HINT, normalizeNameSpaces } from '../../utils/anonymousName';
 
 const EMAIL_REGEX         = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -282,8 +283,7 @@ export default function SignUpScreen({ navigation, route }) {
 
             {/* Brand */}
             <View style={styles.brandMark}>
-              <View style={styles.brandDot} />
-              <Text style={styles.brandText}>ANONIXX</Text>
+              <Wordmark height={rs(18)} />
             </View>
 
             {/* Header */}
@@ -626,8 +626,6 @@ const styles = StyleSheet.create({
   scrollContent: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.xxl },
 
   brandMark:    { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.xl, marginBottom: SPACING.xl },
-  brandDot:     { width: rs(8), height: rs(8), borderRadius: rs(4), backgroundColor: THEME.primary, shadowColor: THEME.primary, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.8, shadowRadius: rs(6), elevation: 4 },
-  brandText:    { fontSize: rf(11), fontWeight: '800', fontFamily: 'DMSans-Bold', color: THEME.primary, letterSpacing: rs(3), opacity: 0.8 },
 
   header:       { marginBottom: SPACING.xl },
   title:        { fontSize: FONT.hero, fontWeight: '800', fontFamily: 'PlayfairDisplay-Bold', color: THEME.text, letterSpacing: rs(-1), marginBottom: SPACING.sm, lineHeight: FONT.hero * 1.15 },

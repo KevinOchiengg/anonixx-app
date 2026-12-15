@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import sharp from "sharp";
+import { wordmark } from "@/components/Wordmark";
 
 // The 1200×630 share card: the site default (/og) and per-drop cards (/og/drop/[id]).
 export const OG_SIZE = { width: 1200, height: 630 };
@@ -27,7 +28,7 @@ export function ogCard(quote: string | null) {
           padding: "72px 80px", background: "linear-gradient(160deg, #151924 0%, #0b0f18 60%, #070a11 100%)", color: "#EAEAF0",
         }}
       >
-        <div style={{ display: "flex", fontSize: 30, letterSpacing: 6, color: "#FF634A", fontWeight: 700 }}>ANONIXX</div>
+        <div style={{ display: "flex" }}>{wordmark(34)}</div>
         {quote ? (
           <div style={{ display: "flex", fontSize: quote.length > 110 ? 48 : 60, lineHeight: 1.25, fontStyle: "italic" }}>
             “{quote}”
@@ -73,7 +74,7 @@ export async function blurredDropCard(source: Buffer, sigma: number = BLUR.media
           }}
         >
           {/* Chat apps crop the card to a centre square, so everything stays inside it. */}
-          <div style={{ display: "flex", fontSize: 40, letterSpacing: 2, color: "#FF634A", fontWeight: 700 }}>Anonixx</div>
+          <div style={{ display: "flex" }}>{wordmark(46)}</div>
           <div style={{ display: "flex", marginTop: 16, fontSize: 60, fontWeight: 700 }}>Be alone for this 🤫</div>
         </div>
       </div>

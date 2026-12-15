@@ -18,6 +18,7 @@ import { useKnock } from "./KnockPay";
 import { Eye, Pointer, SatelliteDish } from "lucide-react";
 import AdDrop from "./AdDrop";
 import { pickAd } from "@/lib/adPick";
+import { Wordmark } from "./Wordmark";
 // Opened on demand, so they stay out of the first download.
 const CommentsSheet = dynamic(() => import("./CommentsSheet"));
 const AuthorSheet = dynamic(() => import("./AuthorSheet"));
@@ -701,7 +702,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     <div className="stage">
       <div className="phone hasnav">
         <header className="topbar">
-          <Link href="/" className="wordmark">anonix<b>x</b></Link>
+          <Link href="/" className="wordmark" aria-label="Anonixx home"><Wordmark height={18} /></Link>
           <span className="topbar-actions">
             {user && user.feed_location_scope && user.feed_location_scope !== "off" ? (
               <Link href="/location" className="loc-pill"><MapPin />{LOCATION_LABELS[user.feed_location_scope] || "Nearby"}</Link>

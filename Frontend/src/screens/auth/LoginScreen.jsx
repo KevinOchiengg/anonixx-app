@@ -25,6 +25,7 @@ import {
 } from '../../utils/responsive';
 import { Mail, Lock, Eye, EyeOff, ArrowLeft } from 'lucide-react-native';
 import { THEME } from '../../utils/theme';
+import Wordmark from '../../components/common/Wordmark';
 
 const STARS = Array.from({ length: 40 }, (_, i) => ({
   id:      i,
@@ -168,8 +169,7 @@ export default function LoginScreen({ navigation }) {
 
       {/* Brand — top-left, matching SignUpScreen */}
       <View style={styles.brandMark}>
-        <View style={styles.brandDot} />
-        <Text style={styles.brandText}>ANONIXX</Text>
+        <Wordmark height={rs(18)} />
       </View>
 
       <KeyboardAvoidingView
@@ -350,8 +350,6 @@ const styles = StyleSheet.create({
   },
 
   brandMark: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm },
-  brandDot:  { width: rs(8), height: rs(8), borderRadius: rs(4), backgroundColor: THEME.primary, shadowColor: THEME.primary, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.8, shadowRadius: rs(6), elevation: 4 },
-  brandText: { fontSize: rf(11), fontWeight: '800', fontFamily: 'DMSans-Bold', color: THEME.primary, letterSpacing: rs(3), opacity: 0.8 },
 
   header:   { marginBottom: SPACING.xl },
   title: {

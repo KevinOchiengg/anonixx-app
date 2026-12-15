@@ -12,6 +12,7 @@ import { useKeepPlace } from "./keepPlace";
 import { useLiveCount } from "@/lib/liveCount";
 import CommandPalette from "./CommandPalette";
 import "../../app/admin.css";
+import { Wordmark } from "../Wordmark";
 
 // `scope` = what the admin's role must cover (Backend/app/dependencies.py ADMIN_ROLES);
 // superOnly = super admin only. Items an admin can't use are hidden.
@@ -169,7 +170,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         <div className="adm-backdrop" onClick={() => setOpen(false)} />
         <aside className="adm-side">
           <div className="adm-sidehead">
-            <Link href="/" className="adm-brand" title="Home feed" aria-label="Anonixx home feed"><span className="mark">A</span><span className="word">Anonixx</span></Link>
+            <Link href="/" className="adm-brand" title="Home feed" aria-label="Anonixx home feed"><img src="/icon.png" alt="" className="mark" /><Wordmark height={17} ink="currentColor" /></Link>
             <button type="button" className="adm-iconbtn adm-only-mobile" onClick={() => setOpen(false)} aria-label="Close menu"><IcClose /></button>
           </div>
           <nav className="adm-sidenav" aria-label="Admin">

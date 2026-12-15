@@ -2,14 +2,15 @@
  * (raw truth spilling out) and softly shadowed edges.
  * Mirrors Web/public/bg-drops.svg (same shapes, same places) so the app and the site match.
  * `withBackdrop(Screen)` puts it behind a screen (screen roots keep a transparent background)
- * and adds the coral "● ANONIXX" mark in a slim row at the top; `{ brand: false }` leaves the
+ * and adds the Anonixx wordmark in a slim row at the top; `{ brand: false }` leaves the
  * mark off (feed, chats, calls, Rooms, camera, sign-in screens that show their own). */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { rf, rp, rs, SPACING } from '../../utils/responsive';
+import { rp, rs, SPACING } from '../../utils/responsive';
 import Svg, { Circle, Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import T from '../../utils/theme';
+import Wordmark from './Wordmark';
 
 const CORAL = '#FF634A';
 
@@ -73,12 +74,11 @@ const CoralBackdrop = React.memo(function CoralBackdrop({ style }) {
 
 export default CoralBackdrop;
 
-/** The coral "● ANONIXX" mark, as on the sign-in screen and the website. */
+/** The Anonixx wordmark, as on the sign-in screen and the website. */
 export function BrandMark({ style }) {
   return (
     <View style={[bm.row, style]} accessibilityRole="header" accessibilityLabel="Anonixx">
-      <View style={bm.dot} />
-      <Text style={bm.text}>ANONIXX</Text>
+      <Wordmark height={rs(15)} />
     </View>
   );
 }
@@ -121,9 +121,4 @@ export function withBackdrop(Screen, { brand = true } = {}) {
 
 const bm = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: rp(8), paddingHorizontal: SPACING.md + rp(2), paddingTop: rp(4), height: rs(32) },
-  dot: {
-    width: rs(8), height: rs(8), borderRadius: rs(4), backgroundColor: T.primary,
-    shadowColor: T.primary, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.8, shadowRadius: rs(6), elevation: 4,
-  },
-  text: { fontSize: rf(11), fontFamily: 'DMSans-Bold', color: T.primary, letterSpacing: rs(3), opacity: 0.85 },
 });

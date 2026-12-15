@@ -69,7 +69,8 @@
 }
 .adm-sidehead { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 18px; flex: none; }
 .adm-brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; letter-spacing: -0.01em; }
-.adm-brand .mark { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: var(--rose); color: #fff; font-size: 17px; flex: none; }
+.adm-brand .mark { width: 34px; height: 34px; border-radius: 11px; flex: none; }
+.adm-brand svg { display: block; }
 .adm-sidenav { padding: 4px 12px; flex: 1; }
 .adm-grouptitle { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); padding: 14px 10px 6px; white-space: nowrap; }
 .adm-sidenav a { display: flex; align-items: center; gap: 12px; padding: 10px; margin-bottom: 2px; border-radius: 12px; color: var(--muted); font-size: 14.5px; font-weight: 600; white-space: nowrap; position: relative; }

@@ -52,6 +52,7 @@ import { CARD_INTENTS, CARD_FONT_STYLES, DROP_THEMES } from '../../components/dr
 import VideoOverlays from '../../components/common/VideoOverlays';
 import { isTimed } from '../../utils/videoEdit';
 import InlineMoreText from '../../components/common/InlineMoreText';
+import Wordmark from '../../components/common/Wordmark';
 import { AudioWall, SpikyWave } from '../../components/feed/AudioWall';
 import { bestMoment } from '../../utils/doodleWall';
 import { File, Paths } from 'expo-file-system';
@@ -2123,7 +2124,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
 
       {/* Solid header panel from the status bar to the icon row. */}
       <View style={[sw.header, { paddingTop: insets.top + rp(8) }]} pointerEvents="box-none">
-        <Text style={sw.headerLogo}>anonixx</Text>
+        <Wordmark height={rs(19)} />
         <View style={sw.headerRight}>
           {isAuthenticated && user?.feed_location_scope && user.feed_location_scope !== 'off' && (
             <View style={sw.locationPill}>
@@ -2398,7 +2399,6 @@ const sw = StyleSheet.create({
     marginTop: rp(10), color: '#fff', fontSize: rf(15), fontWeight: '700',
     textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6,
   },
-  headerLogo: { fontFamily: 'PlayfairDisplay-Italic', fontSize: rf(19), color: THEME.primary, letterSpacing: 0.3 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: rp(10) },
   headerBtn: {
     width: rs(34), height: rs(34), borderRadius: rs(17), backgroundColor: 'rgba(0,0,0,0.35)',

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { METHOD_LABEL, usd, type Payment } from "@/lib/adsManager";
 import "@/app/adsmanager.css";
+import { Wordmark } from "@/components/Wordmark";
 
 type Receipt = Payment & {
   receipt_ref: string | null; campaign: string; views: number | null; billed_to: string | null; email: string | null; bank_details: string | null;
@@ -23,7 +24,7 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
   return (
     <main className="am-receipt">
       <header>
-        <b className="wordmark">anonixx</b>
+        <span className="wordmark"><Wordmark height={20} ink="currentColor" /></span>
         <span>{paid ? "Receipt" : "Invoice"}</span>
       </header>
       <dl>

@@ -4,6 +4,7 @@ Newest first. Each one: what, why, and what it means for building. Don't reopen 
 
 | Date | Decision | Why | So when building |
 | --- | --- | --- | --- |
+| 2026-12-15 | New logo: lowercase "anonixx" wordmark (founder's open n, coral i-dot) and a coral padlock "a" icon | The old serif A was a placeholder with no idea in it; the keyhole says secret at any size | Use the Wordmark components and icon files; keep coral to the i-dot (never colour the xx) |
 | 2026-12-14 | Official socials are posted by hand from the share sheet (Share as video) for now; no admin auto-post button; the super admin gets watermarked Share as video / photos. Audio walls and share videos have no stars | Free, works on WhatsApp too, and shows which platform brings visitors first | Build the one-tap admin post only when posting more than ~5 drops a day |
 | 2026-12-13 | Every audio drop gets its own doodle wall (explicit doodles only on mature drops) and a thin spiky wave that follows the real voice | Grabs attention and kills boredom while listening | Keep explicit doodles off anything guests, Google or the store app can see |
 | 2026-12-13 | Caption first line is big, the rest normal, on every drop. Media sizes are 17 px over 15 px | 20 px covered the photo or video | Keep the first line bigger but small enough to leave the media clear |

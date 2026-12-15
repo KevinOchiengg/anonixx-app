@@ -14,8 +14,7 @@ Think of Anonixx as a shop: the website and app are the shop windows, the API is
 
 | Service | Used for |
 | --- | --- |
-| Vercel | Hosts the website |
-| Render | Hosts the API (it sleeps when idle) |
+| Render | Hosts the website and the API (the API sleeps when idle). Vercel is no longer used |
 | MongoDB Atlas | Database `anonixx` (the old `anonispill` database is kept as a backup) |
 | Cloudflare R2 | Photos, videos, audio |
 | Cloudflare Stream | Some video drops |
@@ -59,6 +58,15 @@ Every router is registered in `Backend/app/main.py`.
 
 | What | How |
 | --- | --- |
-| Website and API | `git push` to `main`. Vercel and Render build on their own |
+| Website and API | `git push` to `main`. Render builds both on its own |
 | App | Build a new APK with EAS. App changes reach phones only after a new build |
-| Secrets | Set in Vercel / Render settings, never in code or chat |
+| Secrets | Set in Render settings, never in code or chat |
+
+## Claude tools
+
+| Tool | Used for |
+| --- | --- |
+| Instagram Agent Skill (`/ig-reel`, `/ig-caption`, `/ig-plan`, `/ig-viral`, ...) | Reel scripts, captions and the weekly plan for posting by hand. It never posts. Keep 18+ out and follow the brand voice |
+| Last 30 Days (`/last30days`) | What people say this month on Reddit, TikTok, YouTube and X, for drop and post ideas |
+| Impeccable (`/impeccable`) | Design checks on every screen Claude edits |
+| Playwright MCP | Claude opens anonixx.com in a real browser to test flows |

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import "@/app/auth.css";
 import { ArrowLeft, CircleCheck, Eye, EyeOff, Gift, KeyRound, Lock, Mail, User } from "lucide-react";
+import { Wordmark } from "./Wordmark";
 
 /** Web auth screen building blocks, matching the app's login and signup. */
 
@@ -42,7 +43,7 @@ export function AuthShell({ children, scroll = false, embedded = false }: { chil
             <button type="button" className="au-back" onClick={back} aria-label="Back"><IcBack /></button>
           </div>
         )}
-        <Link href="/" className="au-brand" aria-label="Anonixx home"><i /><b>ANONIXX</b></Link>
+        <Link href="/" className="au-brand" aria-label="Anonixx home"><Wordmark height={18} /></Link>
         <div className="au-body">{children}</div>
       </div>
     </main>

@@ -13,6 +13,7 @@ import {
   rs, rf, rp, rh, SPACING, FONT, RADIUS, HIT_SLOP, BUTTON_HEIGHT,
 } from '../../utils/responsive';
 import T from '../../utils/theme';
+import Wordmark from '../../components/common/Wordmark';
 
 const STARS = Array.from({ length: 30 }, (_, i) => ({
   id:      i,
@@ -162,8 +163,7 @@ export default function ForgotPasswordScreen({ navigation }) {
         >
           {/* Brand */}
           <View style={styles.brandMark}>
-            <View style={styles.brandDot} />
-            <Text style={styles.brandText}>ANONIXX</Text>
+            <Wordmark height={rs(18)} />
           </View>
 
           {/* ── Step 1: Email ── */}
@@ -347,15 +347,6 @@ const styles = StyleSheet.create({
     alignItems:    'center',
     gap:           SPACING.sm,
     marginBottom:  SPACING.xl,
-  },
-  brandDot: {
-    width: rs(8), height: rs(8), borderRadius: rs(4),
-    backgroundColor: T.primary,
-    shadowColor: T.primary, shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8, shadowRadius: rs(6), elevation: 4,
-  },
-  brandText: {
-    fontSize: rf(11), fontWeight: '800', color: T.primary, letterSpacing: rs(3), opacity: 0.8,
   },
   title: {
     fontSize:      FONT.hero,

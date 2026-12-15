@@ -41,8 +41,7 @@
 .au-back svg { width: 22px; height: 22px; }
 
 .au-brand { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; text-decoration: none; }
-.au-brand i { width: 8px; height: 8px; border-radius: 50%; background: var(--au-primary); box-shadow: 0 0 10px var(--au-primary); }
-.au-brand b { font-size: 11px; font-weight: 800; letter-spacing: 3px; color: var(--au-primary); opacity: 0.8; }
+.au-brand svg { display: block; }
 
 .au-body { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 32px 0 8px; animation: au-in 0.6s 0.15s both cubic-bezier(0.2, 0.8, 0.2, 1); }
 .au.scroll .au-body { justify-content: flex-start; }

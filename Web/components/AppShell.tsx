@@ -4,10 +4,11 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import BottomNav from "./BottomNav";
 import { ArrowLeft } from "lucide-react";
+import { Wordmark } from "./Wordmark";
 
-/** The coral "● ANONIXX" mark, as on sign-in and in the app. */
+/** The Anonixx wordmark at the top of pages, as on sign-in and in the app. */
 export function BrandMark() {
-  return <Link href="/" className="brand-row" aria-label="Anonixx home"><i /><b>ANONIXX</b></Link>;
+  return <Link href="/" className="brand-row" aria-label="Anonixx home"><Wordmark height={15} /></Link>;
 }
 
 export default function AppShell({
