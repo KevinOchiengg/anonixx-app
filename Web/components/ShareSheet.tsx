@@ -1,7 +1,8 @@
 "use client";
 // WhatsApp first: where most shares go. Every link is tagged and carries the sharer's invite code.
 import { useEffect, useState } from "react";
-import { AtSign, Film, ImageIcon, Link2, MessageCircle, Send, Share2 } from "lucide-react";
+import { Film, ImageIcon, Link2, Share2 } from "lucide-react";
+import { TelegramLogo, WhatsAppLogo, XLogo } from "./BrandLogos";
 import Sheet from "./Sheet";
 import { api } from "@/lib/api";
 import { dropShareUrl, myInviteCode, shareTarget, type ShareMedium } from "@/lib/shareLink";
@@ -22,9 +23,9 @@ export default function ShareSheet({ dropId, uid, video, file, onClose, onCopied
 
   const counted = () => { api(`/drops/${dropId}/share`, { method: "POST" }).catch(() => {}); };
   const url = (m: ShareMedium) => dropShareUrl(dropId, m, code);
-  const out = (m: "whatsapp" | "telegram" | "x", label: string, Icon: typeof Send) => (
+  const out = (m: "whatsapp" | "telegram" | "x", label: string, Logo: typeof XLogo) => (
     <a className="opt-row" href={shareTarget(m, url(m))} target="_blank" rel="noopener noreferrer" onClick={() => { counted(); onClose(); }}>
-      <span className="pm-ic"><Icon aria-hidden /></span>{label}
+      <span className={`pm-ic pm-brand pm-${m}`}><Logo /></span>{label}
     </a>
   );
 
@@ -87,9 +88,9 @@ export default function ShareSheet({ dropId, uid, video, file, onClose, onCopied
           </button>
         ) : null}
         {videoError ? <p className="small err" role="alert">{videoError}</p> : null}
-        {out("whatsapp", "WhatsApp", MessageCircle)}
-        {out("telegram", "Telegram", Send)}
-        {out("x", "X", AtSign)}
+        {out("whatsapp", "WhatsApp", WhatsAppLogo)}
+        {out("telegram", "Telegram", TelegramLogo)}
+        {out("x", "X", XLogo)}
         <button type="button" className="opt-row" onClick={copy}><span className="pm-ic"><Link2 aria-hidden /></span>Copy link</button>
         {native ? <button type="button" className="opt-row" onClick={more}><span className="pm-ic"><Share2 aria-hidden /></span>More</button> : null}
       </div>

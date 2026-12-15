@@ -672,6 +672,10 @@
 .post-menu .opt-row svg { width: 18px; height: 18px; }
 .post-menu .pm-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; flex: none; background: rgba(255, 99, 74, 0.12); color: var(--rose); }
 .post-menu .pm-danger { color: var(--danger, #ef4444); }
+.post-menu .pm-brand { color: #fff; }
+.post-menu .pm-whatsapp { background: #25D366; }
+.post-menu .pm-telegram { background: #26A5E4; }
+.post-menu .pm-x { background: #000; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
 .post-menu .pm-danger .pm-ic { background: rgba(239, 68, 68, 0.12); color: var(--danger, #ef4444); }
 .post-menu .pm-chips { margin-left: auto; display: flex; gap: 6px; }
 .post-menu .pm-chips button { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
