@@ -35,7 +35,7 @@ import PostMenuSheet from '../../components/feed/PostMenuSheet';
 import MediaMark from '../../components/feed/MediaMark';
 import { ActionBtn, AnimatedActionBtn, RAIL_TINTS, RailIcon, fadeRail, railOpacity } from '../../components/feed/RailButtons';
 import { useLiveCount } from '../../utils/liveCount';
-import { QUICK_WHATSAPP, dropShareUrl, myInviteCode, rememberInvite } from '../../utils/shareLink';
+import { QUICK_WHATSAPP, dropShareUrl, myInviteCode, rememberInvite, socialCaption } from '../../utils/shareLink';
 import WhatsAppIcon from '../../components/feed/WhatsAppIcon';
 import { HeartBursts, useDoubleTapLike } from '../../components/feed/DoubleTapLike';
 import { useAuth } from '../../context/AuthContext';
@@ -115,6 +115,11 @@ const sharePost = async (p) => {
 };
 
 // A voice drop as a short video (wall, moving wave, caption) for TikTok, Instagram and Status.
+// Instagram and TikTok can't take a caption from another app, so a ready one goes on the clipboard.
+const copyCaption = async (p) => {
+  try { await Clipboard.setStringAsync(socialCaption(p)); return true; } catch { return false; }
+};
+
 const shareVoiceVideo = async (p, toast) => {
   toast({ type: 'info', message: 'Making your video…' });
   try {
@@ -124,6 +129,7 @@ const shareVoiceVideo = async (p, toast) => {
     const dest = new File(Paths.cache, `anonixx-${p.id}.mp4`);
     if (dest.exists) dest.delete();
     const file = await File.downloadFileAsync(url, dest);
+    if (await copyCaption(p)) toast({ type: 'success', message: 'Caption copied. Paste it in Instagram.' });
     await Sharing.shareAsync(file.uri, { mimeType: 'video/mp4', dialogTitle: 'Share' });
     signal(p.id, 'share');
   } catch {
@@ -138,6 +144,7 @@ const shareDropFile = async (p, toast) => {
   try {
     const r = await apiFetch(`/drops/${p.id}/share-file`, { method: 'POST' });
     if (!r.ok || !r.data?.urls?.length) throw new Error('share-file');
+    if (await copyCaption(p)) toast({ type: 'success', message: 'Caption copied. Paste it in Instagram.' });
     for (const [i, url] of r.data.urls.entries()) {
       const dest = new File(Paths.cache, `anonixx-${p.id}-${i}.${video ? 'mp4' : 'jpg'}`);
       if (dest.exists) dest.delete();

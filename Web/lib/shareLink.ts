@@ -55,3 +55,11 @@ export function storedInvite(): string {
   } catch { /* ignore */ }
   return "";
 }
+
+/** A ready caption for posting a drop's video or photos on Instagram or TikTok (they can't be pre-filled). */
+export function socialCaption(p: { content?: string | null; sensitivity?: string | null; kind?: string | null }): string {
+  const first = (p.content || "").split("\n").map((l) => l.trim()).find(Boolean) || "";
+  const safe = p.sensitivity !== "mature" && p.kind !== "hookup";
+  const line = safe && first ? (first.length > 110 ? `${first.slice(0, 107).trimEnd()}…` : first) : "Some things only get said anonymously.";
+  return [line, "Anonymous confessions, no name, no face. Say yours on Anonixx.", "#confessions #anonymous #unsent #latenightthoughts"].join("\n\n");
+}

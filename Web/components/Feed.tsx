@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { dropShareUrl, myInviteCode, shareTarget } from "@/lib/shareLink";
+import { dropShareUrl, myInviteCode, shareTarget, socialCaption } from "@/lib/shareLink";
 import { api, API_URL, getDeviceId, getToken, loadMoreClient, placeHeaders, type FeedAd, type Post } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import Slide from "./Slide";
@@ -824,7 +824,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
         {profileFor ? <AuthorSheet post={profileFor} onClose={() => setProfileFor(null)} onLinkUp={knockIn} /> : null}
         {knockUi}
         {shareFor ? (
-          <ShareSheet dropId={shareFor.id} uid={user?.id} video={shareFor.media_type === "voice" && !!shareFor.audio_url} file={user?.is_super_admin && shareFor.social_share ? (shareFor.media_type === "video" ? "video" : "photo") : undefined} onClose={() => setShareFor(null)} onCopied={() => flash("Link copied.")} />
+          <ShareSheet dropId={shareFor.id} uid={user?.id} video={shareFor.media_type === "voice" && !!shareFor.audio_url} file={user?.is_super_admin && shareFor.social_share ? (shareFor.media_type === "video" ? "video" : "photo") : undefined} caption={socialCaption(shareFor)} onClose={() => setShareFor(null)} onCopied={(note) => flash(note || "Link copied.")} />
         ) : null}
         {reportFor ? (
           <ReportSheet

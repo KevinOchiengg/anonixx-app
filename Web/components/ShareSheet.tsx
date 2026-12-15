@@ -7,8 +7,8 @@ import Sheet from "./Sheet";
 import { api } from "@/lib/api";
 import { dropShareUrl, myInviteCode, shareTarget, type ShareMedium } from "@/lib/shareLink";
 
-export default function ShareSheet({ dropId, uid, video, file, onClose, onCopied }: {
-  dropId: string; uid?: string; video?: boolean; file?: "video" | "photo"; onClose: () => void; onCopied: () => void;
+export default function ShareSheet({ dropId, uid, video, file, caption, onClose, onCopied }: {
+  dropId: string; uid?: string; video?: boolean; file?: "video" | "photo"; caption?: string; onClose: () => void; onCopied: (note?: string) => void;
 }) {
   const [making, setMaking] = useState(false);
   const [videoError, setVideoError] = useState("");
@@ -59,6 +59,8 @@ export default function ShareSheet({ dropId, uid, video, file, onClose, onCopied
   // A voice drop as a short video (wall, moving wave, caption); for the super admin, a video or photo
   // drop with its caption and an anonixx.com watermark. Ready for TikTok, Instagram and Status.
   async function shareVideo() {
+    // Copied while the tap still counts as a user gesture; Instagram and TikTok can't take a caption from another app.
+    const captionCopied = caption ? navigator.clipboard?.writeText(caption).then(() => true, () => false) : Promise.resolve(false);
     setMaking(true);
     setVideoError("");
     try {
@@ -70,6 +72,7 @@ export default function ShareSheet({ dropId, uid, video, file, onClose, onCopied
         await sendFiles([src], "video/mp4", "mp4");
       }
       counted();
+      if (await captionCopied) onCopied("Caption copied. Paste it in Instagram.");
       onClose();
     } catch {
       setVideoError(file === "photo" ? "Couldn't make the photos. Try again." : "Couldn't make the video. Try again.");

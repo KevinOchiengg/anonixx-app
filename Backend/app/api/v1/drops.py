@@ -2352,7 +2352,7 @@ async def batch_format_drops(drops: list, current_user_id: Optional[str], db) ->
             "audio_url":        drop.get("media_url") if drop.get("media_type") == "voice" else None,
             "audio_envelope":   drop.get("audio_envelope") or None if drop.get("media_type") == "voice" else None,
             "audio_captions":   drop.get("audio_captions") or None if drop.get("media_type") == "voice" else None,
-            "audiogram_url":    drop.get("audiogram_url") if drop.get("media_type") == "voice" else None,
+            "audiogram_url":    drop.get("audiogram_hd_url") if drop.get("media_type") == "voice" else None,
             "social_share":     share_file_ok(drop),
             "image_url":        drop.get("image_url"),
             # Multi-image posts: the photos in order.
