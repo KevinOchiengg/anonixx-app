@@ -12,7 +12,7 @@ from bson import ObjectId
 
 from app.services.audiogram import ASSETS, _EMOJI, _esc
 from app.utils import r2_storage
-from app.utils.audio_extract import _ffmpeg
+from app.utils.audio_extract import _ffmpeg, heavy_slot
 from app.utils.content_mode import REVIEW_SAFE, needs_media_review, socials_safe
 
 log = logging.getLogger(__name__)
@@ -63,15 +63,16 @@ def _filter(cap_file: Optional[str], size: tuple[int, int, int]) -> str:
 
 
 async def _ffmpeg_run(args: list[str]) -> bool:
-    proc = await asyncio.create_subprocess_exec(
-        _ffmpeg(), "-hide_banner", "-nostdin", "-y", *args,
-        stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
-    )
-    try:
-        _, err = await asyncio.wait_for(proc.communicate(), TIMEOUT)
-    except asyncio.TimeoutError:
-        proc.kill()
-        return False
+    async with heavy_slot:
+        proc = await asyncio.create_subprocess_exec(
+            _ffmpeg(), "-hide_banner", "-nostdin", "-y", *args,
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
+        )
+        try:
+            _, err = await asyncio.wait_for(proc.communicate(), TIMEOUT)
+        except asyncio.TimeoutError:
+            proc.kill()
+            return False
     if proc.returncode != 0:
         log.warning("Share file ffmpeg failed: %s", err.decode("utf-8", "ignore")[-600:])
         return False

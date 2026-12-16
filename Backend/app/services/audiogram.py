@@ -13,7 +13,7 @@ from typing import Optional
 from bson import ObjectId
 
 from app.utils import r2_storage
-from app.utils.audio_extract import _ffmpeg
+from app.utils.audio_extract import _ffmpeg, heavy_slot
 
 log = logging.getLogger(__name__)
 
@@ -63,6 +63,11 @@ async def _render(drop: dict, out: str, work: str) -> bool:
         + f"drawtext=fontfile='{bold}':text='Listen on anonixx.com':expansion=none:fontsize=48:fontcolor=0xFFFFFFB3:x=(w-tw)/2:y=1740,"
         f"scale={OUT_SIZE}[v]"
     )
+    async with heavy_slot:
+        return await _encode(drop, graph, out)
+
+
+async def _encode(drop: dict, graph: str, out: str) -> bool:
     proc = await asyncio.create_subprocess_exec(
         _ffmpeg(), "-hide_banner", "-nostdin", "-y", "-filter_threads", "1",
         "-loop", "1", "-framerate", str(FPS), "-i", str(_background(str(drop["_id"]))),

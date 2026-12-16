@@ -15,6 +15,10 @@ class ExtractError(Exception):
     pass
 
 
+# Video encodes on the server take turns: the API runs with 512 MB, and two at once can run it out of memory.
+heavy_slot = asyncio.Semaphore(1)
+
+
 def _ffmpeg() -> str:
     try:
         import imageio_ffmpeg

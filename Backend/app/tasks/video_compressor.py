@@ -20,7 +20,7 @@ import httpx
 
 from app.config import settings
 from app.utils import r2_storage
-from app.utils.audio_extract import _ffmpeg
+from app.utils.audio_extract import _ffmpeg, heavy_slot
 
 log = logging.getLogger(__name__)
 
@@ -40,16 +40,17 @@ _task: asyncio.Task | None = None
 
 
 async def _run(*args: str, timeout: int, cwd: str | None = None) -> tuple[int, str]:
-    proc = await asyncio.create_subprocess_exec(
-        _ffmpeg(), "-hide_banner", "-nostdin", *args,
-        stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE, cwd=cwd,
-    )
-    try:
-        _, err = await asyncio.wait_for(proc.communicate(), timeout)
-    except asyncio.TimeoutError:
-        proc.kill()
-        return -1, "timeout"
-    return proc.returncode, err.decode("utf-8", "ignore")
+    async with heavy_slot:
+        proc = await asyncio.create_subprocess_exec(
+            _ffmpeg(), "-hide_banner", "-nostdin", *args,
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE, cwd=cwd,
+        )
+        try:
+            _, err = await asyncio.wait_for(proc.communicate(), timeout)
+        except asyncio.TimeoutError:
+            proc.kill()
+            return -1, "timeout"
+        return proc.returncode, err.decode("utf-8", "ignore")
 
 
 async def probe(path: str) -> tuple[float, int]:
@@ -94,7 +95,7 @@ async def _compress_one(db, url: str) -> str:
             return "failed"
         code, _ = await _run(
             "-y", "-threads", "1", "-i", src, "-map", "0:v:0", "-map", "0:a:0?",
-            "-vf", _SCALE, "-c:v", "libx264", "-preset", "fast", "-crf", "22",
+            "-vf", _SCALE, "-c:v", "libx264", "-threads", "2", "-preset", "fast", "-crf", "22",
             "-maxrate", "4M", "-bufsize", "8M", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out,
             timeout=ENCODE_TIMEOUT,
