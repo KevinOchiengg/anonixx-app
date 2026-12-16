@@ -9,6 +9,7 @@ from app.services import caption_intel as engine
 log = logging.getLogger(__name__)
 
 CHECK_EVERY = 120
+KEY_REJECTED_PAUSE = 6 * 3600
 BATCH = 3
 STARTUP_DELAY = 240   # after the video job's start, so the two don't start ffmpeg together
 
@@ -31,8 +32,12 @@ async def _loop():
                         log.info("AI caption %s: %s", d["_id"], outcome)
         except asyncio.CancelledError:
             raise
+        except engine.EngineUnavailable as e:
+            log.warning("AI captions paused for 6 hours: %s.", e or "the Anthropic key is missing")
+            await asyncio.sleep(KEY_REJECTED_PAUSE)
+            continue
         except Exception as e:
-            log.warning("AI captioner failed: %s", e)
+            log.warning("AI captioner failed: %r", e)
         await asyncio.sleep(CHECK_EVERY)
 
 

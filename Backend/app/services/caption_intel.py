@@ -268,7 +268,11 @@ async def _call(images: list[tuple[float, bytes]], text: str, offer_ids: list[st
             **extra,
         )
     except anthropic.AuthenticationError as e:
-        raise EngineUnavailable() from e
+        raise EngineUnavailable("Anthropic rejected ANTHROPIC_API_KEY") from e
+    except anthropic.BadRequestError as e:
+        if "credit balance" in str(e).lower():
+            raise EngineUnavailable("the Anthropic account is out of credit") from e
+        raise EngineFailed(f"The caption service didn't answer: {e}") from e
     except (anthropic.RateLimitError, anthropic.APIConnectionError, anthropic.APIStatusError) as e:
         raise EngineFailed(f"The caption service didn't answer: {e}") from e
     if response.stop_reason == "refusal":
