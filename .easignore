@@ -1,4 +1,26 @@
-Backend/
+# What EAS leaves out when it uploads the app for an Android build.
+# EAS reads this instead of .gitignore, so anything heavy must be listed here.
 .git/
+**/node_modules/
+
+# Not part of the app
+Backend/
+Web/
+Ops/
+reports/
+handbook/
+.claude/
 *.md
 *.code-workspace
+
+# Local build output (EAS builds from source)
+Frontend/.expo/
+Frontend/dist/
+Frontend/web-build/
+Frontend/android/.gradle/
+Frontend/android/build/
+Frontend/android/app/build/
+Frontend/android/app/.cxx/
+*.apk
+*.aab
+*.log
