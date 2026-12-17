@@ -18,7 +18,7 @@ const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 // Drops queued in the Post Studio, waiting for their time. `refresh` bumps when a new one is added.
-export default function ScheduledDrops({ refresh }: { refresh: number }) {
+export default function ScheduledDrops({ refresh, empty, bare }: { refresh: number; empty?: string; bare?: boolean }) {
   const [items, setItems] = useState<{ upcoming: Item[]; recent: Item[] } | null>(null);
   const [busy, setBusy] = useState("");
   const [moving, setMoving] = useState<{ id: string; at: string } | null>(null);
@@ -35,12 +35,14 @@ export default function ScheduledDrops({ refresh }: { refresh: number }) {
     try { await run(); setMoving(null); await load(); } catch (e) { setError((e as Error).message); } finally { setBusy(""); }
   }
 
-  if (!items || (!items.upcoming.length && !items.recent.some((r) => r.status === "failed"))) return error ? <p className="ps-sched-err">{error}</p> : null;
+  if (!items || (!items.upcoming.length && !items.recent.some((r) => r.status === "failed"))) {
+    return error ? <p className="ps-sched-err">{error}</p> : empty ? <p className="st-hint">{empty}</p> : null;
+  }
   const failed = items.recent.filter((r) => r.status === "failed");
 
   return (
     <section className="ps-sec ps-sched">
-      <h3>Coming up <em>{items.upcoming.length}</em></h3>
+      {bare ? null : <h3>Coming up <em>{items.upcoming.length}</em></h3>}
       {error ? <p className="ps-sched-err">{error}</p> : null}
       {[...items.upcoming, ...failed].map((s) => (
         <div key={s.id} className={`ps-sched-row${s.status === "failed" ? " bad" : ""}`}>

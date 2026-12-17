@@ -26,6 +26,7 @@ import "../../../app/videooverlay.css";
 import "../../../app/studio.css";
 
 type Done = { id?: string; scheduledFor?: string; finishing?: boolean; offer?: boolean };
+export type Issue = { field: string; msg: string };
 
 // Size and length of a picked file. Some recordings report no length until seeked.
 function probe(file: File, kind: "video" | "image"): Promise<{ duration: number; w: number; h: number; url: string }> {
@@ -64,6 +65,7 @@ export default function Studio() {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [published, setPublished] = useState<Done | null>(null);
+  const [showIssues, setShowIssues] = useState(false);
   const [schedRefresh, setSchedRefresh] = useState(0);
   const [copied, setCopied] = useState(false);
   const [topicNote, setTopicNote] = useState("");
@@ -99,10 +101,10 @@ export default function Studio() {
 
   const total = clipLength(s.clip);
 
-  async function intake(list: File[]) {
+  async function intake(list: File[], as: Format = s.format) {
     setError("");
     if (!list.length) return;
-    const kind = s.format === "photo" ? "image" : "video";
+    const kind = as === "photo" ? "image" : "video";
     const files = list.filter((f) => (kind === "video" ? f.type.startsWith("video/") || isVideoFile(f) : f.type.startsWith("image/")));
     if (!files.length) return setError(kind === "video" ? "Those aren't videos." : "Those aren't photos.");
     const cap = kind === "video" ? MAX_VIDEO_MB : MAX_PHOTO_MB;
@@ -142,6 +144,22 @@ export default function Studio() {
     setError("");
   }
 
+  function pickFormat(f: Format) {
+    chooseFormat(f);
+    if (f !== "video" && f !== "photo") return setStep("post");
+    const el = fileRef.current;
+    if (!el) return;
+    el.accept = f === "photo" ? "image/*" : "video/*";
+    el.multiple = f === "photo";
+    el.click();
+  }
+
+  function dropFiles(list: File[]) {
+    const as: Format = list.length && list.every((f) => f.type.startsWith("image/")) ? "photo" : "video";
+    chooseFormat(as);
+    void intake(list, as);
+  }
+
   async function loadDraft(id: string) {
     setBusy("Opening draft…");
     try {
@@ -165,14 +183,19 @@ export default function Studio() {
   const opts = s.options.map((o) => o.trim()).filter(Boolean);
   const pollMode = s.pollMode || "none";
   const pollPics = pollMode === "none" ? [] : (s.pollPics || []).filter(Boolean).slice(0, pollMode === "two" ? 2 : 1);
+  const picNames = s.options.slice(0, 2).map((o) => o.trim());
   const blocker =
     s.format === "video" ? (!s.clip ? "Add a video." : total < 1 ? "The video must be at least a second long." : total > MAX_CLIP_SECONDS + 0.5 ? "Trim the video to 3 minutes or less." : "")
     : s.format === "photo" ? (s.photos.length ? "" : "Add a photo.")
-    : s.format === "text" ? (s.text.trim() ? "" : "Write something to post.")
-    : s.format === "voice" ? (voiceFile ? "" : "Add an audio file.")
-    : !s.question.trim() ? "Ask a question." : opts.length < 2 ? "Add at least two options."
-    : pollMode === "two" && pollPics.length < 2 ? "Add both photos."
-    : pollMode === "one" && !pollPics.length ? "Add the photo." : "";
+    : "";
+  const pollIssue: Issue | null = s.format !== "poll" ? null
+    : !s.question.trim() ? { field: "question", msg: "Ask a question." }
+    : pollMode === "two" && pollPics.length < 2 ? { field: "pics", msg: "Add both photos." }
+    : pollMode === "one" && !pollPics.length ? { field: "pics", msg: "Add the photo." }
+    : pollMode !== "none" && !picNames[0] ? { field: "name0", msg: "Name the left side so votes make sense." }
+    : pollMode !== "none" && !picNames[1] ? { field: "name1", msg: "Name the right side so votes make sense." }
+    : opts.length < 2 ? { field: "options", msg: "Add at least two options." }
+    : null;
   const laterBad = s.laterAt && new Date(s.laterAt).getTime() < Date.now() + 60000 ? "Pick a time at least a minute from now." : "";
   const isOffer = isSuper && s.offer.on && (s.format === "video" || s.format === "photo");
   const offerBad = !isOffer ? ""
@@ -234,9 +257,21 @@ export default function Studio() {
     setPublished({ offer: true, ...(at ? { scheduledFor: at } : {}) });
   }
 
+  const issue: Issue | null = blocker ? { field: "media", msg: blocker }
+    : s.format === "text" && !s.text.trim() ? { field: "text", msg: "Write something to post." }
+    : s.format === "voice" && !voiceFile ? { field: "voice", msg: "Add an audio file." }
+    : pollIssue
+    || (offerBad ? { field: "offer", msg: offerBad } : laterBad ? { field: "later", msg: laterBad } : null);
+
   async function publish() {
-    const problem = blocker || laterBad || offerBad;
-    if (problem) return setError(problem);
+    if (issue) {
+      setError(issue.msg);
+      setShowIssues(true);
+      const el = document.querySelector<HTMLElement>(`[data-field="${issue.field}"]`);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.querySelector<HTMLElement>("input:not([type=file]), textarea")?.focus({ preventScroll: true });
+      return;
+    }
     setError("");
     const at = s.laterAt ? new Date(s.laterAt).toISOString() : null;
     if (isOffer) {
@@ -301,7 +336,7 @@ export default function Studio() {
         font_style: "classic",
         ...(topicNote ? { tags: [topicNote] } : {}),
         sensitivity: s.mature ? "mature" : "general",
-        publisher_opt_in: s.share,
+        publisher_opt_in: s.share && !s.mature,
         ...(s.format === "video" && s.guestPreview ? { guest_preview: true } : {}),
         ...(s.sound && s.format !== "voice" ? {
           sound_id: s.sound.id, sound_auto: s.sound.auto, sound_start: s.sound.start, sound_volume: s.sound.volume,
@@ -340,7 +375,7 @@ export default function Studio() {
   function reset() {
     s.media.forEach((m) => { if (m.url.startsWith("blob:")) URL.revokeObjectURL(m.url); });
     setS(blank(s.format));
-    setStep("pick"); setDraftId(null); setVoiceFile(null); setPublished(null); setError(""); setCopied(false);
+    setStep("pick"); setDraftId(null); setVoiceFile(null); setPublished(null); setError(""); setCopied(false); setShowIssues(false);
   }
 
   function back() {
@@ -429,25 +464,28 @@ export default function Studio() {
     );
   }
 
-  const title = step === "pick" ? "Post a drop" : step === "edit" ? "Edit" : "Post";
-  const nextLabel = step === "edit" ? "Next" : s.laterAt ? "Schedule" : isOffer ? "Run offer" : "Post";
+  const postLabel = s.laterAt ? "Schedule" : isOffer ? "Run offer" : "Post";
 
   return (
     <div className={`st st-${step}`}>
       <header className="st-top">
         {step !== "pick" ? <button type="button" className="st-round" onClick={back} aria-label="Back"><ArrowLeft size={20} strokeWidth={2} /></button> : null}
-        <div className="st-title">
-          <h2>{title}</h2>
-          {step === "pick" ? <p>Free, no coins. Shows in the feed as Anonixx.</p> : null}
-        </div>
-        {step !== "pick" ? (
-          <>
-            <button type="button" className="st-btn ghost" disabled={!!busy} onClick={keep}>{saved ? "Saved" : "Save draft"}</button>
-            <button type="button" className="st-btn primary" disabled={!!busy || (step === "post" && !!(blocker || laterBad || offerBad))}
-              onClick={() => (step === "edit" ? (blocker ? setError(blocker) : (setError(""), setStep("post"))) : publish())}>
-              {busy && step === "post" ? "Working…" : nextLabel}
-            </button>
-          </>
+        {step === "pick" ? (
+          <div className="st-title">
+            <h2>Post a drop</h2>
+            <p>Shows in the feed as Anonixx.</p>
+          </div>
+        ) : (
+          <ol className="st-steps" aria-label="Steps">
+            <li aria-current={step === "edit" ? "step" : undefined}>Make</li>
+            <li className="bar" aria-hidden />
+            <li aria-current={step === "post" ? "step" : undefined}>Post</li>
+          </ol>
+        )}
+        {step !== "pick" ? <button type="button" className="st-btn ghost" disabled={!!busy} onClick={keep}>{saved ? "Saved" : "Save draft"}</button> : null}
+        {step === "edit" ? (
+          <button type="button" className="st-btn primary" disabled={!!busy}
+            onClick={() => (blocker ? setError(blocker) : (setError(""), setStep("post")))}>Next</button>
         ) : null}
       </header>
 
@@ -479,11 +517,8 @@ export default function Studio() {
 
       {step === "pick" ? (
         <PickStep
-          format={s.format}
-          onFormat={chooseFormat}
-          onFiles={intake}
-          onBrowse={() => fileRef.current?.click()}
-          onStart={() => setStep("post")}
+          onPick={pickFormat}
+          onFiles={dropFiles}
           onDraft={loadDraft}
           onFolder={openFolder}
           folderNote={canWatch ? (
@@ -498,7 +533,13 @@ export default function Studio() {
           ? <PhotoEdit s={s} set={set} onAdd={() => fileRef.current?.click()} />
           : <EditStep s={s} set={set} onError={setError} />
       ) : (
-        <PostStep s={s} set={set} isSuper={isSuper} offerMeta={offerMeta} voiceFile={voiceFile} onVoiceFile={setVoiceFile} bestTimes={bestTimes} topicNote={topicNote} render={render} onRender={setRender} onError={setError} />
+        <>
+          <PostStep s={s} set={set} isSuper={isSuper} offerMeta={offerMeta} voiceFile={voiceFile} onVoiceFile={setVoiceFile} bestTimes={bestTimes} topicNote={topicNote} render={render} onRender={setRender} onError={setError}
+            issue={showIssues ? issue : null} />
+          <div className="st-postbar">
+            <button type="button" className="st-btn primary" disabled={!!busy} onClick={publish}>{busy ? "Working…" : postLabel}</button>
+          </div>
+        </>
       )}
 
     </div>

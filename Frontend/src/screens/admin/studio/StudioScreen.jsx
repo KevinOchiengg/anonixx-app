@@ -1,12 +1,12 @@
 /** Post Studio for admins: pick or record → edit → post, like TikTok. Same flow, tools and drafts as
  * the website's /admin/post (components/admin/studio). */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as VideoThumbnails from 'expo-video-thumbnails';
 import {
-  ArrowLeft, BarChart3, FileText, Images, Mic, Trash2, Upload, Video,
+  ArrowLeft, BarChart3, FileText, Images, Mic, Trash2, Video,
 } from 'lucide-react-native';
 import { useToast } from '../../../components/ui/Toast';
 import { Alert } from '../../../utils/confirm';
@@ -23,9 +23,9 @@ import StudioPost from './StudioPost';
 import { deleteDraft, listDrafts, openDraft, saveDraft, uploadMedia } from './drafts';
 import { MAX_PHOTOS, PAID_PREVIEW_SECONDS, authed, blank, clipLength, mediaOf, uid } from './model';
 
-const FORMATS = [
-  ['video', 'Video', Video], ['photo', 'Photos', Images], ['text', 'Text', FileText], ['voice', 'Audio', Mic], ['poll', 'Poll', BarChart3],
-];
+const TILES = [['photo', 'Photos', Images], ['text', 'Text', FileText], ['voice', 'Audio', Mic], ['poll', 'Poll', BarChart3]];
+const ICON = { video: Video, photo: Images, text: FileText, voice: Mic, poll: BarChart3 };
+const UNDO_MS = 5000;
 
 export default function StudioScreen({ navigation }) {
   const { showToast } = useToast();
@@ -41,6 +41,10 @@ export default function StudioScreen({ navigation }) {
   const [paid, setPaid] = useState(0);
   const [bestTimes, setBestTimes] = useState([]);
   const [offerMeta, setOfferMeta] = useState(null);
+  const [showIssues, setShowIssues] = useState(false);
+  const [removed, setRemoved] = useState(null);
+  const undoTimer = useRef(null);
+  const pendingDelete = useRef(null);
 
   useEffect(() => {
     authed('/admin/me').then((d) => {
@@ -53,12 +57,17 @@ export default function StudioScreen({ navigation }) {
     authed(`/admin/insights/best-times?days=28&tz=${tz}`).then((r) => setBestTimes(r.enough_data ? r.suggestions.slice(0, 3) : [])).catch(() => {});
   }, []);
 
+  useEffect(() => () => {
+    clearTimeout(undoTimer.current);
+    if (pendingDelete.current) deleteDraft(pendingDelete.current).catch(() => {});
+  }, []);
+
   const total = clipLength(st.clip);
 
-  const add = (items) => {
+  const add = (items, format) => {
     if (!items.length) return;
-    const kind = st.format === 'photo' ? 'image' : 'video';
-    const room = kind === 'image' ? MAX_PHOTOS - st.photos.length : 1;
+    const kind = format === 'photo' ? 'image' : 'video';
+    const room = kind === 'image' ? MAX_PHOTOS - (format === st.format ? st.photos.length : 0) : 1;
     if (kind === 'image' && items.length > room) setError('Only 9 photos fit. Extras were skipped.');
     const media = items.slice(0, Math.max(0, room)).map((a) => ({ id: uid(), kind, url: a.uri, duration: a.duration || 0, w: a.width || 0, h: a.height || 0, size: a.size || 0 }));
     if (!media.length) return;
@@ -72,9 +81,9 @@ export default function StudioScreen({ navigation }) {
     setStep('edit');
   };
 
-  const browse = async () => {
+  const browse = async (format = st.format) => {
     setError('');
-    const video = st.format === 'video';
+    const video = format === 'video';
     const r = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: video ? ['videos'] : ['images'],
       allowsMultipleSelection: !video,
@@ -83,13 +92,36 @@ export default function StudioScreen({ navigation }) {
       videoMaxDuration: 600,
     });
     if (r.canceled) return;
-    add(r.assets.map((a) => ({ uri: a.uri, duration: (a.duration || 0) / 1000, width: a.width, height: a.height, size: a.fileSize || 0 })));
+    add(r.assets.map((a) => ({ uri: a.uri, duration: (a.duration || 0) / 1000, width: a.width, height: a.height, size: a.fileSize || 0 })), format);
   };
 
-  const chooseFormat = (f) => {
+  const pickFormat = (f) => {
     if (f === 'voice') { navigation.navigate('DropsRecord', {}); return; }
-    setSt((x) => ({ ...blank(f), text: x.text, sound: x.sound }));
+    if (f !== st.format) setSt((x) => ({ ...blank(f), text: x.text, sound: x.sound }));
     setError('');
+    if (f === 'video' || f === 'photo') browse(f);
+    else setStep('post');
+  };
+
+  const commitDelete = () => {
+    clearTimeout(undoTimer.current);
+    if (pendingDelete.current) deleteDraft(pendingDelete.current).catch(() => {});
+    pendingDelete.current = null;
+    setRemoved(null);
+  };
+  const removeDraft = (d) => {
+    commitDelete();
+    pendingDelete.current = d.id;
+    setRemoved(d);
+    setDrafts((l) => l.filter((x) => x.id !== d.id));
+    undoTimer.current = setTimeout(commitDelete, UNDO_MS);
+  };
+  const undoDelete = () => {
+    clearTimeout(undoTimer.current);
+    const d = removed;
+    pendingDelete.current = null;
+    setRemoved(null);
+    if (d) setDrafts((l) => [d, ...l]);
   };
 
   const loadDraft = async (id) => {
@@ -115,13 +147,19 @@ export default function StudioScreen({ navigation }) {
   const opts = st.options.map((o) => o.trim()).filter(Boolean);
   const pollMode = st.pollMode || 'none';
   const pollPics = pollMode === 'none' ? [] : (st.pollPics || []).filter(Boolean).slice(0, pollMode === 'two' ? 2 : 1);
+  const picNames = st.options.slice(0, 2).map((o) => o.trim());
   const blocker =
     st.format === 'video' ? (!st.clip ? 'Add a video.' : total < 1 ? 'The video must be at least a second long.' : total > MAX_CLIP_SECONDS + 0.5 ? 'Trim the video to 3 minutes or less.' : '')
     : st.format === 'photo' ? (st.photos.length ? '' : 'Add a photo.')
-    : st.format === 'text' ? (st.text.trim() ? '' : 'Write something to post.')
-    : !st.question.trim() ? 'Ask a question.' : opts.length < 2 ? 'Add at least two options.'
-    : pollMode === 'two' && pollPics.length < 2 ? 'Add both photos.'
-    : pollMode === 'one' && !pollPics.length ? 'Add the photo.' : '';
+    : '';
+  const pollIssue = st.format !== 'poll' ? null
+    : !st.question.trim() ? { field: 'question', msg: 'Ask a question.' }
+    : pollMode === 'two' && pollPics.length < 2 ? { field: 'pics', msg: 'Add both photos.' }
+    : pollMode === 'one' && !pollPics.length ? { field: 'pics', msg: 'Add the photo.' }
+    : pollMode !== 'none' && !picNames[0] ? { field: 'name0', msg: 'Name the left side so votes make sense.' }
+    : pollMode !== 'none' && !picNames[1] ? { field: 'name1', msg: 'Name the right side so votes make sense.' }
+    : opts.length < 2 ? { field: 'options', msg: 'Add at least two options.' }
+    : null;
   const isOffer = isSuper && st.offer?.on && (st.format === 'video' || st.format === 'photo');
   const canPay = isSuper && canStream && st.format === 'video' && !isOffer;
   const offerBad = !isOffer ? ''
@@ -129,6 +167,11 @@ export default function StudioScreen({ navigation }) {
     : !/^https:\/\/[^\s/]+\.[^\s]+$/.test(st.offer.link.trim()) ? 'Paste the full https:// link from the affiliate program.'
     : !st.text.trim() ? 'Write a caption for the offer.'
     : '';
+  const laterBad = st.laterAt && new Date(st.laterAt).getTime() < Date.now() + 60e3 ? 'Pick a time at least a minute from now.' : '';
+  const issue = blocker ? { field: 'media', msg: blocker }
+    : st.format === 'text' && !st.text.trim() ? { field: 'text', msg: 'Write something to post.' }
+    : pollIssue
+    || (offerBad ? { field: 'offer', msg: offerBad } : laterBad ? { field: 'later', msg: laterBad } : null);
 
   // An affiliate offer: uploaded to R2 with its edit played live, then started as a Sponsored ad.
   const publishOffer = async (at) => {
@@ -171,8 +214,7 @@ export default function StudioScreen({ navigation }) {
   };
 
   const publish = async () => {
-    if (blocker || offerBad) { setError(blocker || offerBad); return; }
-    if (st.laterAt && new Date(st.laterAt).getTime() < Date.now() + 60e3) { setError('Pick a time at least a minute from now.'); return; }
+    if (issue) { setError(issue.msg); setShowIssues(true); return; }
     setError('');
     const at = st.laterAt || null;
     if (isOffer) {
@@ -224,7 +266,7 @@ export default function StudioScreen({ navigation }) {
         confession: st.text.trim() || (st.format === 'poll' ? st.question.trim() : undefined),
         font_style: 'classic',
         sensitivity: st.mature ? 'mature' : 'general',
-        publisher_opt_in: st.share,
+        publisher_opt_in: st.share && !st.mature,
         ...(st.format === 'video' && st.guestPreview && !paid ? { guest_preview: true } : {}),
         ...(st.sound ? {
           sound_id: st.sound.id, sound_auto: st.sound.auto, sound_start: st.sound.start, sound_volume: st.sound.volume,
@@ -263,86 +305,99 @@ export default function StudioScreen({ navigation }) {
     if (!hasWork) { setSt(blank(st.format)); setStep('pick'); return; }
     Alert.alert('Leave this drop?', 'Unsaved changes are lost. Save a draft to keep them.', [
       { text: 'Stay', style: 'cancel' },
-      { text: 'Leave', style: 'destructive', onPress: () => { setSt(blank(st.format)); setDraftId(null); setStep('pick'); } },
+      { text: 'Leave', style: 'destructive', onPress: () => { setSt(blank(st.format)); setDraftId(null); setStep('pick'); setShowIssues(false); } },
     ]);
   };
 
   const next = () => {
-    if (step === 'edit') { if (blocker) setError(blocker); else { setError(''); setStep('post'); } return; }
-    publish();
+    if (blocker) setError(blocker);
+    else { setError(''); setStep('post'); }
   };
+  const postLabel = st.laterAt ? 'Schedule' : isOffer ? 'Run offer' : 'Post';
 
   return (
     <SafeAreaView style={s.root} edges={['top']}>
       <View style={s.top}>
         <TouchableOpacity style={s.round} onPress={back} hitSlop={HIT_SLOP} accessibilityLabel="Back"><ArrowLeft size={rs(20)} color={T.text} strokeWidth={2} /></TouchableOpacity>
-        <Text style={s.title}>{step === 'pick' ? 'Post a drop' : step === 'edit' ? 'Edit' : 'Post'}</Text>
+        {step === 'pick' ? (
+          <View style={{ flex: 1 }}>
+            <Text style={s.title}>Post a drop</Text>
+            <Text style={s.sub}>Shows in the feed as Anonixx.</Text>
+          </View>
+        ) : (
+          <View style={s.steps} accessibilityLabel={`Step ${step === 'edit' ? 1 : 2} of 2`}>
+            <Text style={[s.stepText, step === 'edit' && s.stepOn]}>Make</Text>
+            <View style={s.stepBar} />
+            <Text style={[s.stepText, step === 'post' && s.stepOn]}>Post</Text>
+          </View>
+        )}
         {step !== 'pick' ? (
-          <>
-            <TouchableOpacity style={s.ghost} onPress={keep} disabled={!!busy}><Text style={s.ghostText}>Save draft</Text></TouchableOpacity>
-            <TouchableOpacity style={[s.primary, !!busy && { opacity: 0.5 }]} onPress={next} disabled={!!busy}>
-              {busy && step === 'post' ? <ActivityIndicator color="#fff" size="small" /> : <Text style={s.primaryText}>{step === 'edit' ? 'Next' : st.laterAt ? 'Schedule' : isOffer ? 'Run offer' : 'Post'}</Text>}
-            </TouchableOpacity>
-          </>
+          <TouchableOpacity style={s.ghost} onPress={keep} disabled={!!busy}><Text style={s.ghostText}>Save draft</Text></TouchableOpacity>
+        ) : null}
+        {step === 'edit' ? (
+          <TouchableOpacity style={[s.primary, !!busy && { opacity: 0.5 }]} onPress={next} disabled={!!busy}><Text style={s.primaryText}>Next</Text></TouchableOpacity>
         ) : null}
       </View>
       {error || busy ? <Text style={[s.msg, error && s.msgBad]}>{error || busy}</Text> : null}
 
       {step === 'pick' ? (
-        <ScrollView contentContainerStyle={s.pick}>
-          <Text style={s.sub}>Free, no coins. Shows in the feed as Anonixx.</Text>
-          <View style={s.formats}>
-            {FORMATS.map(([id, label, Icon]) => (
-              <TouchableOpacity key={id} style={[s.format, st.format === id && s.formatOn]} onPress={() => chooseFormat(id)}>
-                <Icon size={rs(22)} color={st.format === id ? T.primary : T.textSecondary} strokeWidth={2} />
-                <Text style={[s.formatText, st.format === id && { color: T.primary }]}>{label}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <View style={s.drop}>
-            <View style={s.dropIc}><Upload size={rs(26)} color={T.primary} strokeWidth={2} /></View>
-            {st.format === 'video' || st.format === 'photo' ? (
-              <>
-                <Text style={s.dropTitle}>{st.format === 'video' ? 'Add a video' : 'Add photos'}</Text>
-                <Text style={s.dropText}>{st.format === 'video' ? 'Up to 3 minutes; trim it next.' : 'Up to 9, swiped or played as a slideshow.'}</Text>
-                <View style={s.dropRow}>
-                  <TouchableOpacity style={s.primary} onPress={browse}><Text style={s.primaryText}>{st.format === 'video' ? 'Choose a video' : 'Choose photos'}</Text></TouchableOpacity>
-                </View>
-              </>
-            ) : (
-              <>
-                <Text style={s.dropTitle}>{st.format === 'text' ? 'Words on a card' : 'A question with 2 to 4 answers'}</Text>
-                <TouchableOpacity style={s.primary} onPress={() => setStep('post')}><Text style={s.primaryText}>Start</Text></TouchableOpacity>
-              </>
-            )}
-          </View>
-          {drafts.length ? (
-            <View style={s.drafts}>
-              <Text style={s.label}>Drafts</Text>
-              {drafts.map((d) => (
+        <View style={{ flex: 1 }}>
+          <ScrollView contentContainerStyle={s.pick}>
+            <TouchableOpacity style={s.hero} onPress={() => pickFormat('video')} accessibilityRole="button">
+              <View style={s.heroIc}><Video size={rs(24)} color={T.background} strokeWidth={2} /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.heroTitle}>Video</Text>
+                <Text style={s.heroText}>Opens your gallery. Up to 3 minutes.</Text>
+              </View>
+            </TouchableOpacity>
+            <View style={s.tiles}>
+              {TILES.map(([id, label, Icon]) => (
+                <TouchableOpacity key={id} style={s.tile} onPress={() => pickFormat(id)} accessibilityRole="button">
+                  <Icon size={rs(22)} color={T.primary} strokeWidth={2} />
+                  <Text style={s.tileText}>{label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <Text style={s.label}>Drafts{drafts.length ? ` · ${drafts.length}` : ''}</Text>
+            {drafts.length ? drafts.map((d) => {
+              const Icon = ICON[d.format] || FileText;
+              return (
                 <View key={d.id} style={s.draft}>
                   <TouchableOpacity style={s.draftMain} onPress={() => loadDraft(d.id)}>
-                    {d.thumb ? <Image source={{ uri: d.thumb }} style={s.draftThumb} /> : <View style={s.draftThumb} />}
+                    {d.thumb ? <Image source={{ uri: d.thumb }} style={s.draftThumb} /> : <View style={[s.draftThumb, s.draftIc]}><Icon size={rs(18)} color={T.primary} strokeWidth={2} /></View>}
                     <View style={{ flex: 1 }}>
                       <Text style={s.draftTitle} numberOfLines={1}>{d.title || 'Untitled'}</Text>
                       <Text style={s.sub}>{d.updated_at ? new Date(d.updated_at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''}</Text>
                     </View>
                   </TouchableOpacity>
-                  <TouchableOpacity style={s.round} accessibilityLabel={`Delete draft ${d.title}`}
-                    onPress={() => deleteDraft(d.id).then(() => setDrafts((l) => l.filter((x) => x.id !== d.id))).catch(() => {})}>
-                    <Trash2 size={rs(16)} color={T.textSecondary} strokeWidth={2} />
+                  <TouchableOpacity style={s.trash} hitSlop={HIT_SLOP} accessibilityLabel={`Delete draft ${d.title || 'Untitled'}`} onPress={() => removeDraft(d)}>
+                    <Trash2 size={rs(18)} color={T.textSecondary} strokeWidth={2} />
                   </TouchableOpacity>
                 </View>
-              ))}
+              );
+            }) : <Text style={s.sub}>No drafts. Save draft keeps one here.</Text>}
+          </ScrollView>
+          {removed ? (
+            <View style={s.toast} accessibilityLiveRegion="polite">
+              <Text style={s.toastText}>Draft deleted</Text>
+              <TouchableOpacity onPress={undoDelete} hitSlop={HIT_SLOP}><Text style={s.toastUndo}>Undo</Text></TouchableOpacity>
             </View>
           ) : null}
-        </ScrollView>
+        </View>
       ) : step === 'edit' ? (
         st.format === 'photo'
-          ? <StudioPhotos s={st} set={set} onAdd={browse} />
+          ? <StudioPhotos s={st} set={set} onAdd={() => browse()} />
           : <StudioEdit s={st} set={set} onError={setError} />
       ) : (
-        <StudioPost s={st} set={set} isSuper={isSuper} offerMeta={offerMeta} paid={paid} onPaid={setPaid} canPay={canPay} bestTimes={bestTimes} />
+        <View style={{ flex: 1 }}>
+          <StudioPost s={st} set={set} isSuper={isSuper} offerMeta={offerMeta} paid={paid} onPaid={setPaid} canPay={canPay} bestTimes={bestTimes}
+            issue={showIssues ? issue : null} />
+          <View style={s.postBar}>
+            <TouchableOpacity style={[s.postBtn, !!busy && { opacity: 0.6 }]} onPress={publish} disabled={!!busy} accessibilityRole="button">
+              {busy ? <ActivityIndicator color={T.background} /> : <Text style={s.postText}>{postLabel}</Text>}
+            </TouchableOpacity>
+          </View>
+        </View>
       )}
 
     </SafeAreaView>
@@ -360,18 +415,27 @@ const s = StyleSheet.create({
   ghostText: { color: T.text, fontSize: rf(13), fontFamily: 'DMSans-Bold' },
   msg: { marginHorizontal: SPACING.md, padding: SPACING.sm, borderRadius: RADIUS.md, backgroundColor: T.surface, color: T.textSecondary, fontSize: rf(13), overflow: 'hidden' },
   msgBad: { color: T.danger },
-  pick: { padding: SPACING.md, gap: SPACING.md, paddingBottom: SPACING.xxl },
+  pick: { padding: SPACING.md, gap: SPACING.md, paddingBottom: rs(100) },
   sub: { color: T.textSecondary, fontSize: rf(12) },
-  formats: { flexDirection: 'row', gap: SPACING.xs },
-  format: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: SPACING.md, borderRadius: RADIUS.lg, backgroundColor: T.surface, borderWidth: 1, borderColor: T.border },
-  formatOn: { backgroundColor: T.primaryDim, borderColor: T.primary },
-  formatText: { color: T.textSecondary, fontSize: rf(12), fontFamily: 'DMSans-Bold' },
-  drop: { alignItems: 'center', gap: SPACING.sm, padding: SPACING.lg, borderRadius: RADIUS.xl, backgroundColor: T.surface, borderWidth: 1.5, borderColor: T.borderStrong, borderStyle: 'dashed' },
-  dropIc: { width: rs(56), height: rs(56), borderRadius: rs(18), alignItems: 'center', justifyContent: 'center', backgroundColor: T.primaryDim },
-  dropTitle: { color: T.text, fontSize: rf(17), fontFamily: 'DMSans-Bold' },
-  dropText: { color: T.textSecondary, fontSize: rf(13), textAlign: 'center' },
-  dropRow: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.xs },
-  drafts: { gap: SPACING.xs },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.md, borderRadius: RADIUS.xl, backgroundColor: T.primary },
+  heroIc: { width: rs(48), height: rs(48), borderRadius: rs(14), alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(11,15,24,0.14)' },
+  heroTitle: { color: T.background, fontSize: rf(17), fontFamily: 'DMSans-Bold' },
+  heroText: { color: T.background, opacity: 0.8, fontSize: rf(13) },
+  tiles: { flexDirection: 'row', gap: SPACING.sm },
+  tile: { flex: 1, height: rs(84), alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: RADIUS.lg, backgroundColor: T.surface, borderWidth: 1, borderColor: T.border },
+  tileText: { color: T.text, fontSize: rf(13), fontFamily: 'DMSans-SemiBold' },
+  draftIc: { alignItems: 'center', justifyContent: 'center' },
+  trash: { width: rs(44), height: rs(44), alignItems: 'center', justifyContent: 'center' },
+  toast: { position: 'absolute', left: SPACING.md, right: SPACING.md, bottom: SPACING.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm, borderRadius: RADIUS.lg, backgroundColor: T.text },
+  toastText: { color: T.background, fontSize: rf(14), fontFamily: 'DMSans-SemiBold' },
+  toastUndo: { color: '#c2361f', fontSize: rf(14), fontFamily: 'DMSans-Bold', padding: 4 },
+  steps: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
+  stepText: { color: T.textSecondary, fontSize: rf(13), fontFamily: 'DMSans-Medium' },
+  stepOn: { color: T.text, fontFamily: 'DMSans-Bold' },
+  stepBar: { flex: 1, maxWidth: rs(80), height: 2, borderRadius: 2, backgroundColor: T.primary },
+  postBar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: SPACING.md, paddingTop: SPACING.sm, paddingBottom: SPACING.lg, backgroundColor: T.background },
+  postBtn: { height: rs(54), borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: T.primary },
+  postText: { color: T.background, fontSize: rf(17), fontFamily: 'DMSans-Bold' },
   label: { color: T.text, fontSize: rf(14), fontFamily: 'DMSans-Bold' },
   draft: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, padding: SPACING.sm, borderRadius: RADIUS.md, backgroundColor: T.surface, borderWidth: 1, borderColor: T.border },
   draftMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },

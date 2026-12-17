@@ -1,6 +1,6 @@
 "use client";
-import { useRef } from "react";
-import { X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronRight, Lock, Share2, X } from "lucide-react";
 import { hasMarks, Marks, parseMarks } from "@/lib/captionMarks";
 import { showsAt, fmtTime } from "@/lib/videoEdit";
 import VideoOverlays from "../../VideoOverlays";
@@ -11,6 +11,7 @@ import SoundPanel from "./SoundPanel";
 import PollPhotos from "./PollPhotos";
 import OfferPanel, { type OfferMeta } from "./OfferPanel";
 import { MAX_TEXT, PROMO_HOURS, clipLength, mediaOf, type Studio } from "./model";
+import type { Issue } from "./Studio";
 
 type Props = {
   s: Studio;
@@ -24,31 +25,59 @@ type Props = {
   render: boolean;
   onRender: (v: boolean) => void;
   onError: (m: string) => void;
+  issue: Issue | null;
 };
 
-export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoiceFile, bestTimes, topicNote, render, onRender, onError }: Props) {
+const shortWhen = (v: string) =>
+  new Date(v).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoiceFile, bestTimes, topicNote, render, onRender, onError, issue }: Props) {
   const box = useRef<HTMLTextAreaElement>(null);
+  const [picked, setPicked] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const total = clipLength(s.clip);
   const coverAt = Math.min(s.coverAt, Math.max(0, total - 0.05));
   const coverMedia = s.format === "video" && s.clip ? mediaOf(s, s.clip.media) : null;
   const coverT = (s.clip?.start ?? 0) + coverAt;
   const firstPhoto = s.format === "photo" ? s.media.find((m) => m.id === s.photos[0]) : null;
   const later = !!s.laterAt;
-  const picPoll = s.format === "poll" && !!s.pollMode && s.pollMode !== "none";
+  const pollMode = s.pollMode || "none";
   const put = <K extends keyof Studio>(k: K, v: Studio[K]) => set((x) => ({ ...x, [k]: v }));
+  const err = (field: string) => (issue?.field === field ? <p className="st-err" role="alert">{issue.msg}</p> : null);
+
+  useEffect(() => { if (issue?.field === "later") setSheet(true); }, [issue]);
+  useEffect(() => {
+    if (!sheet) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSheet(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sheet]);
 
   const wrapSel = (mark: string) => {
     const el = box.current;
     if (!el) return;
     const { selectionStart: a, selectionEnd: b, value } = el;
-    const picked = value.slice(a, b) || "text";
-    put("text", `${value.slice(0, a)}${mark}${picked}${mark}${value.slice(b)}`.slice(0, MAX_TEXT));
-    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a + 1, a + 1 + picked.length); });
+    const chosen = value.slice(a, b) || "text";
+    put("text", `${value.slice(0, a)}${mark}${chosen}${mark}${value.slice(b)}`.slice(0, MAX_TEXT));
+    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a + 1, a + 1 + chosen.length); });
+  };
+  const trackSel = () => {
+    const el = box.current;
+    setPicked(!!el && el.selectionEnd > el.selectionStart);
   };
 
   const words = s.text.trim();
   const canOffer = isSuper && (s.format === "video" || s.format === "photo");
   const offer = canOffer && s.offer.on;
+  const hasSound = s.format === "text" || s.format === "poll";
+  const summary = [
+    `${offer ? "Starts" : "Posts"} ${later ? shortWhen(s.laterAt) : "now"}`,
+    offer ? null : s.mature ? "Mature" : "Not mature",
+    hasSound ? (s.sound ? "Sound on" : "Sound off") : null,
+    s.format === "video" ? (render ? "Text baked in" : "Text plays live") : null,
+    s.promo ? (s.promo === "pin" ? "Pinned" : "Boosted") : null,
+  ].filter(Boolean).join(" · ");
+
   return (
     <div className="st-post">
       <aside className="st-post-side">
@@ -77,97 +106,136 @@ export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoic
 
       <div className="st-post-main">
         {canOffer ? (
-          <div className="st-field">
-            <b>Post as</b>
-            <div className="st-seg" role="group" aria-label="Post as">
-              <button type="button" className={!offer ? "on" : ""} onClick={() => put("offer", { ...s.offer, on: false })}>Drop</button>
-              <button type="button" className={offer ? "on" : ""} onClick={() => put("offer", { ...s.offer, on: true })}>Affiliate offer</button>
-            </div>
-            {offer && s.format === "photo" && s.photos.length > 1 ? <small className="st-hint">Offers show the first photo.</small> : null}
+          <div className="st-seg wide" role="group" aria-label="Post as">
+            <button type="button" className={!offer ? "on" : ""} onClick={() => put("offer", { ...s.offer, on: false })}>Drop</button>
+            <button type="button" className={offer ? "on" : ""} onClick={() => put("offer", { ...s.offer, on: true })}>Affiliate offer</button>
           </div>
         ) : null}
+        {offer && s.format === "photo" && s.photos.length > 1 ? <small className="st-hint">Offers show the first photo.</small> : null}
 
-        {offer ? <OfferPanel offer={s.offer} meta={offerMeta} onChange={(o) => put("offer", o)} /> : null}
+        {offer ? <div data-field="offer"><OfferPanel offer={s.offer} meta={offerMeta} onChange={(o) => put("offer", o)} />{err("offer")}</div> : null}
 
         {topicNote && !offer ? <p className="st-hint">People searched “{topicNote}” and found nothing. This drop will come up for it.</p> : null}
 
-        {s.format === "voice" ? <AudioPicker value={voiceFile} onChange={onVoiceFile} onError={onError} /> : null}
+        {s.format === "voice" ? <div data-field="voice"><AudioPicker value={voiceFile} onChange={onVoiceFile} onError={onError} />{err("voice")}</div> : null}
 
         {s.format === "poll" ? (
           <div className="st-poll">
-            <input type="text" maxLength={140} value={s.question} onChange={(e) => put("question", e.target.value)} placeholder="Ask something" aria-label="Question" />
-            {s.options.map((o, i) => (
-              <div className="st-opt-row" key={i}>
-                <span>{String.fromCharCode(65 + i)}</span>
-                <input type="text" maxLength={60} value={o} onChange={(e) => put("options", s.options.map((x, j) => (j === i ? e.target.value : x)))} placeholder={picPoll ? (i ? "Right side" : "Left side") : `Option ${i + 1}`} aria-label={`Option ${i + 1}`} />
-                {s.options.length > 2 ? <button type="button" className="st-mini" aria-label="Remove option" onClick={() => put("options", s.options.filter((_, j) => j !== i))}><X size={16} strokeWidth={2} /></button> : null}
+            <label className="st-label" data-field="question">
+              <span>Question</span>
+              <input type="text" maxLength={140} value={s.question} onChange={(e) => put("question", e.target.value)} placeholder="Ask something" aria-invalid={issue?.field === "question" || undefined} />
+              {err("question")}
+            </label>
+            <PollPhotos mode={pollMode} pics={s.pollPics || []} names={s.options} issue={issue} onError={onError}
+              onMode={(m) => set((x) => ({ ...x, pollMode: m, options: m === "none" ? x.options : x.options.slice(0, 2) }))}
+              onPics={(p) => put("pollPics", p)}
+              onName={(i, v) => set((x) => ({ ...x, options: x.options.map((o, j) => (j === i ? v : o)) }))} />
+            {pollMode === "none" ? (
+              <div className="st-opts" data-field="options">
+                {s.options.map((o, i) => (
+                  <div className="st-opt-row" key={i}>
+                    <span>{String.fromCharCode(65 + i)}</span>
+                    <input type="text" maxLength={60} value={o} onChange={(e) => put("options", s.options.map((x, j) => (j === i ? e.target.value : x)))} placeholder={`Option ${i + 1}`} aria-label={`Option ${i + 1}`} />
+                    {s.options.length > 2 ? <button type="button" className="st-mini" aria-label="Remove option" onClick={() => put("options", s.options.filter((_, j) => j !== i))}><X size={16} strokeWidth={2} /></button> : null}
+                  </div>
+                ))}
+                {s.options.length < 4 ? <button type="button" className="st-chip" onClick={() => put("options", [...s.options, ""])}>Add option</button> : null}
+                {err("options")}
               </div>
-            ))}
-            {s.options.length < 4 && !picPoll ? <button type="button" className="st-chip" onClick={() => put("options", [...s.options, ""])}>Add option</button> : null}
-          </div>
-        ) : null}
-
-        {s.format === "poll" ? (
-          <PollPhotos mode={s.pollMode || "none"} pics={s.pollPics || []} labels={s.options} onError={onError}
-            onMode={(m) => set((x) => ({ ...x, pollMode: m, options: m === "none" ? x.options : x.options.slice(0, 2) }))}
-            onPics={(p) => put("pollPics", p)} />
-        ) : null}
-
-        <div className="st-caption">
-          <div className="st-marks">
-            <button type="button" onClick={() => wrapSel("*")} aria-label="Bold"><b>B</b></button>
-            <button type="button" onClick={() => wrapSel("_")} aria-label="Italic"><i>I</i></button>
-            <span className={MAX_TEXT - s.text.length <= 20 ? "warn" : ""}>{MAX_TEXT - s.text.length}</span>
-          </div>
-          <textarea ref={box} rows={s.format === "text" ? 7 : 4} maxLength={MAX_TEXT} value={s.text} onChange={(e) => put("text", e.target.value)}
-            placeholder={s.format === "text" ? "Say what people can't say out loud…" : s.format === "poll" ? "A line under it (optional)" : "Write a caption…"} aria-label="Caption" />
-        </div>
-
-        {s.format === "text" || s.format === "poll" ? (
-          <details className="st-more" open={!!s.sound}>
-            <summary>Sound</summary>
-            <SoundPanel text={s.text} value={s.sound} onChange={(v) => put("sound", v)} />
-          </details>
-        ) : null}
-
-        <div className="st-toggles">
-          {!offer ? <Toggle label="Share to Anonixx socials" hint="Eligible for our official accounts." on={s.share} set={(v) => put("share", v)} /> : null}
-          {!offer ? <Toggle label="Mature" hint="Blurred until the viewer taps." on={s.mature} set={(v) => put("mature", v)} /> : null}
-          {s.format === "video" && !offer ? <Toggle label="Guests watch 9 seconds" hint="Then they sign up to keep watching." on={s.guestPreview} set={(v) => put("guestPreview", v)} /> : null}
-          {s.format === "video" ? <Toggle label="Finish the video here" hint="Best for socials. Off posts faster and plays the edit live." on={render} set={onRender} /> : null}
-        </div>
-
-        {isSuper && !offer ? (
-          <div className="st-field">
-            <b>Pin or boost</b>
-            <div className="st-seg" role="group" aria-label="Promote">
-              {([["", "Off"], ["pin", "Pin to top"], ["boost", "Boost"]] as const).map(([k, l]) => <button key={k} type="button" className={s.promo === k ? "on" : ""} onClick={() => put("promo", k)}>{l}</button>)}
-            </div>
-            {s.promo ? (
-              <select value={s.promoHours} onChange={(e) => put("promoHours", Number(e.target.value))} aria-label="For how long">
-                {PROMO_HOURS.map(([h, l]) => <option key={h} value={h}>for {l}</option>)}
-              </select>
             ) : null}
           </div>
         ) : null}
 
-        <div className="st-field">
-          <b>{offer ? "Starts" : "When"}</b>
-          <div className="st-seg" role="group" aria-label="When">
-            <button type="button" className={!later ? "on" : ""} onClick={() => put("laterAt", "")}>Now</button>
-            <button type="button" className={later ? "on" : ""} onClick={() => put("laterAt", s.laterAt || toLocalInput(new Date(Date.now() + 3600000)))}>Later</button>
+        <div className="st-caption" data-field="text">
+          <div className="st-marks">
+            {picked ? (
+              <>
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => wrapSel("*")} aria-label="Bold"><b>B</b></button>
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => wrapSel("_")} aria-label="Italic"><i>I</i></button>
+              </>
+            ) : <small>{s.format === "poll" ? "A line under it (optional)" : "Caption"}</small>}
+            <span className={MAX_TEXT - s.text.length <= 20 ? "warn" : ""}>{MAX_TEXT - s.text.length}</span>
           </div>
-          {later ? <input type="datetime-local" value={s.laterAt} min={toLocalInput(new Date(Date.now() + 120000))} onChange={(e) => put("laterAt", e.target.value)} aria-label="Post at" /> : null}
-          {later && bestTimes.length ? (
-            <div className="st-chips" role="group" aria-label="Busy hours">
-              {bestTimes.map((b) => {
-                const at = new Date(b.at_utc);
-                return <button key={b.at_utc} type="button" onClick={() => put("laterAt", toLocalInput(at))}>{at.toLocaleDateString(undefined, { weekday: "short" })} {at.toLocaleTimeString(undefined, { hour: "numeric" })}</button>;
-              })}
-            </div>
-          ) : null}
+          <textarea ref={box} rows={s.format === "text" ? 7 : 4} maxLength={MAX_TEXT} value={s.text} onChange={(e) => put("text", e.target.value)} onSelect={trackSel} onBlur={() => setPicked(false)}
+            placeholder={s.format === "text" ? "Say what people can't say out loud…" : s.format === "poll" ? "Say why it matters" : "Write a caption…"} aria-label="Caption"
+            aria-invalid={issue?.field === "text" || undefined} />
+          {err("text")}
+          {!picked && words ? <small className="st-hint">Select words to make them bold or italic.</small> : null}
         </div>
+
+        {!offer ? (
+          <label className={`st-card-toggle${s.mature ? " off" : ""}`}>
+            <span className="ic" aria-hidden>{s.mature ? <Lock size={18} strokeWidth={2} /> : <Share2 size={18} strokeWidth={2} />}</span>
+            <span className="txt">
+              <b>Share to Anonixx socials</b>
+              <small>{s.mature ? "18+ stays on Anonixx." : "Instagram, Facebook and X, a few at a time."}</small>
+            </span>
+            <input type="checkbox" role="switch" checked={s.share && !s.mature} disabled={s.mature} onChange={(e) => put("share", e.target.checked)} />
+          </label>
+        ) : null}
+
+        <button type="button" className="st-summary" data-field="later" aria-haspopup="dialog" onClick={() => setSheet(true)}>
+          <span><b>More settings</b><small>{summary}</small></span>
+          <ChevronRight size={18} strokeWidth={2} aria-hidden />
+        </button>
+        {err("later")}
       </div>
+
+      {sheet ? (
+        <div className="st-sheet-back" onClick={() => setSheet(false)}>
+          <section className="st-sheet" role="dialog" aria-modal="true" aria-label="More settings" onClick={(e) => e.stopPropagation()}>
+            <header>
+              <h3>More settings</h3>
+              <button type="button" className="st-done-btn" onClick={() => setSheet(false)}>Done</button>
+            </header>
+
+            <div className="st-field">
+              <b>{offer ? "Starts" : "When"}</b>
+              <div className="st-seg wide" role="group" aria-label="When">
+                <button type="button" className={!later ? "on" : ""} onClick={() => put("laterAt", "")}>Now</button>
+                <button type="button" className={later ? "on" : ""} onClick={() => put("laterAt", s.laterAt || toLocalInput(new Date(Date.now() + 3600000)))}>Later</button>
+              </div>
+              {later ? <input type="datetime-local" value={s.laterAt} min={toLocalInput(new Date(Date.now() + 120000))} onChange={(e) => put("laterAt", e.target.value)} aria-label="Post at" /> : null}
+              {later && bestTimes.length ? (
+                <div className="st-chips" role="group" aria-label="Busy hours">
+                  {bestTimes.map((b) => {
+                    const at = new Date(b.at_utc);
+                    return <button key={b.at_utc} type="button" onClick={() => put("laterAt", toLocalInput(at))}>{at.toLocaleDateString(undefined, { weekday: "short" })} {at.toLocaleTimeString(undefined, { hour: "numeric" })}</button>;
+                  })}
+                </div>
+              ) : null}
+              {err("later")}
+            </div>
+
+            <div className="st-toggles">
+              {!offer ? <Toggle label="Mature (18+)" hint="Blurred until someone taps to see it. Never goes to socials." on={s.mature} set={(v) => set((x) => ({ ...x, mature: v, share: v ? false : x.share }))} /> : null}
+              {s.format === "video" && !offer ? <Toggle label="Guests see 9 seconds" hint="Then they sign up to watch the rest." on={s.guestPreview} set={(v) => put("guestPreview", v)} /> : null}
+              {s.format === "video" ? <Toggle label="Bake text into the video" hint="Best for TikTok and Instagram. Takes longer to post." on={render} set={onRender} /> : null}
+            </div>
+
+            {hasSound ? (
+              <div className="st-field st-field-wide">
+                <b>Sound</b>
+                <SoundPanel text={s.text} value={s.sound} onChange={(v) => put("sound", v)} />
+              </div>
+            ) : null}
+
+            {isSuper && !offer ? (
+              <div className="st-field">
+                <b>Pin or boost</b>
+                <div className="st-seg wide" role="group" aria-label="Promote">
+                  {([["", "Off"], ["pin", "Pin to top"], ["boost", "Boost"]] as const).map(([k, l]) => <button key={k} type="button" className={s.promo === k ? "on" : ""} onClick={() => put("promo", k)}>{l}</button>)}
+                </div>
+                {s.promo ? (
+                  <select value={s.promoHours} onChange={(e) => put("promoHours", Number(e.target.value))} aria-label="For how long">
+                    {PROMO_HOURS.map(([h, l]) => <option key={h} value={h}>for {l}</option>)}
+                  </select>
+                ) : null}
+              </div>
+            ) : null}
+          </section>
+        </div>
+      ) : null}
     </div>
   );
 }
