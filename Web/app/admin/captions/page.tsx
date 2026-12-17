@@ -162,7 +162,7 @@ function CaptionBank() {
             ))}
           </div>
 
-          {shown.length === 0 ? <p className="muted">No captions yet.</p> : (
+          {shown.length === 0 ? <p className="adm-empty">No captions yet.</p> : (
             <>
               <div className="adm-list">
                 {pg.rows.map((c) => (

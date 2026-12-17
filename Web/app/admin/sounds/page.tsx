@@ -100,7 +100,7 @@ export default function AdminSounds() {
 
   return (
     <>
-      <h2>Ambient sounds</h2>
+      <h2>Sounds</h2>
       <p className="muted small">
         Each drop gets the track whose moods fit its words. Tag every sound with up to {MAX_MOODS} moods and an energy.
         mp3 or m4a, up to {MAX_MB}MB, only tracks you own.
@@ -147,7 +147,7 @@ export default function AdminSounds() {
       ) : null}
 
       <h3 style={{ marginTop: 22 }}>Library</h3>
-      {!sounds ? <p className="muted">Loading…</p> : sounds.length === 0 ? <p className="muted">No sounds yet. Confessions stay silent until you add some.</p> : (
+      {!sounds ? <p className="muted">Loading…</p> : sounds.length === 0 ? <p className="adm-empty">No sounds yet. Confessions stay silent until you add some.</p> : (
         <><div className="adm-list">
           {pg.rows.map((s) => (
             <div key={s.id} className="adm-card" style={s.active ? undefined : { opacity: 0.6 }}>

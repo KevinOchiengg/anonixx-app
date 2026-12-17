@@ -45,7 +45,7 @@ export default function AdminSearch() {
 
   return (
     <>
-      <h2>Search</h2>
+      <h2>Search tools</h2>
       <p className="muted small">How search is doing, what people can&apos;t find, blocked searches and the slang list.</p>
       <div className="adm-panes" role="tablist">
         {([["quality", "Quality"], ["unmet", "Can't find"], ["blocked", `Blocked${stats?.open_flags ? ` · ${stats.open_flags}` : ""}`], ["slang", "Slang"]] as [Pane, string][]).map(([k, l]) => (
@@ -72,7 +72,7 @@ function Quality({ stats }: { stats: Stats | null }) {
   const arms = Object.entries(stats.arms);
   return (
     <>
-      {!arms.length ? <p className="muted">No searches in this period yet.</p> : null}
+      {!arms.length ? <p className="adm-empty">No searches in this period yet.</p> : null}
       <div className="adm-dash">
         {arms.map(([arm, a]) => (
           <div key={arm} className="adm-card">

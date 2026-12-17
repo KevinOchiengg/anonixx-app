@@ -181,7 +181,7 @@ export default function AdminCaptionAiScreen({ navigation }) {
   const [tab, setTab] = useState('settings');
   return (
     <SafeAreaView style={a.safe} edges={['top']}>
-      <AdminHeader title="AI captions" onBack={() => navigation.goBack()} />
+      <AdminHeader title="AI captions" sub="Caption tone and offers, and which captions perform." onBack={() => navigation.goBack()} />
       <View style={[s.chips, { paddingHorizontal: rp(14), paddingVertical: rp(10) }]}>
         <Chip label="Captions" on={tab === 'settings'} onPress={() => setTab('settings')} />
         <Chip label="Performance" on={tab === 'report'} onPress={() => setTab('report')} />

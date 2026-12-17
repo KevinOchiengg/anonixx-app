@@ -92,7 +92,10 @@ export const a = StyleSheet.create({
   },
   searchInput: { flex: 1, color: T.text, fontSize: FONT.sm },
   listContent: { padding: SPACING.md, gap: rp(8), paddingBottom: rs(40) },
-  emptyText: { color: T.textMuted, fontSize: FONT.sm, textAlign: 'center', marginTop: rs(40) },
+  emptyText: {
+    color: T.textSecondary, fontSize: rf(14), lineHeight: rf(20), textAlign: 'center', marginTop: rs(16),
+    paddingVertical: rs(28), paddingHorizontal: SPACING.md, borderRadius: RADIUS.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: T.border,
+  },
   card: {
     backgroundColor: T.surface, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: T.border,
     padding: rp(14), gap: rp(8),

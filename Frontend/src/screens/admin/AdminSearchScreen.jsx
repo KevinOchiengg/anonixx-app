@@ -37,7 +37,7 @@ export default function AdminSearchScreen({ navigation }) {
 
   return (
     <SafeAreaView style={a.safe} edges={['top']}>
-      <AdminHeader title="Search" onBack={() => navigation.goBack()} />
+      <AdminHeader title="Search tools" sub="What people search, what they can't find, and the slang list." onBack={() => navigation.goBack()} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
         {PANES.map(([k, l]) => <Chip key={k} label={l} on={pane === k} onPress={() => setPane(k)} />)}
       </ScrollView>

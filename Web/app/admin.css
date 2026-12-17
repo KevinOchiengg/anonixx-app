@@ -205,7 +205,7 @@
 .adm-kcard b { font-size: 14px; }
 .adm-kcard p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; word-break: break-word; }
 .adm-kcard .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
-.adm-empty { text-align: center; color: var(--faint); font-size: 13px; padding: 24px 8px; }
+.adm-empty { margin: 8px 0; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.5; padding: 32px 16px; border: 1px dashed var(--line); border-radius: 18px; }
 
 /* calendar */
 
@@ -437,3 +437,7 @@
 .adm-scroll .adm-table td { padding: 12px 14px; }
 .adm-scroll .adm-table tr:last-child td { border-bottom: 0; }
 .adm-search input { border-radius: 999px; padding: 0 16px; min-height: 42px; }
+
+/* every page title in the same voice */
+.adm-main > h2, .adm-pagehead h2, .ctl-head h2 { font-family: var(--font-serif), Georgia, serif; font-style: italic; font-weight: 600; font-size: 28px; margin: 4px 0 6px; }
+.adm-main > h2 + p.muted { margin: 0 0 16px; font-size: 14px; }

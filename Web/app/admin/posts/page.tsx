@@ -204,7 +204,7 @@ export default function AdminPosts() {
         </select>
       </form>}
       {error ? <p className="err">{error}</p> : null}
-      {!data ? <p className="muted">Loading…</p> : data.drops.length === 0 ? <p className="muted">No posts found.</p> : (
+      {!data ? <p className="muted">Loading…</p> : data.drops.length === 0 ? <p className="adm-empty">No posts match. Try other words.</p> : (
         <div className="adm-list">
           {data.drops.map((d) => (
             <div key={d.id} className="adm-card">

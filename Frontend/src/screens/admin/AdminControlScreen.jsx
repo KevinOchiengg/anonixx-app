@@ -94,7 +94,7 @@ export default function AdminControlScreen({ navigation }) {
   if (!room) {
     return (
       <SafeAreaView style={st.safe} edges={['top']}>
-        <AdminHeader title="Control room" onBack={() => navigation.goBack()} />
+        <AdminHeader title="Control room" sub="Your agent team runs Anonixx. You set the direction." onBack={() => navigation.goBack()} />
         <ActivityIndicator color={T.primary} style={{ marginTop: rs(60) }} />
       </SafeAreaView>
     );
@@ -102,7 +102,7 @@ export default function AdminControlScreen({ navigation }) {
 
   return (
     <SafeAreaView style={st.safe} edges={['top']}>
-      <AdminHeader title="Control room" onBack={() => navigation.goBack()} />
+      <AdminHeader title="Control room" sub="Your agent team runs Anonixx. You set the direction." onBack={() => navigation.goBack()} />
       <ScrollView style={st.fill} contentContainerStyle={st.page} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={T.primary} />}>
       <View style={st.top}>

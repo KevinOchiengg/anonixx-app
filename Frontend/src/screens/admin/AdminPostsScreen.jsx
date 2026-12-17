@@ -409,7 +409,7 @@ export default function AdminPostsScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={a.safe} edges={['top', 'left', 'right']}>
-      <AdminHeader title={only ? 'Edit drop' : `Posts (${total})`} onBack={() => navigation.goBack()} />
+      <AdminHeader title={only ? 'Edit drop' : 'Posts'} sub={only ? null : `${total} posts. Tap one to edit, hide or delete.`} onBack={() => navigation.goBack()} />
       {only ? null : <View style={a.searchRow}>
         <Search size={rs(15)} color={T.textMuted} />
         <TextInput
@@ -460,7 +460,7 @@ export default function AdminPostsScreen({ navigation, route }) {
           extraData={[editing, promoting, saving, isSuper, sounds, hearing]}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={a.listContent}
-          ListEmptyComponent={<Text style={a.emptyText}>No posts found.</Text>}
+          ListEmptyComponent={<Text style={a.emptyText}>No posts match. Try other words.</Text>}
         />
       )}
       {videoFor && !videoFor.duration ? <DurationProbe uri={videoFor.post.media_url} onLength={gotLength} /> : null}

@@ -134,7 +134,7 @@ export default function AdminAdvertisers() {
           </div>
         )
       ) : tab === "review" || tab === "campaigns" ? (
-        !campaigns ? <p className="muted">Loading…</p> : !campaigns.length ? <p className="muted">Nothing here.</p> : (
+        !campaigns ? <p className="muted">Loading…</p> : !campaigns.length ? <p className="adm-empty">Nothing here yet.</p> : (
           <div className="adm-list">
             {campaigns.map((c) => (
               <div key={c.id} className="adm-card am-admin-row">
