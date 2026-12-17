@@ -423,3 +423,17 @@
 .adm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .adm-decide { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
 .adm-decide .adm-btn { min-height: 44px; font-size: 14px; }
+
+/* people pages */
+.adm-chat { flex-direction: row; align-items: center; gap: 12px; width: 100%; font: inherit; cursor: pointer; }
+.adm-chat .av { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--surface-alt); font-weight: 800; }
+.adm-chat .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.adm-chat.unread { border-color: rgba(255, 99, 74, 0.45); }
+.adm-chat.unread .av { background: var(--rose-dim); color: var(--rose); }
+.adm-count { min-width: 24px; height: 24px; padding: 0 7px; box-sizing: border-box; border-radius: 999px; background: var(--rose); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; flex: none; }
+.adm-table tbody tr:hover td { background: rgba(255, 255, 255, 0.02); }
+.adm-scroll { border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.adm-scroll .adm-table th { padding: 12px 14px; }
+.adm-scroll .adm-table td { padding: 12px 14px; }
+.adm-scroll .adm-table tr:last-child td { border-bottom: 0; }
+.adm-search input { border-radius: 999px; padding: 0 16px; min-height: 42px; }

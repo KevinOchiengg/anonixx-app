@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import { Badge, fmtDate } from "@/components/admin/bits";
+import { AllClear, PageHead, fmtDate } from "@/components/admin/bits";
 import { usePaged } from "@/components/admin/bits";
 
 type Conv = { user_id: string; name: string; last_text: string; last_sender: string; last_at: string | null; unread: number };
@@ -19,7 +19,7 @@ export default function AdminSupport() {
 
   const loadConvs = useCallback(async () => {
     try {
-      setConvs((await api<{ conversations: Conv[] }>("/admin/support/conversations?limit=100")).conversations);
+      setConvs((await api<{ conversations: Conv[] }>("/admin/support/conversations?limit=100")).conversations.sort((x, y) => Number(y.unread > 0) - Number(x.unread > 0)));
       setError("");
     } catch (e) {
       setError((e as Error).message);
@@ -94,18 +94,21 @@ export default function AdminSupport() {
 
   return (
     <>
-      <h2>Customer support</h2>
+      <PageHead title="Support" sub="People who wrote in. Unread chats come first." />
       {error ? <p className="err">{error}</p> : null}
-      {!convs ? <p className="muted">Loading…</p> : convs.length === 0 ? <p className="muted">No one has written in yet.</p> : (
+      {!convs ? <p className="muted">Loading…</p> : convs.length === 0 ? <AllClear text="No one has written in yet." /> : (
         <><div className="adm-list">
           {pg.rows.map((c) => (
-            <button key={c.user_id} className="adm-card adm-link" onClick={() => setOpen(c)}>
-              <div className="adm-foot">
-                <b>{c.name}</b>
-                {c.unread ? <Badge tone="bad">{c.unread} new</Badge> : null}
-              </div>
-              <span className="muted small adm-clip">{c.last_sender === "admin" ? "You: " : ""}{c.last_text}</span>
-              <span className="muted small">{fmtDate(c.last_at)}</span>
+            <button key={c.user_id} className={`adm-card adm-link adm-chat${c.unread ? " unread" : ""}`} onClick={() => setOpen(c)}>
+              <span className="av" aria-hidden>{(c.name || "?").charAt(0).toUpperCase()}</span>
+              <span className="body">
+                <span className="adm-foot">
+                  <b>{c.name}</b>
+                  <span className="muted small">{fmtDate(c.last_at)}</span>
+                </span>
+                <span className="muted small adm-clip">{c.last_sender === "admin" ? "You: " : ""}{c.last_text}</span>
+              </span>
+              {c.unread ? <span className="adm-count">{c.unread}</span> : null}
             </button>
           ))}
         </div>{pg.tools}</>

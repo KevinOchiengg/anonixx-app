@@ -6,7 +6,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { rp, rf } from '../../utils/responsive';
 import { useToast } from '../../components/ui/Toast';
 import T from '../../utils/theme';
-import { apiFetch, AdminHeader, a } from './adminShared';
+import { apiFetch, AdminHeader, AllClear, a } from './adminShared';
 
 const ConversationRow = React.memo(({ item, onPress }) => (
   <TouchableOpacity style={a.card} onPress={() => onPress(item)} activeOpacity={0.85}>
@@ -34,7 +34,7 @@ export default function AdminSupportScreen({ navigation }) {
   const load = useCallback(async () => {
     try {
       const { ok, data } = await apiFetch('/admin/support/conversations');
-      if (ok) setConvos(data.conversations || []);
+      if (ok) setConvos((data.conversations || []).sort((x, y) => Number(y.unread > 0) - Number(x.unread > 0)));
     } catch {
       showToast({ type: 'error', message: 'Could not load inbox.' });
     } finally {
@@ -51,7 +51,7 @@ export default function AdminSupportScreen({ navigation }) {
 
   return (
     <SafeAreaView style={a.safe} edges={['top', 'left', 'right']}>
-      <AdminHeader title="Support inbox" onBack={() => navigation.goBack()} />
+      <AdminHeader title="Support" sub="People who wrote in. Unread chats come first." onBack={() => navigation.goBack()} />
       {loading ? (
         <View style={a.centered}><ActivityIndicator color={T.primary} size="large" /></View>
       ) : (
@@ -61,7 +61,7 @@ export default function AdminSupportScreen({ navigation }) {
           renderItem={({ item }) => <ConversationRow item={item} onPress={open} />}
           contentContainerStyle={a.listContent}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={T.primary} />}
-          ListEmptyComponent={<Text style={a.emptyText}>No conversations yet.</Text>}
+          ListEmptyComponent={<AllClear text="No one has written in yet." />}
         />
       )}
     </SafeAreaView>

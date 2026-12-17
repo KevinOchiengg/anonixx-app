@@ -78,7 +78,7 @@ export default function AdminLiveScreen({ navigation }) {
 
   return (
     <SafeAreaView style={a.safe} edges={['top']}>
-      <AdminHeader title="Live now" onBack={() => navigation.goBack()} />
+      <AdminHeader title="Live now" sub="Who is in the app and on the website right now." onBack={() => navigation.goBack()} />
       {!d && !error ? <View style={a.centered}><ActivityIndicator color={T.primary} /></View> : (
         <ScrollView contentContainerStyle={a.listContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={T.primary} />}>
           {error ? <Text style={s.err}>{error}</Text> : null}

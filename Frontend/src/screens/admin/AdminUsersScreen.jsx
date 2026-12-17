@@ -2,19 +2,22 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity, TouchableWithoutFeedback,
-  ActivityIndicator,
+  ActivityIndicator, ScrollView,
 } from 'react-native';
 import { Alert, prompt } from '../../utils/confirm';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  ArrowLeft, Search, ShieldCheck, ShieldOff, BadgeCheck, Coins, Trash2, X, ChevronDown, ChevronUp,
+  Search, ShieldCheck, ShieldOff, BadgeCheck, Coins, Trash2, X, ChevronDown, ChevronUp,
 } from 'lucide-react-native';
 
 import { rs, rf, rp, SPACING, FONT, RADIUS, HIT_SLOP, BUTTON_HEIGHT } from '../../utils/responsive';
 import { useToast } from '../../components/ui/Toast';
 import { API_BASE_URL } from '../../config/api';
 import T from '../../utils/theme';
+import { AdminHeader, AllClear } from './adminShared';
+
+const FILTERS = [['', 'All'], ['verified', 'Verified'], ['premium', 'Premium'], ['banned', 'Banned'], ['admins', 'Admins']];
 
 // One labelled action in the expanded panel.
 const ActionBtn = ({ icon: Icon, label, onPress, danger, on }) => (
@@ -86,15 +89,19 @@ export default function AdminUsersScreen({ navigation, route }) {
   const [hasMore, setHasMore] = useState(false);
   const [moreBusy, setMoreBusy] = useState(false);
   const lastSearch = useRef('');
-  const loadUsers = useCallback(async (search = '') => {
+  const [status, setStatus] = useState('');
+  const [total, setTotal] = useState(null);
+  const statusRef = useRef('');
+  const loadUsers = useCallback(async (search = lastSearch.current) => {
     setLoading(true);
     lastSearch.current = search;
     try {
       const headers = await authHeaders();
       const params = new URLSearchParams({ limit: '50' });
       if (search.trim()) params.set('search', search.trim());
+      if (statusRef.current) params.set('status', statusRef.current);
       const res = await fetch(`${API_BASE_URL}/api/v1/admin/users?${params}`, { headers });
-      if (res.ok) { const d = await res.json(); setUsers(d.users || []); setHasMore((d.users || []).length < (d.total || 0)); }
+      if (res.ok) { const d = await res.json(); setUsers(d.users || []); setTotal(d.total ?? null); setHasMore((d.users || []).length < (d.total || 0)); }
     } catch {
       showToast({ type: 'error', message: 'Could not load users.' });
     } finally {
@@ -109,6 +116,7 @@ export default function AdminUsersScreen({ navigation, route }) {
       const headers = await authHeaders();
       const params = new URLSearchParams({ limit: '50', skip: String(users.length) });
       if (lastSearch.current.trim()) params.set('search', lastSearch.current.trim());
+      if (statusRef.current) params.set('status', statusRef.current);
       const res = await fetch(`${API_BASE_URL}/api/v1/admin/users?${params}`, { headers });
       if (res.ok) {
         const d = await res.json();
@@ -120,6 +128,12 @@ export default function AdminUsersScreen({ navigation, route }) {
   }, [hasMore, moreBusy, loading, users.length, authHeaders]);
 
   useEffect(() => { loadUsers(''); }, [loadUsers]);
+
+  const pickStatus = useCallback((k) => {
+    statusRef.current = k;
+    setStatus(k);
+    loadUsers();
+  }, [loadUsers]);
 
   const handleSearchChange = useCallback((text) => {
     setQuery(text);
@@ -210,25 +224,27 @@ export default function AdminUsersScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
-      <View style={s.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={HIT_SLOP} style={s.headerBtn}>
-          <ArrowLeft size={rs(20)} color={T.text} />
-        </TouchableOpacity>
-        <Text style={s.headerTitle}>Users</Text>
-        <View style={s.headerBtn} />
-      </View>
+      <AdminHeader title="Users" sub={total != null ? `${total.toLocaleString()} people. Tap one to ban, verify or adjust coins.` : 'Find anyone by email or name.'} onBack={() => navigation.goBack()} />
 
       <View style={s.searchRow}>
         <Search size={rs(15)} color={T.textMuted} />
         <TextInput
           value={query}
           onChangeText={handleSearchChange}
-          placeholder="Search email, username, anon name…"
+          placeholder="Email, username or anonymous name"
           placeholderTextColor={T.textMuted}
           style={s.searchInput}
           autoCapitalize="none"
         />
       </View>
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.chipBar} contentContainerStyle={s.chips}>
+        {FILTERS.map(([k, l]) => (
+          <TouchableOpacity key={k} style={[s.chip, status === k && s.chipOn]} onPress={() => pickStatus(k)} hitSlop={HIT_SLOP} accessibilityState={{ selected: status === k }}>
+            <Text style={[s.chipText, status === k && s.chipTextOn]}>{l}</Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
 
       {/* A tap anywhere outside the open user's actions folds them back. */}
       <TouchableWithoutFeedback onPress={() => setOpenId(null)} accessible={false}>
@@ -259,7 +275,7 @@ export default function AdminUsersScreen({ navigation, route }) {
           contentContainerStyle={s.listContent}
           onScrollBeginDrag={() => setOpenId(null)}
           keyboardShouldPersistTaps="handled"
-          ListEmptyComponent={<Text style={s.emptyText}>No users found.</Text>}
+          ListEmptyComponent={<AllClear text="No one matches. Try another name or filter." />}
         />
       )}
       </View>
@@ -289,6 +305,12 @@ const s = StyleSheet.create({
   searchInput: { flex: 1, color: T.text, fontSize: FONT.sm },
 
   listContent: { padding: SPACING.md, gap: rp(8), paddingBottom: rs(40) },
+  chipBar: { flexGrow: 0, marginTop: rp(10) },
+  chips: { gap: rp(6), paddingHorizontal: SPACING.md },
+  chip: { height: rs(36), paddingHorizontal: rp(14), borderRadius: 999, justifyContent: 'center', backgroundColor: T.surface },
+  chipOn: { backgroundColor: T.primaryDim },
+  chipText: { fontSize: rf(13), color: T.textSecondary, fontFamily: 'DMSans-SemiBold' },
+  chipTextOn: { color: T.primary, fontFamily: 'DMSans-Bold' },
   emptyText: { color: T.textMuted, fontSize: FONT.sm, textAlign: 'center', marginTop: rs(40) },
 
   userCard: {

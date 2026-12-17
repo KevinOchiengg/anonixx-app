@@ -114,15 +114,24 @@ async def get_stats(
 
 # ─── User Management ──────────────────────────────────────────
 
+USER_FILTERS = {
+    "verified": {"is_verified": True},
+    "premium":  {"is_premium": True},
+    "banned":   {"is_active": False},
+    "admins":   {"is_admin": True},
+}
+
+
 @router.get("/users", summary="List users — paginated, searchable")
 async def list_users(
     skip:   int            = Query(0,  ge=0),
     limit:  int            = Query(20, ge=1, le=100),
     search: Optional[str]  = Query(None, description="Filter by email, username, or anonymous name"),
+    status: Optional[str]  = Query(None, pattern="^(verified|premium|banned|admins)$"),
     admin_id: str = Depends(require_admin),
     db=Depends(get_database),
 ):
-    query = {}
+    query = dict(USER_FILTERS.get(status, {}))
     if search:
         query["$or"] = [
             {"email":          {"$regex": search, "$options": "i"}},

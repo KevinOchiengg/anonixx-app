@@ -56,7 +56,7 @@ export default function LinkupsPage() {
   return (
     <>
       <div className="adm-pagehead">
-        <div><h2>Link ups</h2><p>Who knocked on whom, what they paid, and whether anyone talked.</p></div>
+        <div><h2 className="adm-serif">Link ups</h2><p>Who knocked on whom, what they paid, and whether anyone talked.</p></div>
         <div className="lu-filters">
           <input className="adm-input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, @username or email" aria-label="Search people" />
           <select className="adm-select" value={status} onChange={(e) => { setSkip(0); setStatus(e.target.value); }} aria-label="Status">

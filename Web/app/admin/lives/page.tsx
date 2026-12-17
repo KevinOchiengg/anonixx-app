@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { useConfirm } from "@/lib/confirm";
 import { money } from "@/lib/lives";
 import { useAdminRole } from "@/components/admin/AdminShell";
-import { Badge, Tabs, fmtDate, usePaged, useTab } from "@/components/admin/bits";
+import { AllClear, Badge, PageHead, Tabs, fmtDate, usePaged, useTab } from "@/components/admin/bits";
 
 type Host = { name?: string; avatar_url?: string | null };
 type LiveRow = {
@@ -55,7 +55,7 @@ function LivesTab() {
         ))}
       </div>
       {error ? <p className="err">{error}</p> : null}
-      {!rows ? <p className="muted">Loading…</p> : !rows.length ? <p className="muted">No lives yet.</p> : (
+      {!rows ? <p className="muted">Loading…</p> : !rows.length ? <AllClear text="No lives yet." /> : (
         <>
           <div className="adm-scroll">
             <table className="adm-table">
@@ -120,7 +120,7 @@ function PayoutsTab() {
         Earnings from finished weeks (Monday to Sunday). One coin pays KES {data.rates.KES} on M-Pesa or USD {data.rates.USD} on PayPal and bank.
         Send the money, then enter the transaction reference and mark it paid.
       </p>
-      {!data.due.length ? <p className="muted">Nothing is owed right now.</p> : (
+      {!data.due.length ? <AllClear text="Nothing is owed right now." /> : (
         <div className="adm-list">
           {data.due.map((d) => (
             <div key={d.host_id} className="adm-card">
@@ -205,8 +205,7 @@ export default function AdminLives() {
 
   return (
     <>
-      <h2>Lives</h2>
-      <p className="muted small">Paid lives: hosts keep 80% of entry fees and all gifts, paid weekly by M-Pesa, PayPal or bank transfer.</p>
+      <PageHead title="Lives" sub="Hosts keep 80% of entry fees and all gifts, paid weekly by M-Pesa, PayPal or bank transfer." />
       {superAdmin ? <Tabs value={tab} options={TABS} onChange={setTab} /> : null}
       {tab === "Payouts" && superAdmin ? <PayoutsTab /> : tab === "Hosts" && superAdmin ? <HostsTab /> : <LivesTab />}
     </>

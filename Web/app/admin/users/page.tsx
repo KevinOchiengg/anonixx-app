@@ -5,7 +5,7 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { X } from "lucide-react";
 import { useAdminRole } from "@/components/admin/AdminShell";
-import { Badge, Pager, fmtDate } from "@/components/admin/bits";
+import { AllClear, Badge, PageHead, Pager, fmtDate } from "@/components/admin/bits";
 import { askConfirm, askPrompt } from "@/lib/confirm";
 
 type U = {
@@ -15,6 +15,7 @@ type U = {
 };
 type Page = { total: number; skip: number; limit: number; users: U[] };
 const LIMIT = 20;
+const FILTERS = [["", "All"], ["verified", "Verified"], ["premium", "Premium"], ["banned", "Banned"], ["admins", "Admins"]] as const;
 
 export default function AdminUsers() {
   const { isSuper } = useAdminRole();
@@ -25,6 +26,7 @@ export default function AdminUsers() {
     if (q0) { setQ(q0); setSearch(q0); }
   }, []);
   const [skip, setSkip] = useKept("skip", 0);
+  const [status, setStatus] = useKept<string>("status", "");
   const [data, setData] = useState<Page | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -52,12 +54,13 @@ export default function AdminUsers() {
     try {
       const p = new URLSearchParams({ skip: String(skip), limit: String(LIMIT) });
       if (search) p.set("search", search);
+      if (status) p.set("status", status);
       setData(await api<Page>(`/admin/users?${p}`));
       setError("");
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [skip, search]);
+  }, [skip, search, status]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -94,13 +97,18 @@ export default function AdminUsers() {
 
   return (
     <>
-      <h2>Users</h2>
+      <PageHead title="Users" sub={data ? `${data.total.toLocaleString()} ${status ? FILTERS.find(([k]) => k === status)?.[1].toLowerCase() : ""} people. Manage opens ban, verify and coins.` : "Find anyone by email or name."} />
       <form className="adm-search" onSubmit={(e) => { e.preventDefault(); setSkip(0); setSearch(q.trim()); }}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search email, username or anonymous name" />
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Email, username or anonymous name" aria-label="Search users" />
         <button className="adm-btn primary">Search</button>
       </form>
+      <div className="adm-tabs" role="group" aria-label="Show">
+        {FILTERS.map(([k, l]) => (
+          <button key={k} type="button" className={status === k ? "on" : ""} aria-pressed={status === k} onClick={() => { setSkip(0); setStatus(k); }}>{l}</button>
+        ))}
+      </div>
       {error ? <p className="err">{error}</p> : null}
-      {!data ? <p className="muted">Loading…</p> : data.users.length === 0 ? <p className="muted">No users found.</p> : (
+      {!data ? <p className="muted">Loading…</p> : data.users.length === 0 ? <AllClear text="No one matches. Try another name or filter." /> : (
         <div className="adm-scroll">
           <table className="adm-table adm-users">
             <thead>

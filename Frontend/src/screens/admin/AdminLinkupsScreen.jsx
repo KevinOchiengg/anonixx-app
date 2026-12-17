@@ -7,7 +7,7 @@ import { ArrowRight, Search } from 'lucide-react-native';
 import { rs, rp, rf, SPACING, FONT, RADIUS } from '../../utils/responsive';
 import { openActivity } from '../../utils/activity';
 import T from '../../utils/theme';
-import { apiFetch, AdminHeader, AdminPager, a } from './adminShared';
+import { apiFetch, AdminHeader, AdminPager, AllClear, a } from './adminShared';
 
 const LIMIT = 50;
 const STATUSES = [['', 'All'], ['accepted', 'In the chat'], ['pending', 'Waiting'], ['declined', 'Declined'], ['refunded', 'Refunded']];
@@ -102,7 +102,7 @@ export default function AdminLinkupsScreen({ navigation }) {
 
   return (
     <SafeAreaView style={a.safe} edges={['top', 'left', 'right']}>
-      <AdminHeader title="Link ups" onBack={() => navigation.goBack()} />
+      <AdminHeader title="Link ups" sub="Who knocked on whom, what they paid, and whether anyone talked." onBack={() => navigation.goBack()} />
       <View style={a.searchRow}>
         <Search size={rs(16)} color={T.textMuted} />
         <TextInput style={a.searchInput} value={q} onChangeText={setQ} placeholder="Name, @username or email"
@@ -122,7 +122,7 @@ export default function AdminLinkupsScreen({ navigation }) {
           keyExtractor={(r) => r.id}
           renderItem={({ item }) => <Row r={item} open={open === item.id} onToggle={toggle} go={go} />}
           ListHeaderComponent={header}
-          ListEmptyComponent={d ? <Text style={a.emptyText}>No link ups in this range.</Text> : null}
+          ListEmptyComponent={d ? <AllClear text="No link ups in this range." /> : null}
           ListFooterComponent={d ? <AdminPager skip={d.skip} limit={d.limit} total={d.total} onSkip={setSkip} /> : null}
           contentContainerStyle={a.listContent}
           keyboardShouldPersistTaps="handled"
