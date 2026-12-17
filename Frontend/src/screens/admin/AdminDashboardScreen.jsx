@@ -1,11 +1,11 @@
-/** Admin overview: counts, revenue (refreshed often), links to users and moderation. */
+/** Admin home: what needs you, today's numbers, every admin page in groups with search, then the numbers. */
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator,
+  View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ArrowLeft, BadgeCheck, Users, Flag, TrendingUp, Megaphone, AlertTriangle, FileText, MessageCircle, RotateCcw, Search, HeartHandshake, Sparkles, Activity, Eye, Bot } from 'lucide-react-native';
+import { ArrowLeft, BadgeCheck, Users, Flag, TrendingUp, Megaphone, AlertTriangle, FileText, MessageCircle, RotateCcw, Search, HeartHandshake, Sparkles, Activity, Eye, Bot, Plus, Check, SquarePen } from 'lucide-react-native';
 
 import { rs, rf, rp, SPACING, FONT, RADIUS, HIT_SLOP } from '../../utils/responsive';
 import { useToast } from '../../components/ui/Toast';
@@ -13,6 +13,33 @@ import { API_BASE_URL } from '../../config/api';
 import T from '../../utils/theme';
 
 const REVENUE_POLL_MS = 5000;
+
+// Every admin screen, grouped as on the website's side menu.
+const PAGES = [
+  { group: 'Content', route: 'Studio', label: 'Post a drop', Icon: SquarePen },
+  { group: 'Content', route: 'AdminPosts', label: 'Posts', Icon: FileText },
+  { group: 'Content', route: 'AdminSearch', label: 'Search tools', Icon: Search },
+  { group: 'Content', route: 'AdminCaptionAi', label: 'AI captions', Icon: Sparkles, superOnly: true },
+  { group: 'Content', route: 'AdminControl', label: 'Control room', Icon: Bot, superOnly: true },
+  { group: 'Safety', route: 'AdminMediaReview', label: 'Photos & videos', Icon: Eye, need: 'media' },
+  { group: 'Safety', route: 'AdminModeration', label: 'Moderation', Icon: Flag, need: 'reports' },
+  { group: 'Safety', route: 'AdminDeceptionReports', label: 'Deception reports', Icon: AlertTriangle },
+  { group: 'Safety', route: 'AdminRefunds', label: 'Refunds', Icon: RotateCcw, need: 'refunds', withRole: true },
+  { group: 'People', route: 'AdminUsers', label: 'Users', Icon: Users, withRole: true },
+  { group: 'People', route: 'AdminSupport', label: 'Support', Icon: MessageCircle, need: 'chats' },
+  { group: 'People', route: 'AdminLinkups', label: 'Link ups', Icon: HeartHandshake, superOnly: true },
+  { group: 'People', route: 'AdminLive', label: 'Live now', Icon: Activity, superOnly: true },
+  { group: 'Money & growth', route: 'AdminAds', label: 'Ads', Icon: Megaphone, superOnly: true },
+  { group: 'Money & growth', route: 'AdminAdvertisers', label: 'Advertisers', Icon: BadgeCheck, superOnly: true },
+];
+const GROUPS = ['Content', 'Safety', 'People', 'Money & growth'];
+
+const NEEDS = [
+  { key: 'media', label: 'Photos & videos to check', sub: 'Waiting for a look', route: 'AdminMediaReview' },
+  { key: 'reports', label: 'Reports', sub: 'Flagged posts and fake profiles', route: 'AdminModeration' },
+  { key: 'chats', label: 'Support chats', sub: 'Unread', route: 'AdminSupport' },
+  { key: 'refunds', label: 'Refunds', sub: 'Waiting for a decision', route: 'AdminRefunds' },
+];
 
 const StatCard = React.memo(({ label, value, sub }) => (
   <View style={s.statCard}>
@@ -86,6 +113,8 @@ export default function AdminDashboardScreen({ navigation }) {
   const [revenue, setRevenue] = useState(null);
   const [role, setRole]       = useState({ is_super_admin: false });
   const [loading, setLoading] = useState(true);
+  const [needs, setNeeds]     = useState(null);
+  const [q, setQ]             = useState('');
   const pollRef = useRef(null);
 
   const authHeaders = useCallback(async () => {
@@ -96,10 +125,11 @@ export default function AdminDashboardScreen({ navigation }) {
   const loadStats = useCallback(async (silent = false) => {
     try {
       const headers = await authHeaders();
-      const [statsRes, revRes, meRes] = await Promise.all([
+      const [statsRes, revRes, meRes, needsRes] = await Promise.all([
         fetch(`${API_BASE_URL}/api/v1/admin/stats`, { headers }),
         fetch(`${API_BASE_URL}/api/v1/admin/revenue`, { headers }),
         fetch(`${API_BASE_URL}/api/v1/admin/me`, { headers }),
+        fetch(`${API_BASE_URL}/api/v1/admin/needs-you`, { headers }),
       ]);
       if (statsRes.status === 403) {
         showToast({ type: 'error', message: 'Admin access required.' });
@@ -109,6 +139,7 @@ export default function AdminDashboardScreen({ navigation }) {
       if (statsRes.ok) setStats(await statsRes.json());
       if (revRes.ok) setRevenue(await revRes.json());
       if (meRes.ok) setRole(await meRes.json());
+      if (needsRes.ok) setNeeds(await needsRes.json());
     } catch {
       if (!silent) showToast({ type: 'error', message: 'Could not load dashboard.' });
     } finally {
@@ -130,180 +161,117 @@ export default function AdminDashboardScreen({ navigation }) {
     );
   }
 
+  const open = (p) => navigation.navigate(p.route, p.withRole ? { isSuper: !!role.is_super_admin } : undefined);
+  const term = q.trim().toLowerCase();
+  const pages = PAGES.filter((p) => (!p.superOnly || role.is_super_admin) && (!term || p.label.toLowerCase().includes(term) || p.group.toLowerCase().includes(term)));
+  const cards = NEEDS.filter((c) => needs?.[c.key] != null);
+  const quiet = needs ? [needs.failed ? `${needs.failed} failed post${needs.failed === 1 ? '' : 's'}` : null, needs.alerts ? `${needs.alerts} system alert${needs.alerts === 1 ? '' : 's'}` : null].filter(Boolean) : [];
+
   return (
     <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
       <View style={s.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={HIT_SLOP} style={s.headerBtn}>
+        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={HIT_SLOP} style={s.backBtn} accessibilityLabel="Back">
           <ArrowLeft size={rs(20)} color={T.text} />
         </TouchableOpacity>
-        <Text style={s.headerTitle}>{role.is_super_admin ? 'Super admin' : 'Admin'}</Text>
-        <View style={s.headerBtn} />
+        <View style={{ flex: 1 }}>
+          <Text style={s.kicker}>{role.is_super_admin ? 'Super admin' : 'Admin'}</Text>
+          <Text style={s.title}>Needs you</Text>
+        </View>
       </View>
+      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <View style={s.search}>
+          <Search size={rs(18)} color={T.textSecondary} />
+          <TextInput value={q} onChangeText={setQ} placeholder="Find a page" placeholderTextColor={T.textMuted} style={s.searchInput}
+            returnKeyType="search" accessibilityLabel="Find a page" />
+        </View>
 
-      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
-        {/* Revenue ticker */}
-        <View style={s.revenueCard}>
-          <View style={s.revenueTop}>
-            <TrendingUp size={rs(16)} color={T.primary} />
-            <Text style={s.revenueLabel}>Total revenue</Text>
-            <View style={s.liveDot} />
-          </View>
-          <Text style={s.revenueValue}>${revenue?.total_usd?.toFixed(2) ?? '0.00'}</Text>
-          {revenue?.by_method && Object.keys(revenue.by_method).length > 0 && (
-            <View style={s.methodRow}>
-              {Object.entries(revenue.by_method).map(([method, data]) => (
-                <View key={method} style={s.methodChip}>
-                  <Text style={s.methodChipText}>{method}: ${data.total_usd.toFixed(2)}</Text>
+        {term ? null : (
+          <>
+            <View style={s.needGrid}>
+              {cards.map((c) => {
+                const v = needs[c.key] || 0;
+                return (
+                  <TouchableOpacity key={c.key} style={s.need} onPress={() => open(PAGES.find((p) => p.route === c.route))} activeOpacity={0.85}>
+                    <Text style={[s.needValue, !v && { color: T.textSecondary }]}>{v}</Text>
+                    <Text style={s.needLabel}>{c.label}</Text>
+                    <Text style={s.needSub}>{v ? c.sub : 'All clear'}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <View style={s.clearRow}>
+              {quiet.length ? <AlertTriangle size={rs(16)} color={T.warn} /> : <Check size={rs(16)} color="#34d399" strokeWidth={2.4} />}
+              <Text style={s.clearText}>{quiet.length ? `${quiet.join(' and ')}. See them on the website.` : 'Failed posts and system alerts: all clear'}</Text>
+            </View>
+            {needs?.today ? (
+              <View style={s.today}>
+                {[['Active today', needs.today.active], ['Sign-ups', needs.today.signups], ['Drops', needs.today.drops]].map(([l, v]) => (
+                  <View key={l} style={s.todayCell}><Text style={s.todayLabel}>{l}</Text><Text style={s.todayValue}>{v}</Text></View>
+                ))}
+              </View>
+            ) : null}
+          </>
+        )}
+
+        {GROUPS.map((g) => {
+          const list = pages.filter((p) => p.group === g);
+          if (!list.length) return null;
+          return (
+            <View key={g} style={s.group}>
+              <Text style={s.groupTitle}>{g}</Text>
+              <View style={s.tiles}>
+                {list.map((p) => {
+                  const badge = p.need ? needs?.[p.need] || 0 : 0;
+                  return (
+                    <TouchableOpacity key={p.route} style={s.tile} onPress={() => open(p)} activeOpacity={0.85} accessibilityLabel={badge ? `${p.label}, ${badge} waiting` : p.label}>
+                      <p.Icon size={rs(18)} color={T.primary} />
+                      <Text style={s.tileText} numberOfLines={1}>{p.label}</Text>
+                      {badge ? <Text style={s.badge}>{badge > 99 ? '99+' : badge}</Text> : null}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          );
+        })}
+        {term && !pages.length ? <Text style={s.clearText}>No page matches. More pages are on the website admin.</Text> : null}
+
+        {term ? null : (
+          <>
+            <Text style={s.groupTitle}>Numbers</Text>
+            <View style={s.revenueCard}>
+              <View style={s.revenueTop}>
+                <TrendingUp size={rs(16)} color={T.primary} />
+                <Text style={s.revenueLabel}>Total revenue</Text>
+                <View style={s.liveDot} />
+              </View>
+              <Text style={s.revenueValue}>${revenue?.total_usd?.toFixed(2) ?? '0.00'}</Text>
+              {revenue?.by_method && Object.keys(revenue.by_method).length > 0 && (
+                <View style={s.methodRow}>
+                  {Object.entries(revenue.by_method).map(([method, data]) => (
+                    <View key={method} style={s.methodChip}>
+                      <Text style={s.methodChipText}>{method}: ${data.total_usd.toFixed(2)}</Text>
+                    </View>
+                  ))}
                 </View>
-              ))}
+              )}
             </View>
-          )}
-        </View>
-
-        {/* Stat grid */}
-        <View style={s.statGrid}>
-          <StatCard label="Total users" value={stats?.users?.total ?? 0} sub={`${stats?.users?.active_last_30d ?? 0} active (30d)`} />
-          <StatCard label="Admins" value={stats?.users?.admins ?? 0} />
-          <StatCard label="Banned" value={stats?.users?.banned ?? 0} />
-          <StatCard label="Verified" value={stats?.users?.verified ?? 0} />
-          <StatCard label="Total drops" value={stats?.content?.total_drops ?? 0} sub={`${stats?.content?.drops_today ?? 0} today`} />
-          <StatCard label="Open chats" value={stats?.support?.open_conversations ?? 0} />
-          <StatCard label="Refunds" value={stats?.support?.pending_refunds ?? 0} sub="pending" />
-        </View>
-
-        {role.is_super_admin ? <FeedTestCard authHeaders={authHeaders} /> : null}
-
-        {role.is_super_admin ? (
-          <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminControl')} activeOpacity={0.85}>
-            <Bot size={rs(20)} color={T.primary} />
-            <View style={{ flex: 1 }}>
-              <Text style={s.navCardTitle}>Control room</Text>
-              <Text style={s.navCardDesc}>Your agent team: goal, numbers, activity and messages</Text>
+            <View style={s.statGrid}>
+              <StatCard label="Total users" value={stats?.users?.total ?? 0} sub={`${stats?.users?.active_last_30d ?? 0} active (30d)`} />
+              <StatCard label="Admins" value={stats?.users?.admins ?? 0} />
+              <StatCard label="Banned" value={stats?.users?.banned ?? 0} />
+              <StatCard label="Verified" value={stats?.users?.verified ?? 0} />
+              <StatCard label="Total drops" value={stats?.content?.total_drops ?? 0} sub={`${stats?.content?.drops_today ?? 0} today`} />
+              <StatCard label="Premium" value={stats?.users?.premium ?? 0} />
             </View>
-          </TouchableOpacity>
-        ) : null}
-
-        {/* Nav */}
-        <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminUsers', { isSuper: !!role.is_super_admin })} activeOpacity={0.85}>
-          <Users size={rs(20)} color={T.primary} />
-          <View style={{ flex: 1 }}>
-            <Text style={s.navCardTitle}>Users</Text>
-            <Text style={s.navCardDesc}>
-              {role.is_super_admin ? 'Search, ban, delete, verify, grant admin, adjust coins' : 'Search, ban, verify'}
-            </Text>
-          </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminPosts')} activeOpacity={0.85}>
-          <FileText size={rs(20)} color={T.primary} />
-          <View style={{ flex: 1 }}>
-            <Text style={s.navCardTitle}>Posts</Text>
-            <Text style={s.navCardDesc}>Browse, search and delete any post</Text>
-          </View>
-        </TouchableOpacity>
-
-        {role.is_super_admin ? (
-          <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminLinkups')} activeOpacity={0.85}>
-            <HeartHandshake size={rs(20)} color={T.primary} />
-            <View style={{ flex: 1 }}>
-              <Text style={s.navCardTitle}>Link ups</Text>
-              <Text style={s.navCardDesc}>Who knocked on whom, what they paid, and whether anyone talked</Text>
-            </View>
-          </TouchableOpacity>
-        ) : null}
-
-        <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminSupport')} activeOpacity={0.85}>
-          <MessageCircle size={rs(20)} color={T.primary} />
-          <View style={{ flex: 1 }}>
-            <Text style={s.navCardTitle}>Customer support</Text>
-            <Text style={s.navCardDesc}>Chat with users who wrote in</Text>
-          </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={s.navCard}
-          onPress={() => navigation.navigate('AdminRefunds', { isSuper: !!role.is_super_admin })}
-          activeOpacity={0.85}
-        >
-          <RotateCcw size={rs(20)} color={T.primary} />
-          <View style={{ flex: 1 }}>
-            <Text style={s.navCardTitle}>Refund requests</Text>
-            <Text style={s.navCardDesc}>{role.is_super_admin ? 'Accept or reject coin refunds' : 'View — a super admin decides'}</Text>
-          </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminMediaReview')} activeOpacity={0.85}>
-          <Eye size={rs(20)} color={T.primary} />
-          <View style={{ flex: 1 }}>
-            <Text style={s.navCardTitle}>Photos & videos to check</Text>
-            <Text style={s.navCardDesc}>Hidden from guests until you mark them safe or adult</Text>
-          </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminModeration')} activeOpacity={0.85}>
-          <Flag size={rs(20)} color={T.primary} />
-          <View style={{ flex: 1 }}>
-            <Text style={s.navCardTitle}>Moderation queue</Text>
-            <Text style={s.navCardDesc}>Flagged and hidden drops awaiting review</Text>
-          </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminSearch')} activeOpacity={0.85}>
-          <Search size={rs(20)} color={T.primary} />
-          <View style={{ flex: 1 }}>
-            <Text style={s.navCardTitle}>Search</Text>
-            <Text style={s.navCardDesc}>What people search, can't find, and the slang list</Text>
-          </View>
-        </TouchableOpacity>
-
-        {role.is_super_admin ? (
-          <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminAds')} activeOpacity={0.85}>
-            <Megaphone size={rs(20)} color={T.primary} />
-            <View style={{ flex: 1 }}>
-              <Text style={s.navCardTitle}>Feed ads</Text>
-              <Text style={s.navCardDesc}>Offers, earnings and feed ads</Text>
-            </View>
-          </TouchableOpacity>
-        ) : null}
-
-        {role.is_super_admin ? (
-          <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminAdvertisers')} activeOpacity={0.85}>
-            <BadgeCheck size={rs(20)} color={T.primary} />
-            <View style={{ flex: 1 }}>
-              <Text style={s.navCardTitle}>Advertisers</Text>
-              <Text style={s.navCardDesc}>Verify advertisers, review paid ads, payments and refunds</Text>
-            </View>
-          </TouchableOpacity>
-        ) : null}
-
-        {role.is_super_admin ? (
-          <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminLive')} activeOpacity={0.85}>
-            <Activity size={rs(20)} color={T.primary} />
-            <View style={{ flex: 1 }}>
-              <Text style={s.navCardTitle}>Live now</Text>
-              <Text style={s.navCardDesc}>Who's in the app and on the website right now</Text>
-            </View>
-          </TouchableOpacity>
-        ) : null}
-
-        {role.is_super_admin ? (
-          <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminCaptionAi')} activeOpacity={0.85}>
-            <Sparkles size={rs(20)} color={T.primary} />
-            <View style={{ flex: 1 }}>
-              <Text style={s.navCardTitle}>AI captions</Text>
-              <Text style={s.navCardDesc}>Caption tone and offers, and which captions perform</Text>
-            </View>
-          </TouchableOpacity>
-        ) : null}
-
-        <TouchableOpacity style={s.navCard} onPress={() => navigation.navigate('AdminDeceptionReports')} activeOpacity={0.85}>
-          <AlertTriangle size={rs(20)} color={T.primary} />
-          <View style={{ flex: 1 }}>
-            <Text style={s.navCardTitle}>Deception reports</Text>
-            <Text style={s.navCardDesc}>Fake confession claims — refund + strike on confirm</Text>
-          </View>
-        </TouchableOpacity>
+            {role.is_super_admin ? <FeedTestCard authHeaders={authHeaders} /> : null}
+          </>
+        )}
       </ScrollView>
+      <TouchableOpacity style={s.fab} onPress={() => navigation.navigate('Studio')} activeOpacity={0.9} accessibilityRole="button">
+        <Plus size={rs(20)} color={T.background} strokeWidth={2.4} />
+        <Text style={s.fabText}>Post a drop</Text>
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
@@ -311,14 +279,32 @@ export default function AdminDashboardScreen({ navigation }) {
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: 'transparent' },
   centered: { justifyContent: 'center', alignItems: 'center' },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: SPACING.md, paddingVertical: rp(12),
-    borderBottomWidth: 1, borderBottomColor: T.border,
-  },
-  headerBtn: { padding: rp(4), width: rs(28) },
-  headerTitle: { fontSize: FONT.md, fontWeight: '700', color: T.text, fontFamily: 'PlayfairDisplay-Bold' },
-  content: { padding: SPACING.md, gap: SPACING.md, paddingBottom: rs(60) },
+  header: { flexDirection: 'row', alignItems: 'center', gap: rp(12), paddingHorizontal: SPACING.md, paddingTop: rp(8), paddingBottom: rp(4) },
+  backBtn: { width: rs(44), height: rs(44), borderRadius: rs(22), alignItems: 'center', justifyContent: 'center', backgroundColor: T.surface },
+  kicker: { fontSize: rf(12), color: T.textSecondary },
+  title: { fontSize: rf(26), color: T.text, fontFamily: 'Fraunces-SemiBoldItalic' },
+  content: { padding: SPACING.md, gap: SPACING.md, paddingBottom: rs(110) },
+  search: { flexDirection: 'row', alignItems: 'center', gap: rp(10), height: rs(48), paddingHorizontal: rp(14), borderRadius: RADIUS.lg, backgroundColor: T.surface, borderWidth: 1, borderColor: T.border },
+  searchInput: { flex: 1, color: T.text, fontSize: rf(15) },
+  needGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: rp(10) },
+  need: { width: '48%', flexGrow: 1, padding: SPACING.md, borderRadius: RADIUS.lg, backgroundColor: T.surface, gap: rp(4) },
+  needValue: { fontSize: rf(30), fontFamily: 'DMSans-Bold', color: T.primary },
+  needLabel: { fontSize: rf(14), fontFamily: 'DMSans-Bold', color: T.text },
+  needSub: { fontSize: rf(12), color: T.textSecondary },
+  clearRow: { flexDirection: 'row', alignItems: 'center', gap: rp(8) },
+  clearText: { flex: 1, fontSize: rf(13), color: T.textSecondary },
+  today: { flexDirection: 'row', gap: rp(8) },
+  todayCell: { flex: 1, padding: rp(12), borderRadius: RADIUS.lg, borderWidth: 1, borderColor: T.border },
+  todayLabel: { fontSize: rf(11), color: T.textSecondary },
+  todayValue: { marginTop: rp(4), fontSize: rf(20), fontFamily: 'DMSans-Bold', color: T.text },
+  group: { gap: rp(8) },
+  groupTitle: { fontSize: rf(12), fontFamily: 'DMSans-Bold', letterSpacing: 0.8, textTransform: 'uppercase', color: T.textSecondary, marginTop: rp(4) },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: rp(8) },
+  tile: { width: '48%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: rp(10), minHeight: rs(52), paddingHorizontal: rp(12), borderRadius: RADIUS.lg, backgroundColor: T.surface },
+  tileText: { flex: 1, fontSize: rf(14), fontFamily: 'DMSans-SemiBold', color: T.text },
+  badge: { minWidth: rs(24), paddingHorizontal: rp(6), paddingVertical: rp(2), borderRadius: 999, overflow: 'hidden', textAlign: 'center', backgroundColor: T.primary, color: T.background, fontSize: rf(12), fontFamily: 'DMSans-Bold' },
+  fab: { position: 'absolute', left: SPACING.md, right: SPACING.md, bottom: SPACING.lg, height: rs(54), borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rp(8), backgroundColor: T.primary },
+  fabText: { color: T.background, fontSize: rf(16), fontFamily: 'DMSans-Bold' },
 
   revenueCard: {
     backgroundColor: T.surface, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: T.primaryBorder,

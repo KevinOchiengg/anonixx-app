@@ -74,7 +74,7 @@ export default function Inbox() {
 
   return (
     <div className="adm-panel">
-      <div className="adm-panel-head"><h3>Needs you now</h3>{items?.length ? <span className="adm-badge">{items.length}</span> : null}</div>
+      <div className="adm-panel-head"><h3>Quick decisions</h3>{items?.length ? <span className="adm-badge">{items.length}</span> : null}</div>
       {error ? <p className="err">{error}</p> : null}
       {!items ? <p className="muted small">Loading…</p> : items.length === 0 ? <p className="adm-empty">All clear. Nothing is waiting on you.</p> : (
         <ul className="adm-feed adm-inbox">

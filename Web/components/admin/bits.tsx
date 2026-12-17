@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export const fmtDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
 
@@ -9,24 +9,35 @@ export function theirTime(tz?: string | null): string | null {
   try { return new Date().toLocaleTimeString(undefined, { timeZone: tz, hour: "numeric", minute: "2-digit" }); } catch { return null; }
 }
 
+/** Brings the list a pager belongs to back into view, from its first item. */
+export function scrollListTop(pager: HTMLElement | null) {
+  pager?.parentElement?.scrollIntoView({ block: "start", behavior: "smooth" });
+}
+
 export function Pager({
   skip, limit, total, onSkip,
 }: { skip: number; limit: number; total: number; onSkip: (n: number) => void }) {
   const pages = Math.max(1, Math.ceil(total / limit));
   const page = Math.floor(skip / limit) + 1;
   const [draft, setDraft] = useState(String(page));
+  const self = useRef<HTMLDivElement>(null);
   useEffect(() => setDraft(String(page)), [page]);
   if (total <= limit) return null;
-  const go = (p: number) => onSkip((Math.min(pages, Math.max(1, p)) - 1) * limit);
+  const go = (p: number) => {
+    const to = Math.min(pages, Math.max(1, p));
+    if (to === page) return;
+    onSkip((to - 1) * limit);
+    scrollListTop(self.current);
+  };
   const jump = () => { const n = parseInt(draft, 10); if (n) go(n); else setDraft(String(page)); };
   return (
-    <div className="adm-pager">
+    <div className="adm-pager" ref={self}>
       <button className="adm-btn" disabled={page <= 1} onClick={() => go(1)} aria-label="First page">«</button>
       <button className="adm-btn" disabled={page <= 1} onClick={() => go(page - 1)}>← Prev</button>
       <span className="muted">
         Page <input className="adm-input adm-page" inputMode="numeric" value={draft} aria-label="Page"
           onChange={(e) => setDraft(e.target.value.replace(/\D/g, ""))} onBlur={jump}
-          onKeyDown={(e) => { if (e.key === "Enter") jump(); }} /> of {pages.toLocaleString()} · {total.toLocaleString()} total
+          onKeyDown={(e) => { if (e.key === "Enter") jump(); }} /> of {pages.toLocaleString()} · {(skip + 1).toLocaleString()}–{Math.min(skip + limit, total).toLocaleString()} of {total.toLocaleString()}
       </span>
       <button className="adm-btn" disabled={page >= pages} onClick={() => go(page + 1)}>Next →</button>
       <button className="adm-btn" disabled={page >= pages} onClick={() => go(pages)} aria-label="Last page">»</button>
@@ -82,9 +93,9 @@ export function usePaged<T>(items: T[], { size = 8, page = 20, text }: { size?: 
   ) : (
     <div className="adm-more">
       {text ? <input className="adm-input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search this list" aria-label="Search this list" /> : null}
-      <button type="button" className="adm-btn" disabled={at <= 0} onClick={() => setAt(Math.max(0, at - page))} aria-label="Previous page">←</button>
+      <button type="button" className="adm-btn" disabled={at <= 0} onClick={(e) => { setAt(Math.max(0, at - page)); scrollListTop(e.currentTarget.parentElement); }} aria-label="Previous page">←</button>
       <span className="muted small">{list.length ? `${at + 1}–${Math.min(at + page, list.length)} of ${list.length.toLocaleString()}` : "No matches"}</span>
-      <button type="button" className="adm-btn" disabled={at + page >= list.length} onClick={() => setAt(at + page)} aria-label="Next page">→</button>
+      <button type="button" className="adm-btn" disabled={at + page >= list.length} onClick={(e) => { setAt(at + page); scrollListTop(e.currentTarget.parentElement); }} aria-label="Next page">→</button>
       <button type="button" className="adm-linkbtn small" onClick={() => { setOpen(false); setQ(""); setAt(0); }}>Show less</button>
     </div>
   );

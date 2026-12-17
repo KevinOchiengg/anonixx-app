@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 type Hit = { label: string; hint: string; href: string };
 type U = { id: string; email: string | null; username: string | null; anonymous_name: string | null };
 
-export default function CommandPalette({ pages, open, onClose }: { pages: { href: string; label: string }[]; open: boolean; onClose: () => void }) {
+export default function CommandPalette({ pages, open, onClose }: { pages: { href: string; label: string; group?: string }[]; open: boolean; onClose: () => void }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [users, setUsers] = useState<U[]>([]);
@@ -31,7 +31,7 @@ export default function CommandPalette({ pages, open, onClose }: { pages: { href
 
   const low = term.toLowerCase();
   const hits: Hit[] = [
-    ...pages.filter((p) => !low || p.label.toLowerCase().includes(low)).map((p) => ({ label: p.label, hint: "Page", href: p.href })),
+    ...pages.filter((p) => !low || p.label.toLowerCase().includes(low)).map((p) => ({ label: p.label, hint: p.group || "Page", href: p.href })),
     ...users.map((u) => ({ label: u.anonymous_name || u.username || u.email || "User", hint: u.email || "User", href: `/admin/users/${u.id}` })),
     ...(term ? [
       { label: `Posts matching “${term}”`, hint: "Search", href: `/admin/posts?q=${encodeURIComponent(term)}` },
@@ -47,7 +47,7 @@ export default function CommandPalette({ pages, open, onClose }: { pages: { href
         <input
           ref={input}
           value={q}
-          placeholder="Search pages, users, posts…"
+          placeholder="Find a page, user or post…"
           onChange={(e) => { setQ(e.target.value); setSel(0); }}
           onKeyDown={(e) => {
             if (e.key === "Escape") onClose();

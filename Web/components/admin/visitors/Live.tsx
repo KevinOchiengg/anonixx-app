@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import { Badge, fmtDate, kindLabel, theirTime } from "@/components/admin/bits";
+import { Badge, fmtDate, kindLabel, scrollListTop, theirTime } from "@/components/admin/bits";
 import { PageLink, ago, country, flag } from "./shared";
 import type { Visitor } from "./Details";
 import { usePaged } from "@/components/admin/bits";
@@ -19,13 +19,15 @@ type LiveApp = {
 type Live = { minutes: number; page_size: number; web: LiveWeb[]; web_total: number; app: LiveApp[]; app_total: number };
 
 function Pager({ page, total, size, onPage }: { page: number; total: number; size: number; onPage: (p: number) => void }) {
+  const self = useRef<HTMLDivElement>(null);
   const pages = Math.ceil(total / size);
   if (pages <= 1) return null;
+  const go = (p: number) => { onPage(p); scrollListTop(self.current); };
   return (
-    <div className="adm-more">
-      <button type="button" className="adm-btn" disabled={page === 0} onClick={() => onPage(page - 1)}>Previous</button>
+    <div className="adm-more" ref={self}>
+      <button type="button" className="adm-btn" disabled={page === 0} onClick={() => go(page - 1)}>Previous</button>
       <span className="muted small">{(page * size + 1).toLocaleString()}–{Math.min(total, (page + 1) * size).toLocaleString()} of {total.toLocaleString()}</span>
-      <button type="button" className="adm-btn" disabled={page >= pages - 1} onClick={() => onPage(page + 1)}>Next</button>
+      <button type="button" className="adm-btn" disabled={page >= pages - 1} onClick={() => go(page + 1)}>Next</button>
     </div>
   );
 }

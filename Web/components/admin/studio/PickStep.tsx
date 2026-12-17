@@ -37,7 +37,10 @@ export default function PickStep({ onPick, onFiles, onDraft, onFolder, folderNot
   const timer = useRef<number | undefined>(undefined);
   const pending = useRef<string | null>(null);
 
-  useEffect(() => { listDrafts().then(setDrafts).catch(() => setDrafts([])); }, []);
+  useEffect(() => {
+    listDrafts().then(setDrafts).catch(() => setDrafts([]));
+    if (new URLSearchParams(window.location.search).get("tab") === "soon") setTab("soon");
+  }, []);
   useEffect(() => () => {
     window.clearTimeout(timer.current);
     if (pending.current) deleteDraft(pending.current).catch(() => {});

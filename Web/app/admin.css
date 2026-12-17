@@ -72,6 +72,11 @@
 .adm-brand .mark { width: 34px; height: 34px; border-radius: 11px; flex: none; }
 .adm-brand svg { display: block; }
 .adm-sidenav { padding: 4px 12px; flex: 1; }
+.adm-find { display: flex; align-items: center; gap: 10px; margin: 0 12px 6px; padding: 0 12px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; flex: none; }
+.adm-find span { flex: 1; text-align: left; }
+.adm-find kbd { font: inherit; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--surface-alt); }
+.adm-find:hover { color: var(--fg); border-color: rgba(255, 99, 74, 0.45); }
+.adm-sidenav a.adm-home:not(.on) { color: var(--fg); background: var(--rose-dim, rgba(255, 99, 74, 0.12)); }
 .adm-grouptitle { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); padding: 14px 10px 6px; white-space: nowrap; }
 .adm-sidenav a { display: flex; align-items: center; gap: 12px; padding: 10px; margin-bottom: 2px; border-radius: 12px; color: var(--muted); font-size: 14.5px; font-weight: 600; white-space: nowrap; position: relative; }
 .adm-sidenav a:hover { background: var(--surface-alt); color: var(--fg); }
@@ -85,6 +90,7 @@
 @media (min-width: 900px) {
   .adm[data-collapsed="1"] .adm-side .word, .adm[data-collapsed="1"] .adm-side .lb, .adm[data-collapsed="1"] .adm-side .adm-grouptitle { display: none; }
   .adm[data-collapsed="1"] .adm-sidenav a { justify-content: center; }
+  .adm[data-collapsed="1"] .adm-find { justify-content: center; padding: 0; } .adm[data-collapsed="1"] .adm-find span, .adm[data-collapsed="1"] .adm-find kbd { display: none; }
   .adm[data-collapsed="1"] .adm-sidenav .bd { position: absolute; top: 2px; right: 6px; min-width: 16px; height: 16px; font-size: 10px; padding: 0 4px; }
   .adm[data-collapsed="1"] .adm-sidehead { justify-content: center; padding: 0; }
 }
@@ -101,7 +107,8 @@
 .adm-menu a { display: flex; align-items: center; justify-content: space-between; padding: 9px 8px; border-radius: 10px; font-size: 14px; }
 .adm-menu a:hover { background: var(--surface-alt); }
 .adm-menu em { font-style: normal; font-weight: 800; color: var(--rose); }
-.adm-main { padding: 22px 20px 90px; max-width: 1280px; }
+.adm-main { padding: 22px 20px 90px; max-width: 1280px; scroll-margin-top: 64px; }
+.adm-main * { scroll-margin-top: 76px; }
 @media (max-width: 560px) { .adm-main { padding: 16px 14px 90px; } .adm-top { padding: 0 14px; } .adm-role { display: none; } }
 
 /* dashboard */
@@ -385,3 +392,20 @@
 
 /* the ad as it shows in the feed */
 .adc-link { display: block; margin: -2px 0 6px; font-size: 12.5px; font-weight: 700; color: var(--rose, #ff634a); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* admin home: needs you */
+.adm-serif { font-family: var(--font-serif), Georgia, serif; font-style: italic; font-weight: 600; }
+.adm-needs { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; margin-bottom: 10px; }
+.adm-need { display: flex; flex-direction: column; gap: 8px; padding: 18px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); color: var(--fg); text-decoration: none; transition: border-color 0.15s, transform 0.15s; }
+.adm-need:hover { border-color: rgba(255, 99, 74, 0.5); transform: translateY(-1px); }
+.adm-need .v { font-size: 34px; font-weight: 800; line-height: 1; color: var(--rose); font-variant-numeric: tabular-nums; }
+.adm-need b { font-size: 15px; }
+.adm-need small { color: var(--muted); font-size: 13px; }
+.adm-need.done .v { color: var(--muted); }
+.adm-clear { margin: 0 0 16px; }
+.adm-today { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 22px; }
+.adm-today > div { padding: 14px 16px; border-radius: 18px; border: 1px solid var(--line); }
+.adm-today small { color: var(--muted); font-size: 12px; }
+.adm-today b { display: block; margin-top: 4px; font-size: 24px; font-variant-numeric: tabular-nums; }
+.adm-section { margin: 8px 0 -4px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+@media (max-width: 560px) { .adm-needs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .adm-need { padding: 14px; } .adm-need .v { font-size: 28px; } .adm-today b { font-size: 20px; } }

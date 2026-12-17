@@ -6,6 +6,7 @@ import { Badge, fmtDate } from "@/components/admin/bits";
 import { Donut, LineChart, Spark } from "@/components/admin/charts";
 import { IcCoin, IcPosts, IcRefund, IcShield, IcUsers } from "@/components/admin/adminicons";
 import Inbox from "@/components/admin/Inbox";
+import { useNeeds } from "@/components/admin/AdminShell";
 import FeedTest from "@/components/admin/FeedTest";
 
 type Stats = {
@@ -19,6 +20,45 @@ type Txn = { id: string; user_id: string | null; amount: number | null; type: st
 
 const RANGES = [7, 30, 90] as const;
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
+
+const CARDS = [
+  { key: "media", label: "Photos & videos to check", sub: "Waiting for a look", href: "/admin/moderation?tab=photos+%26+videos" },
+  { key: "reports", label: "Reports", sub: "Flagged posts and fake profiles", href: "/admin/moderation" },
+  { key: "chats", label: "Support chats", sub: "Unread", href: "/admin/support" },
+  { key: "refunds", label: "Refunds", sub: "Waiting for a decision", href: "/admin/refunds" },
+  { key: "failed", label: "Failed posts", sub: "Scheduled drops that didn't go out", href: "/admin/post?tab=soon" },
+  { key: "alerts", label: "System alerts", sub: "Problems the monitor found", href: "/admin/alerts" },
+] as const;
+const QUIET = new Set(["failed", "alerts"]);
+
+function NeedsYou() {
+  const n = useNeeds();
+  if (!n) return <p className="muted small">Loading…</p>;
+  const shown = CARDS.filter((c) => n[c.key] != null && (!QUIET.has(c.key) || (n[c.key] ?? 0) > 0));
+  const clear = CARDS.filter((c) => QUIET.has(c.key) && n[c.key] === 0).map((c) => c.label.toLowerCase());
+  return (
+    <>
+      <div className="adm-needs">
+        {shown.map((c) => {
+          const v = n[c.key] ?? 0;
+          return (
+            <Link key={c.key} href={c.href} className={`adm-need${v ? "" : " done"}`}>
+              <span className="v">{v}</span>
+              <b>{c.label}</b>
+              <small>{v ? c.sub : "All clear"}</small>
+            </Link>
+          );
+        })}
+      </div>
+      {clear.length ? <p className="muted small adm-clear">{clear.join(" and ").replace(/^./, (x) => x.toUpperCase())}: all clear</p> : null}
+      <div className="adm-today">
+        <div><small>Active today</small><b>{n.today.active.toLocaleString()}</b></div>
+        <div><small>Sign-ups today</small><b>{n.today.signups.toLocaleString()}</b></div>
+        <div><small>Drops today</small><b>{n.today.drops.toLocaleString()}</b></div>
+      </div>
+    </>
+  );
+}
 
 export default function AdminOverview() {
   const [stats, setStats] = useState<Stats | null>(null);
@@ -75,15 +115,19 @@ export default function AdminOverview() {
     <>
       <div className="adm-pagehead">
         <div>
-          <h2>Overview</h2>
-          <p>How Anonixx is doing right now.</p>
+          <h2 className="adm-serif">Needs you</h2>
+          <p>Clear these and you&apos;re done for today.</p>
         </div>
         <Link href="/admin/post" className="adm-btn primary">+ Post a drop</Link>
       </div>
       {error ? <p className="err">{error}</p> : null}
 
+      <NeedsYou />
+
       <div className="adm-dash">
         <Inbox />
+
+        <h3 className="adm-section">Numbers</h3>
 
         <div className="adm-panel adm-earn w4">
           <div className="adm-label">Total revenue</div>

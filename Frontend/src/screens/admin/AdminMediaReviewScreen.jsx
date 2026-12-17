@@ -1,5 +1,5 @@
 /** Member photos and videos are hidden from guests until checked here. Web twin: Web/components/admin/MediaReview.tsx. */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -57,6 +57,8 @@ export default function AdminMediaReviewScreen({ navigation }) {
   const { showToast } = useToast();
   const [status, setStatus] = useState('pending');
   const [skip, setSkip] = useState(0);
+  const list = useRef(null);
+  useEffect(() => { list.current?.scrollToOffset({ offset: 0, animated: false }); }, [skip]);
   const [data, setData] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
@@ -82,6 +84,7 @@ export default function AdminMediaReviewScreen({ navigation }) {
     <SafeAreaView style={a.safe} edges={['top']}>
       <AdminHeader title="Photos & videos" onBack={() => navigation.goBack()} />
       <FlatList
+        ref={list}
         data={data?.items || []}
         keyExtractor={(it) => it.id}
         contentContainerStyle={a.listContent}

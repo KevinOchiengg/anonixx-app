@@ -720,6 +720,32 @@ async def my_scopes(admin_id: str = Depends(require_admin), db=Depends(get_datab
             "scopes": sorted(admin_scopes(u or {})), "roles": {k: sorted(v) for k, v in ADMIN_ROLES.items()}}
 
 
+@router.get("/admin/needs-you", summary="Counts of everything waiting on this admin, plus today's numbers")
+async def needs_you(admin_id: str = Depends(require_admin), db=Depends(get_database)):
+    u = await db["users"].find_one({"_id": ObjectId(admin_id)}, {"email": 1, "is_admin": 1, "admin_role": 1})
+    scopes = admin_scopes(u or {})
+    can = lambda s: "*" in scopes or s in scopes  # noqa: E731
+    now = _now()
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    out = {"alerts": await db["admin_alerts"].count_documents({"dismissed_at": None})}
+    if can("moderation"):
+        out["media"] = await db["drops"].count_documents({"media_review": "pending", "is_active": True})
+        out["reports"] = (await db["drops"].count_documents({"moderation_status": {"$in": ["flagged", "hidden"]}})
+                          + await db["deception_reports"].count_documents({"status": "pending"}))
+    if can("support"):
+        out["chats"] = len(await db["support_messages"].distinct("user_id", {"sender": "user", "read_by_admin": False}))
+    if can("finance"):
+        out["refunds"] = await db["refund_requests"].count_documents({"status": "pending"})
+    if can("content"):
+        out["failed"] = await db["scheduled_drops"].count_documents({"status": "failed", "publish_at": {"$gte": now - timedelta(days=7)}})
+    out["today"] = {
+        "active": await db["user_activity_days"].count_documents({"day": now.strftime("%Y-%m-%d")}),
+        "signups": await db["users"].count_documents({"created_at": {"$gte": today}}),
+        "drops": await db["drops"].count_documents({"created_at": {"$gte": today}, "kind": {"$ne": "ad_thread"}}),
+    }
+    return out
+
+
 @router.get("/admin/feed-ab", summary="New feed ranker vs the old one: watch time and return days (super admin)")
 async def feed_ab(
     days: int = Query(7, ge=1, le=90),
