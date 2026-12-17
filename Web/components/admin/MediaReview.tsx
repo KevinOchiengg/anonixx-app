@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useKept } from "@/lib/pageMemory";
-import { Badge, Pager, fmtDate } from "./bits";
+import { AllClear, Badge, Pager, fmtDate } from "./bits";
 import AdminMedia from "./AdminMedia";
 
 type Item = {
@@ -54,8 +54,8 @@ export default function MediaReview() {
         {STATUSES.map((s) => <button key={s} type="button" className={status === s ? "on" : ""} onClick={() => { setStatus(s); setSkip(0); }}>{s}</button>)}
       </div>
       {error ? <p className="err">{error}</p> : null}
-      {!data ? <p className="muted">Loading…</p> : data.items.length === 0 ? <p className="muted">{status === "pending" ? "Nothing waiting. All clear." : "None yet."}</p> : (
-        <div className="adm-list">
+      {!data ? <p className="muted">Loading…</p> : data.items.length === 0 ? <AllClear text={status === "pending" ? "Every photo and video is checked." : "None yet."} /> : (
+        <div className="adm-list adm-grid">
           {data.items.map((it) => (
             <div key={it.id} className="adm-card">
               <div className="adm-chips">
@@ -67,10 +67,10 @@ export default function MediaReview() {
               {it.text ? <p className="adm-text">{it.text}</p> : null}
               <div className="adm-foot">
                 <span className="muted small">{it.name} · {fmtDate(it.created_at)}</span>
-                <div className="adm-actions">
-                  {it.review !== "safe" ? <button className="adm-btn" disabled={busy === it.id} onClick={() => decide(it, "safe")}>Safe</button> : null}
-                  {it.review !== "adult" ? <button className="adm-btn danger" disabled={busy === it.id} onClick={() => decide(it, "adult")}>Adult</button> : null}
-                </div>
+              </div>
+              <div className="adm-decide">
+                {it.review !== "safe" ? <button className="adm-btn ok" disabled={busy === it.id} onClick={() => decide(it, "safe")}>Safe</button> : null}
+                {it.review !== "adult" ? <button className="adm-btn danger" disabled={busy === it.id} onClick={() => decide(it, "adult")}>Adult</button> : null}
               </div>
             </div>
           ))}

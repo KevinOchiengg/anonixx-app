@@ -6,12 +6,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ArrowLeft, Check, X, AlertTriangle } from 'lucide-react-native';
+import { Check, X, AlertTriangle } from 'lucide-react-native';
 
 import { rs, rf, rp, SPACING, FONT, RADIUS, HIT_SLOP } from '../../utils/responsive';
 import { useToast } from '../../components/ui/Toast';
 import { API_BASE_URL } from '../../config/api';
 import T from '../../utils/theme';
+import { AdminHeader, AllClear } from './adminShared';
 
 const ReportCard = React.memo(({ item, onConfirm, onDismiss, busy }) => (
   <View style={s.card}>
@@ -133,13 +134,7 @@ export default function AdminDeceptionReportsScreen({ navigation }) {
 
   return (
     <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
-      <View style={s.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={HIT_SLOP} style={s.headerBtn}>
-          <ArrowLeft size={rs(20)} color={T.text} />
-        </TouchableOpacity>
-        <Text style={s.headerTitle}>Deception reports</Text>
-        <View style={s.headerBtn} />
-      </View>
+      <AdminHeader title="Deception reports" sub="Fake confession claims. Confirm refunds the reporter and strikes the poster." onBack={() => navigation.goBack()} />
 
       {loading ? (
         <View style={s.centered}><ActivityIndicator color={T.primary} size="large" /></View>
@@ -151,7 +146,7 @@ export default function AdminDeceptionReportsScreen({ navigation }) {
             <ReportCard item={item} onConfirm={handleConfirm} onDismiss={handleDismiss} busy={busyId === item.id} />
           )}
           contentContainerStyle={s.listContent}
-          ListEmptyComponent={<Text style={s.emptyText}>Nothing pending review.</Text>}
+          ListEmptyComponent={<AllClear text="No reports waiting. All clear." />}
         />
       )}
     </SafeAreaView>
@@ -172,7 +167,7 @@ const s = StyleSheet.create({
   listContent: { padding: SPACING.md, gap: rp(10), paddingBottom: rs(40) },
   emptyText: { color: T.textMuted, fontSize: FONT.sm, textAlign: 'center', marginTop: rs(40) },
 
-  card: { backgroundColor: T.surface, borderRadius: RADIUS.md, borderWidth: 1, borderColor: T.border, padding: rp(12), gap: rp(10) },
+  card: { backgroundColor: T.surface, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: T.border, padding: rp(12), gap: rp(10) },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: rp(6) },
   badge: { flexDirection: 'row', alignItems: 'center', gap: rp(5), backgroundColor: 'rgba(239,68,68,0.1)', borderRadius: RADIUS.full, paddingHorizontal: rp(10), paddingVertical: rp(4) },
   badgeText: { fontSize: rf(10), color: '#EF4444', fontWeight: '700' },
@@ -184,7 +179,7 @@ const s = StyleSheet.create({
   noteText: { fontSize: FONT.xs, color: T.textSecondary, lineHeight: rf(17) },
 
   actions: { flexDirection: 'row', gap: rp(8) },
-  actionBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rp(6), paddingVertical: rp(10), borderRadius: RADIUS.sm, borderWidth: 1 },
+  actionBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rp(6), minHeight: rs(44), borderRadius: 999, borderWidth: 1 },
   confirmBtn: { borderColor: 'rgba(239,68,68,0.3)', backgroundColor: 'rgba(239,68,68,0.08)' },
   dismissBtn: { borderColor: 'rgba(16,185,129,0.3)', backgroundColor: 'rgba(16,185,129,0.08)' },
   actionText: { fontSize: FONT.xs, fontWeight: '700' },

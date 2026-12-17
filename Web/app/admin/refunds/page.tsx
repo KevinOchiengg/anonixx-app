@@ -2,8 +2,8 @@
 import { useKept } from "@/lib/pageMemory";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { useAdminRole } from "@/components/admin/AdminShell";
-import { Badge, Pager, Tabs, fmtDate, useTab } from "@/components/admin/bits";
+import { useAdminRole, useNeeds } from "@/components/admin/AdminShell";
+import { AllClear, Badge, PageHead, Pager, Tabs, fmtDate, useTab } from "@/components/admin/bits";
 import RefundBoard from "@/components/admin/RefundBoard";
 import { askConfirm } from "@/lib/confirm";
 
@@ -22,6 +22,7 @@ export default function AdminRefunds() {
   const [data, setData] = useState<Page | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const needs = useNeeds();
 
   const load = useCallback(async () => {
     if (status === "board") return;
@@ -46,12 +47,11 @@ export default function AdminRefunds() {
 
   return (
     <>
-      <h2>Refund requests</h2>
-      {!isSuper ? <p className="muted small">View only — a super admin decides.</p> : null}
-      <Tabs value={status} options={STATUSES} onChange={(v) => { setSkip(0); setStatus(v); }} />
+      <PageHead title="Refunds" sub={isSuper ? "Accept takes the coins back. You still send the money yourself." : "View only. A super admin decides."} />
+      <Tabs value={status} options={STATUSES} onChange={(v) => { setSkip(0); setStatus(v); }} counts={{ pending: needs?.refunds }} />
       {status === "board" ? <RefundBoard /> : <>
       {error ? <p className="err">{error}</p> : null}
-      {!data ? <p className="muted">Loading…</p> : data.refunds.length === 0 ? <p className="muted">No {status === "all" ? "" : status} requests.</p> : (
+      {!data ? <p className="muted">Loading…</p> : data.refunds.length === 0 ? <AllClear text={status === "pending" ? "No refunds waiting. All clear." : `No ${status === "all" ? "" : `${status} `}requests.`} /> : (
         <div className="adm-list">
           {data.refunds.map((r) => (
             <div key={r.id} className="adm-card">

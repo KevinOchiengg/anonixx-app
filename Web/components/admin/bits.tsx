@@ -46,13 +46,43 @@ export function Pager({
 }
 
 export function Tabs<T extends string>({
-  value, options, onChange,
-}: { value: T; options: readonly T[]; onChange: (v: T) => void }) {
+  value, options, onChange, counts,
+}: { value: T; options: readonly T[]; onChange: (v: T) => void; counts?: Partial<Record<T, number | undefined>> }) {
   return (
-    <div className="adm-tabs">
-      {options.map((o) => (
-        <button key={o} className={o === value ? "on" : ""} onClick={() => onChange(o)}>{o}</button>
-      ))}
+    <div className="adm-tabs" role="tablist">
+      {options.map((o) => {
+        const n = counts?.[o];
+        return (
+          <button key={o} type="button" role="tab" aria-selected={o === value} className={o === value ? "on" : ""} onClick={() => onChange(o)}>
+            {o}{n ? <em>{n > 99 ? "99+" : n}</em> : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Page title with a one-line explanation and an optional action on the right. */
+export function PageHead({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) {
+  return (
+    <div className="adm-pagehead">
+      <div>
+        <h2 className="adm-serif">{title}</h2>
+        {sub ? <p>{sub}</p> : null}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Empty list: a calm "nothing to do" instead of a blank space. */
+export function AllClear({ text = "Nothing waiting. All clear." }: { text?: string }) {
+  return (
+    <div className="adm-allclear" role="status">
+      <span aria-hidden>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+      </span>
+      <p>{text}</p>
     </div>
   );
 }

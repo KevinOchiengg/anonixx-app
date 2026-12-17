@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useToast } from '../../components/ui/Toast';
 import T from '../../utils/theme';
-import { apiFetch, AdminHeader, a } from './adminShared';
+import { apiFetch, AdminHeader, AllClear, a } from './adminShared';
 
 const FILTERS = ['pending', 'accepted', 'rejected'];
 
@@ -89,7 +89,7 @@ export default function AdminRefundsScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={a.safe} edges={['top', 'left', 'right']}>
-      <AdminHeader title="Refunds" onBack={() => navigation.goBack()} />
+      <AdminHeader title="Refunds" sub="Accept takes the coins back. You still send the money yourself." onBack={() => navigation.goBack()} />
       <View style={[a.actionRow, { paddingHorizontal: 16, marginTop: 12 }]}>
         {FILTERS.map((f) => (
           <TouchableOpacity
@@ -112,7 +112,7 @@ export default function AdminRefundsScreen({ navigation, route }) {
             <RefundRow item={item} canDecide={isSuper} onAccept={onAccept} onReject={onReject} />
           )}
           contentContainerStyle={a.listContent}
-          ListEmptyComponent={<Text style={a.emptyText}>No {filter} refund requests.</Text>}
+          ListEmptyComponent={<AllClear text={filter === 'pending' ? 'No refunds waiting. All clear.' : `No ${filter} refund requests.`} />}
         />
       )}
     </SafeAreaView>

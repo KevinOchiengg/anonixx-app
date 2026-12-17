@@ -5,12 +5,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ArrowLeft, Check, Trash2, Flag } from 'lucide-react-native';
+import { Check, Trash2, Flag } from 'lucide-react-native';
 
 import { rs, rf, rp, SPACING, FONT, RADIUS, HIT_SLOP } from '../../utils/responsive';
 import { useToast } from '../../components/ui/Toast';
 import { API_BASE_URL } from '../../config/api';
 import T from '../../utils/theme';
+import { AdminHeader, AllClear } from './adminShared';
 
 const QueueCard = React.memo(({ item, onDismiss, onDelete, busy }) => (
   <View style={s.card}>
@@ -31,7 +32,7 @@ const QueueCard = React.memo(({ item, onDismiss, onDelete, busy }) => (
         activeOpacity={0.85}
       >
         <Check size={rs(14)} color="#10B981" />
-        <Text style={[s.actionText, { color: '#10B981' }]}>Dismiss</Text>
+        <Text style={[s.actionText, { color: '#10B981' }]}>Keep it up</Text>
       </TouchableOpacity>
       <TouchableOpacity
         style={[s.actionBtn, s.deleteBtn]}
@@ -110,13 +111,7 @@ export default function AdminModerationScreen({ navigation }) {
 
   return (
     <SafeAreaView style={s.safe} edges={['top', 'left', 'right']}>
-      <View style={s.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={HIT_SLOP} style={s.headerBtn}>
-          <ArrowLeft size={rs(20)} color={T.text} />
-        </TouchableOpacity>
-        <Text style={s.headerTitle}>Moderation queue</Text>
-        <View style={s.headerBtn} />
-      </View>
+      <AdminHeader title="Moderation queue" sub="Posts people reported. Keep it up or delete it." onBack={() => navigation.goBack()} />
 
       {loading ? (
         <View style={s.centered}><ActivityIndicator color={T.primary} size="large" /></View>
@@ -128,7 +123,7 @@ export default function AdminModerationScreen({ navigation }) {
             <QueueCard item={item} onDismiss={handleDismiss} onDelete={handleDelete} busy={busyId === item.id} />
           )}
           contentContainerStyle={s.listContent}
-          ListEmptyComponent={<Text style={s.emptyText}>Nothing flagged right now.</Text>}
+          ListEmptyComponent={<AllClear text="No flagged posts. All clear." />}
         />
       )}
     </SafeAreaView>
@@ -149,13 +144,13 @@ const s = StyleSheet.create({
   listContent: { padding: SPACING.md, gap: rp(10), paddingBottom: rs(40) },
   emptyText: { color: T.textMuted, fontSize: FONT.sm, textAlign: 'center', marginTop: rs(40) },
 
-  card: { backgroundColor: T.surface, borderRadius: RADIUS.md, borderWidth: 1, borderColor: T.border, padding: rp(12), gap: rp(10) },
+  card: { backgroundColor: T.surface, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: T.border, padding: rp(12), gap: rp(10) },
   cardHeader: { flexDirection: 'row' },
   badge: { flexDirection: 'row', alignItems: 'center', gap: rp(5), backgroundColor: 'rgba(239,68,68,0.1)', borderRadius: RADIUS.full, paddingHorizontal: rp(10), paddingVertical: rp(4) },
   badgeText: { fontSize: rf(10), color: '#EF4444', fontWeight: '700' },
   confession: { fontSize: FONT.sm, color: T.text, lineHeight: rf(20), fontStyle: 'italic' },
   actions: { flexDirection: 'row', gap: rp(8) },
-  actionBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rp(6), paddingVertical: rp(10), borderRadius: RADIUS.sm, borderWidth: 1 },
+  actionBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rp(6), minHeight: rs(44), borderRadius: 999, borderWidth: 1 },
   dismissBtn: { borderColor: 'rgba(16,185,129,0.3)', backgroundColor: 'rgba(16,185,129,0.08)' },
   deleteBtn: { borderColor: 'rgba(239,68,68,0.3)', backgroundColor: 'rgba(239,68,68,0.08)' },
   actionText: { fontSize: FONT.xs, fontWeight: '700' },

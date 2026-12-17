@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft, Check } from 'lucide-react-native';
 
 import { rs, rp, rf, SPACING, FONT, RADIUS, HIT_SLOP } from '../../utils/responsive';
 import { API_BASE_URL } from '../../config/api';
@@ -23,13 +23,24 @@ export async function apiFetch(path, { method = 'GET', body } = {}) {
   return { ok: res.ok, status: res.status, data };
 }
 
-export const AdminHeader = ({ title, onBack, right }) => (
+export const AdminHeader = ({ title, sub, onBack, right }) => (
   <View style={a.header}>
-    <TouchableOpacity onPress={onBack} hitSlop={HIT_SLOP} style={a.headerBtn}>
+    <TouchableOpacity onPress={onBack} hitSlop={HIT_SLOP} style={a.backBtn} accessibilityLabel="Back">
       <ArrowLeft size={rs(20)} color={T.text} />
     </TouchableOpacity>
-    <Text style={a.headerTitle} numberOfLines={1}>{title}</Text>
-    <View style={a.headerBtn}>{right}</View>
+    <View style={{ flex: 1 }}>
+      <Text style={a.headerTitle} numberOfLines={1}>{title}</Text>
+      {sub ? <Text style={a.headerSub} numberOfLines={2}>{sub}</Text> : null}
+    </View>
+    {right ? <View>{right}</View> : null}
+  </View>
+);
+
+/** Empty list: a calm "nothing to do" instead of a blank space. Web twin: AllClear in Web/components/admin/bits.tsx. */
+export const AllClear = ({ text = 'Nothing waiting. All clear.' }) => (
+  <View style={a.allClear} accessibilityRole="text">
+    <View style={a.allClearIc}><Check size={rs(22)} color="#34d399" strokeWidth={2.4} /></View>
+    <Text style={a.allClearText}>{text}</Text>
   </View>
 );
 
@@ -65,13 +76,14 @@ export function AdminPager({ skip, limit, total, onSkip }) {
 export const a = StyleSheet.create({
   safe: { flex: 1, backgroundColor: 'transparent' },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: SPACING.md, paddingVertical: rp(12),
-    borderBottomWidth: 1, borderBottomColor: T.border,
-  },
+  header: { flexDirection: 'row', alignItems: 'center', gap: rp(12), paddingHorizontal: SPACING.md, paddingTop: rp(8), paddingBottom: rp(8) },
   headerBtn: { padding: rp(4), width: rs(28) },
-  headerTitle: { flex: 1, textAlign: 'center', fontSize: FONT.md, fontWeight: '700', color: T.text, fontFamily: 'PlayfairDisplay-Bold' },
+  backBtn: { width: rs(44), height: rs(44), borderRadius: rs(22), alignItems: 'center', justifyContent: 'center', backgroundColor: T.surface },
+  headerTitle: { fontSize: rf(24), color: T.text, fontFamily: 'Fraunces-SemiBoldItalic' },
+  headerSub: { fontSize: rf(12), color: T.textSecondary, marginTop: rp(2) },
+  allClear: { alignItems: 'center', gap: rp(10), paddingVertical: rs(48), paddingHorizontal: SPACING.md },
+  allClearIc: { width: rs(48), height: rs(48), borderRadius: rs(24), alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(16,185,129,0.14)' },
+  allClearText: { fontSize: rf(15), color: T.textSecondary, textAlign: 'center' },
   searchRow: {
     flexDirection: 'row', alignItems: 'center', gap: rp(8),
     marginHorizontal: SPACING.md, marginTop: SPACING.sm,
@@ -82,20 +94,21 @@ export const a = StyleSheet.create({
   listContent: { padding: SPACING.md, gap: rp(8), paddingBottom: rs(40) },
   emptyText: { color: T.textMuted, fontSize: FONT.sm, textAlign: 'center', marginTop: rs(40) },
   card: {
-    backgroundColor: T.surface, borderRadius: RADIUS.md, borderWidth: 1, borderColor: T.border,
-    padding: rp(12), gap: rp(6),
+    backgroundColor: T.surface, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: T.border,
+    padding: rp(14), gap: rp(8),
   },
   cardTitle: { fontSize: FONT.sm, fontWeight: '700', color: T.text },
   cardBody: { fontSize: FONT.sm, color: T.textSecondary, lineHeight: rf(18) },
   cardMeta: { fontSize: rf(10), color: T.textMuted },
   actionRow: { flexDirection: 'row', gap: rp(8), marginTop: rp(4) },
   btn: {
-    flex: 1, height: rs(36), borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center',
+    flex: 1, height: rs(44), borderRadius: 999, alignItems: 'center', justifyContent: 'center',
     backgroundColor: T.surfaceAlt, borderWidth: 1, borderColor: T.border,
   },
+  btnOk: { backgroundColor: 'rgba(16,185,129,0.14)', borderColor: 'rgba(16,185,129,0.45)' },
   btnPrimary: { backgroundColor: T.primary, borderColor: T.primary },
   btnDanger: { backgroundColor: 'rgba(239,68,68,0.12)', borderColor: 'rgba(239,68,68,0.4)' },
-  btnText: { fontSize: FONT.xs, fontWeight: '700', color: T.text },
+  btnText: { fontSize: rf(13), fontFamily: 'DMSans-Bold', color: T.text },
   badge: {
     alignSelf: 'flex-start', borderRadius: RADIUS.full, paddingHorizontal: rp(8), paddingVertical: rp(2),
     backgroundColor: T.surfaceAlt,

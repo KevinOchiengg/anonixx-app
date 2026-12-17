@@ -2,7 +2,8 @@
 import { useKept } from "@/lib/pageMemory";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { Badge, Pager, Tabs, fmtDate, useTab } from "@/components/admin/bits";
+import { AllClear, Badge, PageHead, Pager, Tabs, fmtDate, useTab } from "@/components/admin/bits";
+import { useNeeds } from "@/components/admin/AdminShell";
 import DeceptionReports from "@/components/admin/DeceptionReports";
 import MediaReview from "@/components/admin/MediaReview";
 import AdminMedia, { type DropMedia } from "@/components/admin/AdminMedia";
@@ -25,6 +26,7 @@ export default function AdminModeration() {
   const [data, setData] = useState<Page | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const needs = useNeeds();
 
   const load = useCallback(async () => {
     try {
@@ -53,17 +55,15 @@ export default function AdminModeration() {
 
   return (
     <>
-      <div className="adm-pagehead">
-        <div>
-          <h2>Moderation</h2>
-        </div>
+      <PageHead title="Moderation" sub="What members uploaded and what people reported. You make the call.">
         {view !== "flagged posts" ? null : <button className="adm-btn" disabled={busy === "score"} onClick={async () => { setBusy("score"); try { await api("/admin/moderation-queue/score", { method: "POST" }); await load(); } catch (e) { setError((e as Error).message); } finally { setBusy(null); } }}>{busy === "score" ? "Scoring…" : "Score now"}</button>}
-      </div>
-      <Tabs value={view} options={VIEWS} onChange={setView} />
+      </PageHead>
+      <Tabs value={view} options={VIEWS} onChange={setView}
+        counts={{ "photos & videos": needs?.media, "flagged posts": needs?.flagged, deception: needs?.deception }} />
       {view === "deception" ? <DeceptionReports /> : view === "photos & videos" ? <MediaReview /> : <>
       <p className="muted small">Flagged by reports or hidden for self-harm concern, riskiest first. The risk score is a first read; you make the call. Dismiss keeps the post up; delete removes it.</p>
       {error ? <p className="err">{error}</p> : null}
-      {!data ? <p className="muted">Loading…</p> : data.drops.length === 0 ? <p className="muted">Nothing waiting. All clear.</p> : (
+      {!data ? <p className="muted">Loading…</p> : data.drops.length === 0 ? <AllClear text="No flagged posts. All clear." /> : (
         <div className="adm-list">
           {data.drops.map((d) => (
             <div key={d.id} className="adm-card">
@@ -79,7 +79,7 @@ export default function AdminModeration() {
               <div className="adm-foot">
                 <span className="muted small">Flagged {fmtDate(d.flagged_at)}</span>
                 <div className="adm-actions">
-                  <button className="adm-btn" disabled={busy === d.id} onClick={() => act(d, "dismiss")}>Dismiss</button>
+                  <button className="adm-btn" disabled={busy === d.id} onClick={() => act(d, "dismiss")}>Keep it up</button>
                   <button className="adm-btn danger" disabled={busy === d.id} onClick={() => act(d, "delete")}>Delete</button>
                 </div>
               </div>

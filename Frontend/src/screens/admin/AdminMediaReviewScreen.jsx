@@ -8,7 +8,7 @@ import { Play } from 'lucide-react-native';
 import { rs, rp, RADIUS } from '../../utils/responsive';
 import { useToast } from '../../components/ui/Toast';
 import T from '../../utils/theme';
-import { apiFetch, AdminHeader, AdminPager, a } from './adminShared';
+import { apiFetch, AdminHeader, AdminPager, AllClear, a } from './adminShared';
 
 const STATUSES = ['pending', 'safe', 'adult'];
 const LIMIT = 20;
@@ -82,7 +82,7 @@ export default function AdminMediaReviewScreen({ navigation }) {
 
   return (
     <SafeAreaView style={a.safe} edges={['top']}>
-      <AdminHeader title="Photos & videos" onBack={() => navigation.goBack()} />
+      <AdminHeader title="Photos & videos" sub="Hidden from guests until you mark them safe or adult." onBack={() => navigation.goBack()} />
       <FlatList
         ref={list}
         data={data?.items || []}
@@ -104,7 +104,7 @@ export default function AdminMediaReviewScreen({ navigation }) {
           </View>
         )}
         ListEmptyComponent={!data ? <ActivityIndicator color={T.primary} style={{ marginTop: rs(40) }} /> : (
-          <Text style={a.emptyText}>{status === 'pending' ? 'Nothing waiting. All clear.' : 'None yet.'}</Text>
+          <AllClear text={status === 'pending' ? 'Every photo and video is checked.' : 'None yet.'} />
         )}
         renderItem={({ item }) => <MediaCard item={item} busy={busyId === item.id} onDecide={decide} />}
         ListFooterComponent={data ? <AdminPager skip={data.skip} limit={data.limit} total={data.total} onSkip={setSkip} /> : null}

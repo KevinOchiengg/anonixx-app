@@ -78,7 +78,7 @@ const RoleCtx = createContext<Role>({ isSuper: false, can: () => false });
 export const useAdminRole = () => useContext(RoleCtx);
 
 export type Needs = {
-  alerts: number; media?: number; reports?: number; chats?: number; refunds?: number; failed?: number;
+  alerts: number; media?: number; reports?: number; flagged?: number; deception?: number; chats?: number; refunds?: number; failed?: number;
   today: { active: number; signups: number; drops: number };
 };
 const NeedsCtx = createContext<Needs | null>(null);

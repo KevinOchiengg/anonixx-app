@@ -730,8 +730,9 @@ async def needs_you(admin_id: str = Depends(require_admin), db=Depends(get_datab
     out = {"alerts": await db["admin_alerts"].count_documents({"dismissed_at": None})}
     if can("moderation"):
         out["media"] = await db["drops"].count_documents({"media_review": "pending", "is_active": True})
-        out["reports"] = (await db["drops"].count_documents({"moderation_status": {"$in": ["flagged", "hidden"]}})
-                          + await db["deception_reports"].count_documents({"status": "pending"}))
+        out["flagged"] = await db["drops"].count_documents({"moderation_status": {"$in": ["flagged", "hidden"]}})
+        out["deception"] = await db["deception_reports"].count_documents({"status": "pending"})
+        out["reports"] = out["flagged"] + out["deception"]
     if can("support"):
         out["chats"] = len(await db["support_messages"].distinct("user_id", {"sender": "user", "read_by_admin": False}))
     if can("finance"):

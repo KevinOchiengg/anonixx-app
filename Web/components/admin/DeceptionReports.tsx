@@ -2,7 +2,7 @@
 import { useKept } from "@/lib/pageMemory";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { Badge, Pager, fmtDate } from "@/components/admin/bits";
+import { AllClear, Badge, Pager, fmtDate } from "@/components/admin/bits";
 import { askConfirm } from "@/lib/confirm";
 
 type R = {
@@ -39,7 +39,7 @@ export default function AdminDeception() {
     <>
       <p className="muted small">Fake confession claims. Confirm refunds the person who linked up and strikes the poster.</p>
       {error ? <p className="err">{error}</p> : null}
-      {!data ? <p className="muted">Loading…</p> : data.reports.length === 0 ? <p className="muted">No pending reports.</p> : (
+      {!data ? <p className="muted">Loading…</p> : data.reports.length === 0 ? <AllClear text="No reports waiting. All clear." /> : (
         <div className="adm-list">
           {data.reports.map((r) => (
             <div key={r.id} className="adm-card">
