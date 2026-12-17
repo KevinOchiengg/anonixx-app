@@ -255,7 +255,7 @@ Marketing shows the confession, not the app. The hook is a line people wish they
 
 | Channel | Format | Note |
 | --- | --- | --- |
-| TikTok | Faceless confession videos: text on a dark, moody clip | Auto-published from drops; captions short, 3–5 hashtags |
+| TikTok | Faceless confession videos: text on a dark, moody clip | Posted by hand in the app with a trending sound (Share as video); captions short, 3–5 hashtags |
 | Instagram | Reels and carousel confessions | Same look as the feed: night navy, coral, serif |
 | X | One-line confessions | No threads explaining the product |
 | WhatsApp and communities | Share cards of single drops | The share card is the ad |
