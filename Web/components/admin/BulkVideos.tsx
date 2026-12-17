@@ -62,7 +62,7 @@ function fmtDuration(sec: number) {
 export default function BulkVideos({ initial, dir, onClose }: { initial: File[]; dir?: DirHandle; onClose: () => void }) {
   const [items, setItems] = useState<Item[]>([]);
   const [, bump] = useReducer((n: number) => n + 1, 0);
-  const [share, setShare] = useState(false);
+  const [share, setShare] = useState(true);
   const [mature, setMature] = useState(false);
   const [running, setRunning] = useState(false);
   const [skipped, setSkipped] = useState("");

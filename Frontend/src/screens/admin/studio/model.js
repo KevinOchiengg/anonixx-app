@@ -11,7 +11,7 @@ export const blankOffer = () => ({
 
 export const blank = (format = 'video') => ({
   format, media: [], clip: null, photos: [], photoSeconds: 0, layers: [], volume: 1, sound: null, coverAt: 0,
-  text: '', question: '', options: ['', ''], mature: false, share: false, guestPreview: false,
+  text: '', question: '', options: ['', ''], mature: false, share: true, guestPreview: false,
   promo: '', promoHours: 24, laterAt: '', offer: blankOffer(),
 });
 

@@ -1,4 +1,4 @@
-"""Posts drops to the Anonixx Instagram account (Graph API v21.0): images, and videos as Reels.
+"""Posts drops to the Anonixx Instagram account (Graph API v27.0): images, and videos as Reels.
 Text-only isn't possible (raises PlatformSkipped). Create a container, wait for video
 processing, then publish. Needs INSTAGRAM_ACCOUNT_ID and the Facebook Page token."""
 
@@ -12,8 +12,8 @@ from app.services.caption_engine import build_caption
 
 log = logging.getLogger(__name__)
 
-GRAPH_API_BASE          = "https://graph.facebook.com/v21.0"
-VIDEO_STATUS_MAX_POLLS  = 15      # 15 × 5 s = 75 s max wait
+GRAPH_API_BASE          = "https://graph.facebook.com/v27.0"
+VIDEO_STATUS_MAX_POLLS  = 60      # 60 × 5 s = 5 min max wait
 VIDEO_STATUS_POLL_DELAY = 5       # seconds between polls
 
 

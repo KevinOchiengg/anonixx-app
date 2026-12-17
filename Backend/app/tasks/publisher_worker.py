@@ -1,6 +1,8 @@
 """Publishes queued drops to TikTok, Facebook, Instagram and X at the same time.
-Facebook, Instagram and X post the teaser card when there is one; TikTok posts the
-real media. Queue status: posted | partial | failed (retried) | failed_permanent."""
+Videos go to Facebook and Instagram as Reels (the watermarked share file), voice drops as
+their audiogram; text drops post the teaser card. X posts the card, TikTok the real media.
+Instagram gets at most one post per INSTAGRAM_POST_GAP_MINUTES.
+Queue status: posted | partial | failed (retried) | failed_permanent."""
 
 import asyncio
 import logging
@@ -33,6 +35,7 @@ class PublisherWorker:
     def __init__(self):
         self._task:    asyncio.Task | None = None
         self._running: bool                = False
+        self._ig_claimed_at: datetime | None = None
 
     # ── Lifecycle ─────────────────────────────────────────────────
     async def start(self):
@@ -205,14 +208,27 @@ class PublisherWorker:
         media_type   = (entry.get("media_type") or "text").lower()
         confession   = entry.get("confession") or ""
         media_url    = entry.get("media_url")
-        # Facebook/Instagram/X post the teaser card when there is one.
         teaser_url   = entry.get("teaser_image_url")
+        drop_id      = entry.get("drop_id")
+        db           = await get_database()
         # A voice drop goes out as its share video (wall, moving wave, caption) so video apps take it.
-        if media_type == "voice" and entry.get("drop_id"):
+        if media_type == "voice" and drop_id:
             from app.services.audiogram import ensure_audiogram
-            video = await ensure_audiogram(await get_database(), entry["drop_id"])
+            video = await ensure_audiogram(db, drop_id)
             if video:
                 media_type, media_url = "video", video
+        # Facebook and Instagram get the watermarked share file for photos and videos, the
+        # audiogram for voice, and the teaser card otherwise (text, or media that isn't cleared).
+        meta_type, meta_url, meta_card = media_type, media_url, None
+        if (entry.get("media_type") or "").lower() in ("video", "image") and drop_id:
+            from app.services.share_file import ensure_share_files
+            made = await ensure_share_files(db, drop_id)
+            if made:
+                meta_url = made[1][0]
+            else:
+                meta_type, meta_card = "text", teaser_url
+        elif media_type != "video":
+            meta_card = teaser_url
 
         # Build coroutines for each configured platform.
         coros: dict[str, object] = {}
@@ -222,12 +238,11 @@ class PublisherWorker:
 
         if facebook_publisher.is_configured():
             coros["facebook"] = self._call_facebook(
-                media_type, confession, media_url, teaser_url,
-                drop_id=entry.get("drop_id"),
+                meta_type, confession, meta_url, meta_card, drop_id=drop_id,
             )
 
         if instagram_publisher.is_configured():
-            coros["instagram"] = self._call_instagram(media_type, confession, media_url, teaser_url)
+            coros["instagram"] = self._call_instagram_spaced(db, meta_type, confession, meta_url, meta_card)
 
         if x_publisher.is_configured():
             coros["x"] = self._call_x(media_type, confession, media_url, teaser_url, entry.get("drop_id"))
@@ -333,6 +348,29 @@ class PublisherWorker:
             )
         # text — Instagram does not support text-only posts
         return await instagram_publisher.post_text(confession=confession)
+
+    async def _call_instagram_spaced(
+        self, db, media_type: str, confession: str, media_url: str | None, card_url: str | None
+    ):
+        """One Instagram post per INSTAGRAM_POST_GAP_MINUTES; later drops skip Instagram."""
+        gap = timedelta(minutes=max(0, settings.INSTAGRAM_POST_GAP_MINUTES))
+        now = _now()
+        previous = self._ig_claimed_at
+        if previous and now - previous < gap:
+            raise PlatformSkipped("Instagram posted recently")
+        self._ig_claimed_at = now
+        recent = await db["publisher_queue"].find_one(
+            {"platforms.instagram.status": "posted", "processed_at": {"$gte": now - gap}},
+            {"_id": 1},
+        )
+        if recent:
+            self._ig_claimed_at = previous
+            raise PlatformSkipped("Instagram posted recently")
+        try:
+            return await self._call_instagram(media_type, confession, media_url, card_url)
+        except Exception:
+            self._ig_claimed_at = previous
+            raise
 
     async def _call_x(
         self, media_type: str, confession: str, media_url: str | None, teaser_url: str | None, drop_id: str | None

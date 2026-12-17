@@ -146,6 +146,8 @@ class Settings(BaseSettings):
     # ── SOCIAL PUBLISHER ──────────────────────────────────────────
     # Minutes between social posts, so a big batch goes out spread over time.
     SOCIAL_POST_GAP_MINUTES: int = 30
+    # Instagram gets at most one auto-post per this many minutes; the rest go to the other platforms only.
+    INSTAGRAM_POST_GAP_MINUTES: int = 180
 
     # TikTok access token (scopes: video.publish, video.upload)
     TIKTOK_ACCESS_TOKEN: str = "your-tiktok-access-token-here"

@@ -1,4 +1,4 @@
-"""Posts drops to the Anonixx Facebook Page (Graph API v21.0): text, image or video.
+"""Posts drops to the Anonixx Facebook Page (Graph API v27.0): text, image or video.
 Needs FACEBOOK_PAGE_ID and a long-lived FACEBOOK_PAGE_ACCESS_TOKEN."""
 
 import logging
@@ -11,7 +11,7 @@ from app.services.caption_engine import build_caption, build_teaser_caption
 
 log = logging.getLogger(__name__)
 
-GRAPH_API_BASE = "https://graph.facebook.com/v21.0"
+GRAPH_API_BASE = "https://graph.facebook.com/v27.0"
 
 
 class FacebookPublisher:
