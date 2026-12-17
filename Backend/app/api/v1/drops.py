@@ -31,6 +31,7 @@ from app.utils.feed_mix import (
     fetch_mixed, keep_rhythm, reslot, not_promoted, fetch_promoted, splice_promoted, fetch_showcase, splice_showcase,
 )
 from app.utils import ranker, sound_match, taste
+from app.utils.notifications import send_push_notification as send_template_push
 from app.tasks import scheduled_publisher
 from app.utils import stream
 from app.utils.countries import country_from_header, known_country
@@ -1671,7 +1672,7 @@ async def add_to_drop_thread(
         await activity.record(db, owner, "comment", actor_id=current_user_id, text=content,
                               drop_id=drop_id, comment_id=comment_id)
     if owner and owner != current_user_id:
-        await send_push_notification(
+        await send_template_push(
             owner, "post_response", db,
             extra_data={"url": f"/drop/{drop_id}?comment={comment_id}"},
             title_override="Someone responded to a thought like yours 💬",
@@ -1691,7 +1692,7 @@ async def add_to_drop_thread(
                 continue
             await activity.record(db, mentioned_id, "mention", actor_id=current_user_id, text=content,
                                   drop_id=drop_id, comment_id=comment_id)
-            await send_push_notification(
+            await send_template_push(
                 mentioned_id, "post_response", db,
                 extra_data={"url": f"/drop/{drop_id}?comment={comment_id}"},
                 title_override="Someone mentioned you 💬",
