@@ -9,7 +9,7 @@ import { ACTIVITY_READ_EVENT } from "@/lib/activity";
 
 type Tab = { href: string; label: string; Icon: (p: { filled?: boolean }) => React.ReactElement; match: (p: string, q: string) => boolean };
 
-const TABS: (Tab | "create")[] = [
+export const TABS: (Tab | "create")[] = [
   { href: "/", label: "Desires", Icon: Flame, match: (p: string) => p === "/" || p.startsWith("/drop/") },
   { href: "/inbox", label: "Rooms", Icon: Door, match: (p: string) => p.startsWith("/inbox") || p.startsWith("/chat") },
   "create",
@@ -21,7 +21,7 @@ type Counts = { rooms?: number; messages?: number; unlock_requests?: number; act
 
 /** Badge counts for the nav: Rooms = unread messages + knocks + missed calls; Activity = unread notifications.
  * Checked on every page change, every 20s while the tab is visible, and when it comes back. */
-function useBadges(signedIn: boolean, path: string) {
+export function useBadges(signedIn: boolean, path: string) {
   const [c, setC] = useState<Counts>({});
   useEffect(() => {
     if (!signedIn) { setC({}); return; }

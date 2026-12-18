@@ -23,11 +23,10 @@ export default function CookieBanner() {
   return (
     <div className="cookie-bar" role="dialog" aria-label="Cookies">
       <p>
-        Cookies help us make your experience seamless. What happens here stays here.{" "}
-        <Link href="/privacy">Privacy</Link>
+        What happens here stays here. <Link href="/privacy">Cookies</Link>
       </p>
       <div className="cookie-actions">
-        <button type="button" className="cookie-ghost" onClick={() => choose("essential")}>Essentials only</button>
+        <button type="button" className="cookie-ghost" onClick={() => choose("essential")}>Essentials</button>
         <button type="button" className="cookie-ok" onClick={() => choose("all")}>Accept</button>
       </div>
     </div>

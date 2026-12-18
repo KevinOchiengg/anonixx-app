@@ -612,13 +612,13 @@ function Slide({
           </button>
         ) : null}
         <button onClick={like} aria-label="Like" className={`r-act r-like${post.is_liked ? " liked on" : ""}`}>
-          <Heart filled={Boolean(post.is_liked)} />{compact(post.likes_count)}
+          <Heart filled={Boolean(post.is_liked)} />{post.likes_count ? compact(post.likes_count) : null}
         </button>
         <button onClick={() => onComments(post)} aria-label="Comments" className="r-act r-cmt">
-          <Comment />{compact(post.thread_count)}
+          <Comment />{post.thread_count ? compact(post.thread_count) : null}
         </button>
         <button onClick={save} aria-label="Save" className={`r-act r-save${post.is_saved ? " on" : ""}`}>
-          <Bookmark filled={Boolean(post.is_saved)} />{compact(post.saves_count ?? 0)}
+          <Bookmark filled={Boolean(post.is_saved)} />{post.saves_count ? compact(post.saves_count) : null}
         </button>
         <button onClick={() => onShare(post)} aria-label="Share" className="r-act r-share">
           <Share />

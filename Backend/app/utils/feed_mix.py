@@ -239,6 +239,32 @@ def splice_showcase(page: list, showcase: list) -> list:
     return list(showcase) + [d for d in page if d["_id"] not in ids]
 
 
+# A new guest's very first drop: one well-liked text confession, so they see what Anonixx is
+# before any video. Picked at random from the top few so it rotates.
+OPENER_DAYS = 30
+OPENER_POOL = 5
+OPENER_MIN_CHARS = 60
+
+
+async def fetch_opener(db, base_query: dict, now: datetime) -> Optional[dict]:
+    text_only = {
+        "created_at": {"$gte": now - timedelta(days=OPENER_DAYS)},
+        "kind": {"$ne": "hookup"},
+        "media_url": {"$in": [None, ""]},
+        "images": {"$in": [None, []]},
+        "poll": {"$in": [None, {}]},
+        "$expr": {"$gte": [{"$strLenCP": {"$trim": {"input": {"$ifNull": ["$confession", ""]}}}}, OPENER_MIN_CHARS]},
+    }
+    pool = await db["drops"].find({"$and": [base_query, text_only]})         .sort([("likes_count", -1), ("created_at", -1)]).limit(OPENER_POOL).to_list(None)
+    return random.choice(pool) if pool else None
+
+
+def lead_with(page: list, drop: Optional[dict]) -> list:
+    if not drop:
+        return page
+    return [drop] + [d for d in page if d["_id"] != drop["_id"]]
+
+
 def keep_rhythm(page: list, start: int) -> list:
     """Text and poll drops only at every TEXT_EVERY-th place in the session (counted from
     `start`). Extra ones wait for a later load, unless media is running out."""

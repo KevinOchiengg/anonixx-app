@@ -29,6 +29,7 @@ from app.utils.content_mode import classify_sensitivity, mature_allowed, apply_c
 from app.utils.fingerprint import fingerprint_hash
 from app.utils.feed_mix import (
     fetch_mixed, keep_rhythm, reslot, not_promoted, fetch_promoted, splice_promoted, fetch_showcase, splice_showcase,
+    fetch_opener, lead_with,
 )
 from app.utils import ranker, sound_match, taste
 from app.utils.notifications import send_push_notification as send_template_push
@@ -2524,6 +2525,8 @@ async def get_drops_feed(
             if showcase:
                 drops = splice_showcase(drops, showcase)
         drops = splice_promoted(drops, await fetch_promoted(db, pool_query, now))
+        if current_user_id is None and not seen and not like:
+            drops = lead_with(drops, await fetch_opener(db, stream_query, now))
     formatted_drops = await batch_format_drops(drops, current_user_id, db)
 
     final_feed = []

@@ -35,6 +35,8 @@ Dark night navy, soft light text, and one coral colour that carries every action
 | Offline / server-down notice (Wi-Fi-off icon when offline, close, Try again; hides itself and the drop carries on playing when the connection returns, `lib/reconnect`) | `components/ServerDown.tsx` | `components/ui/ServerDown.jsx` |
 | Activity | `components/ActivityPage.tsx` | `screens/activity/ActivityScreen.jsx` |
 | Post Studio | `components/admin/studio/` | `screens/admin/studio/` |
+| Feed rail buttons (coloured see-through circles, icon half the circle, no zero counts) | `app/feedparity.css` (`.r-act`) | `components/feed/RailButtons.jsx` |
+| Wide-screen menu and Up next | `components/FeedSide.tsx` | (phone only) |
 
 ## Caption system (drops over media)
 

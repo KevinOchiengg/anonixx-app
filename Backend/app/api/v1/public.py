@@ -13,7 +13,9 @@ from app.api.v1.drops import (
 )
 from app.utils import ranker, taste
 from app.utils.content_mode import SAFE_FILTER
-from app.utils.feed_mix import fetch_mixed, not_promoted, fetch_promoted, splice_promoted, fetch_showcase, splice_showcase
+from app.utils.feed_mix import (
+    fetch_mixed, not_promoted, fetch_promoted, splice_promoted, fetch_showcase, splice_showcase, fetch_opener, lead_with,
+)
 from app.tasks import scheduled_publisher
 from app.utils.countries import country_from_header
 
@@ -85,13 +87,15 @@ async def public_feed(
     if not cursor:
         # First page: pinned/boosted drops, and for a newcomer a rotating few of the best recent
         # ones, so their first look is strong content, not just the latest post.
-        showcase, promoted = await asyncio.gather(
-            fetch_showcase(db, stream, now, day, country) if not seen and not like else _none_list(),
+        newcomer = not seen and not like
+        showcase, promoted, opener = await asyncio.gather(
+            fetch_showcase(db, stream, now, day, country) if newcomer else _none_list(),
             fetch_promoted(db, query, now),
+            fetch_opener(db, query, now) if newcomer else asyncio.sleep(0),
         )
         if showcase:
             page = splice_showcase(page, showcase)
-        page = splice_promoted(page, promoted)
+        page = lead_with(splice_promoted(page, promoted), opener)
 
     posts = [_public_post(p) for p in await batch_format_drops(page, None, db)]
     return {"posts": posts, "next_cursor": next_cursor, "has_more": has_more}

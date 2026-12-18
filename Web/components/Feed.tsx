@@ -9,7 +9,7 @@ import Slide from "./Slide";
 import { LiveSlide } from "./FeedPromo";
 import { useMatureOk } from "@/lib/matureConsent";
 import { livesApi, type LiveCard } from "@/lib/lives";
-import { Lock, MapPin, MenuIcon, SearchIcon, ShieldIcon } from "./feedicons";
+import { Close, Lock, MapPin, MenuIcon, SearchIcon, ShieldIcon } from "./feedicons";
 import BottomNav from "./BottomNav";
 import AdultWelcome from "./AdultWelcome";
 import { linkedChat } from "@/lib/linkup";
@@ -19,6 +19,7 @@ import { Eye, Pointer, SatelliteDish } from "lucide-react";
 import AdDrop from "./AdDrop";
 import { pickAd } from "@/lib/adPick";
 import { Wordmark } from "./Wordmark";
+import { SideNav, UpNext } from "./FeedSide";
 // Opened on demand, so they stay out of the first download.
 const CommentsSheet = dynamic(() => import("./CommentsSheet"));
 const AuthorSheet = dynamic(() => import("./AuthorSheet"));
@@ -494,6 +495,32 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     try { localStorage.setItem("anonixx.coach.v1", "1"); } catch { /* ignore */ }
   }, [coach, active]);
 
+  // A guest's first visit: one line saying what Anonixx is, until they close it or swipe on.
+  const [welcome, setWelcome] = useState(false);
+  useEffect(() => {
+    if (!ready || user) { setWelcome(false); return; }
+    try { setWelcome(!localStorage.getItem("anonixx.welcome.v1")); } catch { /* private mode */ }
+  }, [ready, user]);
+  const closeWelcome = useCallback(() => {
+    setWelcome(false);
+    try { localStorage.setItem("anonixx.welcome.v1", "1"); } catch { /* ignore */ }
+  }, []);
+  useEffect(() => { if (welcome && active > 0) closeWelcome(); }, [welcome, active, closeWelcome]);
+
+  const upNext = useMemo(() => {
+    const out: { post: Post; index: number }[] = [];
+    for (let i = active + 1; i < items.length && out.length < 4; i++) {
+      const it = items[i];
+      if (it.kind === "post") out.push({ post: it.post, index: i });
+    }
+    return out;
+  }, [items, active]);
+
+  const jumpTo = useCallback((index: number) => {
+    const el = scroller.current;
+    if (el) el.scrollTo({ top: index * el.clientHeight, behavior: "instant" });
+  }, []);
+
   const step = useCallback((dir: 1 | -1) => {
     const el = scroller.current;
     if (!el) return;
@@ -699,7 +726,8 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
   }, [commentsId, patch]);
 
   return (
-    <div className="stage">
+    <div className="stage feed-stage">
+      <SideNav />
       <div className="phone hasnav">
         <header className="topbar">
           <Link href="/" className="wordmark" aria-label="Anonixx home"><Wordmark height={24} /></Link>
@@ -718,6 +746,14 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
             {user ? <Link href="/settings" className="hbtn" aria-label="Menu"><MenuIcon /></Link> : null}
           </span>
         </header>
+
+        {welcome ? (
+          <div className="welcome-line" role="note">
+            <Lock />
+            <span>Anonymous confessions. No names, no faces.</span>
+            <button type="button" onClick={closeWelcome} aria-label="Close"><Close /></button>
+          </div>
+        ) : null}
 
         <div className={`scroller${joinOpen || joinPrompt ? " locked" : ""}`} ref={scroller}>
           {items.map((it, i) => {
@@ -838,6 +874,8 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
         {clear ? <button type="button" className="clear-exit" onClick={() => setClear(false)}><Eye size={15} strokeWidth={2} aria-hidden />Show display</button> : null}
         {toast ? <div className="toast">{toast}</div> : null}
       </div>
+
+      <UpNext next={upNext} onPick={jumpTo} />
 
       <div className="nav-arrows" aria-hidden>
         <button onClick={() => step(-1)}>↑</button>

@@ -162,13 +162,13 @@ export default function AdDrop({ ad, index, isActive, muted, onToggleMute, onHid
           <AuthorAvatar src={ad.advertiser_avatar || (ad.ad_type === "house" ? "/icon.png" : null)} seed={ad.id} name={name} size={44} />
         </button>
         <button type="button" onClick={like} aria-label="Like" aria-pressed={!!ad.liked} className={`r-act r-like${ad.liked ? " liked on" : ""}`}>
-          <Heart filled={!!ad.liked} />{compact(ad.likes_count || 0)}
+          <Heart filled={!!ad.liked} />{ad.likes_count ? compact(ad.likes_count) : null}
         </button>
         <button type="button" onClick={() => onComments(ad)} aria-label="Comments" className="r-act r-cmt">
-          <Comment />{compact(ad.comments_count || 0)}
+          <Comment />{ad.comments_count ? compact(ad.comments_count) : null}
         </button>
         <button type="button" onClick={share} aria-label="Share" className="r-act r-share">
-          <Share />{compact(ad.shares_count || 0)}
+          <Share />{ad.shares_count ? compact(ad.shares_count) : null}
         </button>
         {(isVideo || music) && muted ? (
           <button type="button" onClick={onToggleMute} aria-label="Turn sound on" className="sound-rail r-act r-sound">

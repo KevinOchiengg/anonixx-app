@@ -516,8 +516,8 @@
 .rail { --chip: clamp(38px, 6.3dvh, 52px); }
 .rail button.r-act { color: var(--c); }
 .rail button.r-act svg {
-  box-sizing: border-box; width: var(--chip); height: var(--chip); padding: calc(var(--chip) * 0.2);
-  border-radius: 50%; stroke-width: 2; filter: none;
+  box-sizing: border-box; width: var(--chip); height: var(--chip); padding: calc(var(--chip) * 0.25);
+  border-radius: 50%; stroke-width: 2; filter: none; overflow: visible;
   background: rgba(10, 12, 18, 0.5); border: 1.5px solid var(--cb);
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
@@ -547,8 +547,6 @@
 @media (prefers-reduced-motion: reduce) { .rail button.r-wa.nudge svg, .share-tip { animation: none; } }
 .r-live { --c: #6ee7b7; --cb: rgba(110, 231, 183, 0.45); }
 .r-live.none { --c: rgba(255, 255, 255, 0.6); --cb: rgba(255, 255, 255, 0.22); }
-/* share's dots sit in the icon's corners: more inset so they clear the ring */
-.rail button.r-share svg { padding: calc(var(--chip) * 0.26); overflow: visible; }
 @keyframes savedrop { 0% { transform: translateY(-9px) scale(0.85); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .rail button.r-act.on svg { animation: none; } }
 .r-edit { --c: #ffd9a8; --cb: rgba(255, 217, 168, 0.38); }
@@ -753,17 +751,18 @@
 /* ---------- cookie consent ---------- */
 .cookie-bar {
   position: fixed; left: 50%; transform: translateX(-50%); z-index: 450;
-  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 10px);
-  width: min(520px, calc(100% - 32px)); padding: 14px 16px; border-radius: 16px;
-  background: var(--surface); border: 1px solid var(--line); color: var(--fg);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); animation: cookiein 0.3s ease-out;
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 8px);
+  width: min(520px, calc(100% - 24px)); box-sizing: border-box; min-height: 44px; padding: 6px 6px 6px 14px; border-radius: 12px;
+  display: flex; align-items: center; gap: 6px;
+  background: var(--surface-alt, #1a1f2e); border: 1px solid var(--line); color: var(--fg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); animation: cookiein 0.3s ease-out;
 }
-.cookie-bar p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
-.cookie-bar a { color: var(--rose); text-decoration: none; font-weight: 600; }
-.cookie-actions { display: flex; gap: 8px; margin-top: 12px; }
-.cookie-actions button { flex: 1; height: 38px; border-radius: 999px; font-size: 13px; font-weight: 700; cursor: pointer; }
-.cookie-ok { background: var(--rose); color: #fff; border: 0; }
-.cookie-ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+.cookie-bar p { flex: 1; margin: 0; font-size: 12px; line-height: 1.4; color: var(--fg); }
+.cookie-bar a { color: var(--muted); text-decoration: underline; font-weight: 600; }
+.cookie-actions { flex: none; display: flex; align-items: center; gap: 2px; }
+.cookie-actions button { height: 32px; padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.cookie-ok { background: var(--fg); color: var(--bg); border: 0; }
+.cookie-ghost { background: none; color: var(--muted); border: 0; }
 @keyframes cookiein { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translateX(-50%); } }
 
 /* ---------- 18+ linked drop ---------- */
@@ -813,3 +812,86 @@
 .rail { transition: opacity 0.26s ease-out; }
 .scroller.swiping .rail { opacity: 0; transition: opacity 0.12s ease-in; }
 @media (prefers-reduced-motion: reduce) { .rail, .scroller.swiping .rail { transition: none; } }
+
+/* ---------- first visit: one line saying what Anonixx is ---------- */
+.welcome-line {
+  position: absolute; z-index: 21; top: 64px; left: 16px; right: 16px; box-sizing: border-box; min-height: 44px;
+  display: flex; align-items: center; gap: 10px; padding: 6px 4px 6px 14px; border-radius: 14px;
+  background: rgba(21, 25, 36, 0.92); border: 1px solid rgba(255, 99, 74, 0.28);
+  font-size: 13px; font-weight: 600; color: var(--fg); animation: shin 0.3s ease-out;
+}
+.welcome-line > svg { flex: none; width: 18px; height: 18px; color: var(--rose); }
+.welcome-line span { flex: 1; }
+.welcome-line button { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.welcome-line button svg { width: 16px; height: 16px; }
+
+/* ---------- swipe hint: a small pill near the top, not over the drop ---------- */
+.swipe-hint {
+  inset: 120px 0 auto 0; flex-direction: row; gap: 6px; background: none;
+}
+.swipe-hint .sh-track { width: 22px; height: 40px; }
+.swipe-hint .sh-track svg { width: 22px; height: 22px; animation-name: shhand-sm; }
+.swipe-hint .sh-track i { top: 2px; bottom: 22px; width: 3px; }
+.swipe-hint > span:last-child { font-size: 13px; padding: 6px 12px; border-radius: 999px; background: rgba(7, 10, 17, 0.6); }
+@keyframes shhand-sm {
+  0% { transform: translateY(12px); opacity: 0; }
+  11%, 60% { opacity: 1; }
+  76%, 100% { transform: translateY(-12px); opacity: 0; }
+}
+
+/* ---------- wide screens: menu on the left, up next on the right ---------- */
+.fs-nav, .fs-side { display: none; }
+@media (min-width: 1200px) {
+  .feed-stage { box-sizing: border-box; padding: 0 320px 0 240px; }
+  .feed-stage .bottomnav { display: none; }
+  .feed-stage .hasnav .slide { height: calc(100dvh - var(--top-h)); }
+  .home-rail { display: none !important; }
+
+  .fs-nav, .fs-side {
+    position: fixed; top: 0; bottom: 0; z-index: 31; box-sizing: border-box; overflow-y: auto;
+    display: flex; flex-direction: column; background: var(--bg);
+  }
+  .fs-nav { left: 0; width: 240px; gap: 18px; padding: 24px 14px; border-right: 1px solid var(--line); }
+  .fs-brand { padding: 0 14px; }
+  .fs-nav nav { display: flex; flex-direction: column; gap: 2px; }
+  .fs-nav nav a {
+    display: flex; align-items: center; gap: 14px; height: 46px; padding: 0 14px; border-radius: 12px;
+    color: var(--fg); font-size: 15px; font-weight: 600; text-decoration: none;
+  }
+  .fs-nav nav a svg { width: 22px; height: 22px; }
+  .fs-nav nav a:hover { background: var(--surface); }
+  .fs-nav nav a.on { background: var(--rose-dim); color: var(--rose); }
+  .fs-nav .bn-badge {
+    margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; box-sizing: border-box;
+    background: var(--rose); color: #fff; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center;
+  }
+  .fs-drop {
+    display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border-radius: 999px;
+    background: var(--rose); color: #fff; font-size: 15px; font-weight: 700; text-decoration: none;
+  }
+  .fs-drop svg { width: 20px; height: 20px; }
+  .fs-auth { display: flex; gap: 8px; }
+  .fs-auth .pill { flex: 1; display: flex; justify-content: center; padding: 10px 14px; text-decoration: none; }
+  .fs-explore { display: flex; flex-direction: column; gap: 10px; padding: 16px 14px 0; border-top: 1px solid var(--line); }
+  .fs-explore a, .fs-legal a { color: var(--muted); font-size: 13px; text-decoration: none; }
+  .fs-explore a:hover, .fs-legal a:hover { color: var(--rose); }
+  .fs-legal { margin: auto 0 0; padding: 0 14px; font-size: 12px; color: var(--muted); }
+
+  .fs-side { right: 0; width: 320px; gap: 14px; padding: 24px; border-left: 1px solid var(--line); }
+  .fs-side h2 { margin: 0; font-size: 15px; font-weight: 700; }
+  .fs-list { display: flex; flex-direction: column; gap: 10px; }
+  .fs-item {
+    display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 14px; text-align: left;
+    background: var(--surface); border: 1px solid transparent; color: var(--fg); font: inherit; cursor: pointer;
+  }
+  .fs-item:hover { border-color: rgba(255, 99, 74, 0.35); }
+  .fs-text { font-family: var(--font-serif), Georgia, serif; font-style: italic; font-weight: 600; font-size: 16px; line-height: 1.35; }
+  .fs-media { font-size: 14px; font-weight: 600; }
+  .fs-item small { color: var(--muted); font-size: 12px; }
+  .fs-join { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 16px; border: 1px solid rgba(255, 99, 74, 0.28); }
+  .fs-join p { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; }
+  .fs-join .pill { display: flex; justify-content: center; padding: 11px 14px; text-decoration: none; }
+
+  .feed-stage .nav-arrows { right: auto; left: calc(240px + (100vw - 560px) / 2 + 256px); }
+  .cookie-bar { left: auto; right: 24px; bottom: 24px; transform: none; width: 272px; flex-wrap: wrap; animation: none; }
+}

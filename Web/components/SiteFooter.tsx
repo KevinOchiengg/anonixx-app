@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { publishedGuides } from "@/lib/guides";
 
-const LINKS: [string, string][] = [
+export const LINKS: [string, string][] = [
   ["/confessions", "Anonymous Confessions"],
   ["/connections", "Dating & Connections"],
   ["/lives", "Live Conversations"],

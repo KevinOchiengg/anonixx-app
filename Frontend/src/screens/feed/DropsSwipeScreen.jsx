@@ -20,7 +20,7 @@ import { VideoView, useVideoPlayer } from 'expo-video';
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
 import { useReconnected } from '../../utils/reconnect';
 import {
-  Activity, Bookmark, Check, Eye, Heart, Link2, Lock, LockOpen, MapPin, Menu, MessageCircle, MessageSquareMore, Pause, Pencil, Play, Pointer, Search, Share2, ShieldCheck, VolumeX, Music,
+  Activity, Bookmark, Check, Eye, Heart, Link2, Lock, LockOpen, MapPin, Menu, MessageCircle, MessageSquareMore, Pause, Pencil, Play, Pointer, Search, Share2, ShieldCheck, VolumeX, Music, X,
 } from 'lucide-react-native';
 
 import { CommentBottomSheet } from '../../components/feed/CommentBottomSheet';
@@ -180,7 +180,7 @@ const LOCATION_SCOPE_LABELS = {
 
 // First-run hint: a hand swiping up over the first drop, until the viewer swipes once.
 const COACH_KEY = 'anonixx.coach.v1';
-const SwipeHint = ({ ready, swiped }) => {
+const SwipeHint = ({ ready, swiped, top }) => {
   const [show, setShow] = useState(false);
   const fade = useRef(new Animated.Value(0)).current;
   const move = useRef(new Animated.Value(0)).current;
@@ -214,19 +214,46 @@ const SwipeHint = ({ ready, swiped }) => {
   }, [swiped, show, fade]);
 
   if (!show) return null;
-  const handY = move.interpolate({ inputRange: [0, 1], outputRange: [rs(46), rs(-46)] });
+  const handY = move.interpolate({ inputRange: [0, 1], outputRange: [rs(12), rs(-12)] });
   const handOpacity = move.interpolate({ inputRange: [0, 0.15, 0.8, 1], outputRange: [0, 1, 1, 0] });
   const trail = move.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0, 1] });
   return (
-    <Animated.View pointerEvents="none" style={[sw.hint, { opacity: fade }]} accessibilityLiveRegion="polite">
+    <Animated.View pointerEvents="none" style={[sw.hint, { top, opacity: fade }]} accessibilityLiveRegion="polite">
       <View style={sw.hintTrack}>
         <Animated.View style={[sw.hintTrail, { opacity: handOpacity, transform: [{ scaleY: trail }] }]} />
         <Animated.View style={{ opacity: handOpacity, transform: [{ translateY: handY }] }}>
-          <Pointer size={rs(44)} color="#fff" strokeWidth={1.8} />
+          <Pointer size={rs(22)} color="#fff" strokeWidth={2} />
         </Animated.View>
       </View>
       <Text style={sw.hintText}>Swipe up for more drops</Text>
     </Animated.View>
+  );
+};
+
+// A guest's first open: one line saying what Anonixx is, until they close it or swipe on.
+const WELCOME_KEY = 'anonixx.welcome.v1';
+const WelcomeLine = ({ guest, swiped, top }) => {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (!guest) { setShow(false); return undefined; }
+    let alive = true;
+    AsyncStorage.getItem(WELCOME_KEY).then((seen) => { if (!seen && alive) setShow(true); }).catch(() => {});
+    return () => { alive = false; };
+  }, [guest]);
+  const close = useCallback(() => {
+    setShow(false);
+    AsyncStorage.setItem(WELCOME_KEY, '1').catch(() => {});
+  }, []);
+  useEffect(() => { if (show && swiped) close(); }, [show, swiped, close]);
+  if (!show) return null;
+  return (
+    <View style={[sw.welcome, { top }]} accessibilityRole="text">
+      <Lock size={rs(16)} color={THEME.primary} strokeWidth={2} />
+      <Text style={sw.welcomeText}>Anonymous confessions. No names, no faces.</Text>
+      <TouchableOpacity onPress={close} style={sw.welcomeClose} hitSlop={HIT_SLOP} accessibilityLabel="Close">
+        <X size={rs(16)} color={THEME.textSecondary} strokeWidth={2} />
+      </TouchableOpacity>
+    </View>
   );
 };
 
@@ -2190,7 +2217,8 @@ export default function DropsSwipeScreen({ navigation, route }) {
         </View>
       </View>
 
-      <SwipeHint ready={data.length > 1} swiped={activeIndex > 0} />
+      <WelcomeLine guest={!isAuthenticated} swiped={activeIndex > 0} top={insets.top + rp(28) + rs(34)} />
+      <SwipeHint ready={data.length > 1} swiped={activeIndex > 0} top={insets.top + rp(92) + rs(34)} />
       <HeadsUp
         visible={headsUp && !isAuthenticated}
         onJoin={() => { setHeadsUp(false); openSignUp(navigation); }}
@@ -2426,18 +2454,25 @@ const sw = StyleSheet.create({
     shadowColor: '#000', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.35, shadowRadius: 16, elevation: 24,
   },
   hint: {
-    ...StyleSheet.absoluteFillObject, zIndex: 40, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(7,10,17,0.45)',
+    position: 'absolute', left: 0, right: 0, zIndex: 40,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: rp(6),
   },
-  hintTrack: { height: rs(150), width: rs(64), alignItems: 'center', justifyContent: 'center' },
+  hintTrack: { height: rs(40), width: rs(22), alignItems: 'center', justifyContent: 'center' },
   hintTrail: {
-    position: 'absolute', top: rs(8), bottom: rs(48), width: rs(4), borderRadius: rs(2),
+    position: 'absolute', top: rs(2), bottom: rs(22), width: rs(3), borderRadius: rs(2),
     backgroundColor: 'rgba(255,255,255,0.35)', transformOrigin: 'bottom',
   },
   hintText: {
-    marginTop: rp(10), color: '#fff', fontSize: rf(15), fontWeight: '700',
-    textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6,
+    color: '#fff', fontSize: rf(13), fontWeight: '700', overflow: 'hidden',
+    paddingHorizontal: rp(12), paddingVertical: rp(6), borderRadius: 999, backgroundColor: 'rgba(7,10,17,0.6)',
   },
+  welcome: {
+    position: 'absolute', left: rp(16), right: rp(16), zIndex: 99, minHeight: rs(44),
+    flexDirection: 'row', alignItems: 'center', gap: rp(10), paddingLeft: rp(14), paddingRight: rp(4), paddingVertical: rp(6),
+    borderRadius: rs(14), backgroundColor: 'rgba(21,25,36,0.94)', borderWidth: 1, borderColor: 'rgba(255,99,74,0.28)',
+  },
+  welcomeText: { flex: 1, color: THEME.text, fontSize: rf(13), fontFamily: 'DMSans-SemiBold' },
+  welcomeClose: { width: rs(36), height: rs(36), alignItems: 'center', justifyContent: 'center' },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: rp(10) },
   headerBtn: {
     width: rs(34), height: rs(34), borderRadius: rs(17), backgroundColor: 'rgba(0,0,0,0.35)',

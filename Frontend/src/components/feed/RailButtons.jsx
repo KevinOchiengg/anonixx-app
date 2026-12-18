@@ -39,12 +39,11 @@ export const RailIcon = ({ icon, tint, active }) => {
         borderWidth: 1.5, borderColor: t.line, backgroundColor: t.fill || 'rgba(10,12,18,0.5)',
       }}
     >
-      {/* The icon draws in its own square (the Svg) inside the circle. Share's dots touch that
-          square's edges, so it's a touch smaller and its square doesn't clip what pokes out. */}
+      {/* Every icon is half the circle and may draw past its own square, so no stroke gets cut. */}
       {React.cloneElement(icon, {
-        size: Math.round(chip * (t.scale || (tint === 'share' ? 0.46 : 0.54))), color,
+        size: Math.round(chip * (t.scale || 0.5)), color,
         ...(filled ? { fill: color } : null),
-        ...(tint === 'share' ? { style: { overflow: 'visible' } } : null),
+        style: { overflow: 'visible' },
       })}
     </View>
   );
@@ -62,7 +61,7 @@ export const ActionBtn = ({ icon, count, onPress, active, tint }) => {
   return (
     <GHPressable style={rb.btn} onPress={handlePress} hitSlop={6}>
       <Animated.View style={{ transform: [{ scale }] }}><RailIcon icon={icon} tint={tint} active={active} /></Animated.View>
-      {count !== null && count !== undefined && (
+      {count > 0 && (
         <Text style={[rb.count, tint && { color: RAIL_TINTS[tint]?.c }, active && { color: tint ? RAIL_TINTS[tint]?.ca : THEME.primary }]}>
           {count >= 1000 ? `${(count / 1000).toFixed(1)}k` : count}
         </Text>
@@ -76,7 +75,7 @@ export const ActionBtn = ({ icon, count, onPress, active, tint }) => {
 export const AnimatedActionBtn = ({ icon, count, onPress, active, scaleRef, tint }) => (
   <GHPressable style={rb.btn} onPress={onPress} hitSlop={6}>
     <Animated.View style={{ transform: [{ scale: scaleRef }] }}><RailIcon icon={icon} tint={tint} active={active} /></Animated.View>
-    {count !== null && count !== undefined && (
+    {count > 0 && (
       <Text style={[rb.count, tint && { color: RAIL_TINTS[tint]?.c }, active && { color: tint ? RAIL_TINTS[tint]?.ca : THEME.primary }]}>
         {count >= 1000 ? `${(count / 1000).toFixed(1)}k` : count}
       </Text>
