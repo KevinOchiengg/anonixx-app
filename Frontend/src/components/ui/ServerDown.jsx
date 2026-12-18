@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Easing, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { WifiOff, X } from 'lucide-react-native';
 import { API_BASE_URL } from '../../config/api';
 import T from '../../utils/theme';
@@ -15,11 +15,6 @@ const TIMEOUT_MS = 8000;
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const COPY = {
-  down: { title: 'Back in a moment.', body: 'Anonixx is catching its breath. Nothing you shared is lost.' },
-  offline: { title: "You're offline.", body: 'Check your internet connection.' },
-};
-
 async function reachable(fetcher, url, status) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
@@ -33,24 +28,7 @@ async function reachable(fetcher, url, status) {
   }
 }
 
-function Pulse() {
-  const ring = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(Animated.timing(ring, { toValue: 1, duration: 1800, easing: Easing.out(Easing.quad), useNativeDriver: true }));
-    loop.start();
-    return () => loop.stop();
-  }, [ring]);
-  const color = T.primary;
-  return (
-    <View style={s.pulseBox}>
-      <Animated.View
-        style={[s.ring, { borderColor: color, opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.6, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 3.2] }) }] }]}
-      />
-      <View style={[s.dot, { backgroundColor: color }]} />
-    </View>
-  );
-}
-
+// Shows only when the phone's own internet is down; a server outage is tracked silently so screens still resume on reconnect.
 export default function ServerDown() {
   const [state, setState] = useState('up');
   const [hidden, setHidden] = useState(false);
@@ -128,9 +106,7 @@ export default function ServerDown() {
     };
   }, []);
 
-  if (state === 'up' || hidden) return null;
-  const offline = state === 'offline';
-  const copy = COPY[state];
+  if (state !== 'offline' || hidden) return null;
 
   const tryAgain = async () => {
     setChecking(true);
@@ -148,13 +124,9 @@ export default function ServerDown() {
           <Pressable style={s.close} onPress={() => setHidden(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close">
             <X size={18} strokeWidth={2} color={T.textSecondary} />
           </Pressable>
-          {offline ? (
-            <View style={s.icon}><WifiOff size={24} strokeWidth={2} color={T.primary} /></View>
-          ) : (
-            <Pulse />
-          )}
-          <Text style={s.title}>{copy.title}</Text>
-          <Text style={s.body}>{copy.body}</Text>
+          <View style={s.icon}><WifiOff size={24} strokeWidth={2} color={T.primary} /></View>
+          <Text style={s.title}>You're offline.</Text>
+          <Text style={s.body}>Check your internet connection.</Text>
           <Pressable
             style={({ pressed }) => [s.btn, (pressed || checking) && { opacity: 0.75 }]}
             onPress={tryAgain}
@@ -178,9 +150,6 @@ const s = StyleSheet.create({
   },
   close: { position: 'absolute', top: rp(10), right: rp(10), width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   icon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,99,74,0.12)' },
-  pulseBox: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
-  ring: { position: 'absolute', width: 14, height: 14, borderRadius: 7, borderWidth: 2 },
-  dot: { width: 14, height: 14, borderRadius: 7 },
   title: { marginTop: rp(4), marginBottom: rp(6), fontFamily: 'Fraunces-SemiBoldItalic', fontSize: rf(24), color: T.text, textAlign: 'center' },
   body: { fontFamily: 'DMSans-Regular', fontSize: rf(14), lineHeight: rf(21), color: T.textSecondary, textAlign: 'center' },
   hint: { marginTop: rp(14), fontFamily: 'DMSans-Regular', fontSize: rf(12), color: T.textMuted },

@@ -32,7 +32,7 @@ Dark night navy, soft light text, and one coral colour that carries every action
 | Caption with big first line | `app/feedparity.css` | `components/common/InlineMoreText.jsx`, `FirstLine.jsx` |
 | Knock and pay sheet | `components/KnockPay.tsx` | `utils/knock.js` |
 | Confirm dialog | `components/ConfirmDialog.tsx` | `components/ui/ConfirmHost.jsx` |
-| Offline / server-down notice (Wi-Fi-off icon when offline, close, Try again; hides itself and the drop carries on playing when the connection returns, `lib/reconnect`) | `components/ServerDown.tsx` | `components/ui/ServerDown.jsx` |
+| Offline notice, "You're offline." only (Wi-Fi-off icon, close, Try again; a server outage shows no pop-up, pages show their own "Can't reach Anonixx"; hides itself and the drop carries on playing when the connection returns, `lib/reconnect`) | `components/ServerDown.tsx` | `components/ui/ServerDown.jsx` |
 | Activity | `components/ActivityPage.tsx` | `screens/activity/ActivityScreen.jsx` |
 | Post Studio | `components/admin/studio/` | `screens/admin/studio/` |
 | Feed rail buttons (coloured see-through circles, icon half the circle, no zero counts) | `app/feedparity.css` (`.r-act`) | `components/feed/RailButtons.jsx` |

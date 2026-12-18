@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
 import { useAuth } from "@/lib/auth";
 import type { Post } from "@/lib/api";
 import { TABS, useBadges } from "./BottomNav";
@@ -12,39 +13,52 @@ import { Wordmark } from "./Wordmark";
 /** Wide screens: the main menu on the left of the feed (the bottom bar hides there). */
 export function SideNav() {
   const path = usePathname() || "/";
+  const router = useRouter();
   const { user, ready } = useAuth();
   const badges = useBadges(Boolean(user), path);
+  const [q, setQ] = useState("");
+
+  function search(e: FormEvent) {
+    e.preventDefault();
+    const t = q.trim();
+    router.push(t ? `/search?q=${encodeURIComponent(t)}` : "/search");
+  }
 
   return (
     <aside className="fs-nav" aria-label="Menu">
       <Link href="/" className="fs-brand" aria-label="Anonixx home"><Wordmark height={26} /></Link>
+      <form className="fs-search" role="search" onSubmit={search}>
+        <SearchIcon />
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search Anonixx" />
+      </form>
       <nav aria-label="Main">
         {TABS.map((t) => {
           if (t === "create") return null;
           const on = t.match(path, "");
           const n = badges[t.href] || 0;
           return (
-            <Link key={t.href} href={t.href} className={on ? "on" : ""} aria-label={n ? `${t.label}, ${n} new` : undefined}>
-              <t.Icon filled={on} />{t.label}
+            <Link key={t.href} href={t.href} className={on ? "on" : ""} title={t.label} aria-label={n ? `${t.label}, ${n} new` : undefined}>
+              <t.Icon filled={on} /><span>{t.label}</span>
               {n ? <b className="bn-badge">{n > 99 ? "99+" : n}</b> : null}
             </Link>
           );
         })}
-        <Link href="/search"><SearchIcon />Search</Link>
       </nav>
-      <Link href={user?.is_admin ? "/admin/post" : "/compose"} className="fs-drop"><Plus />Drop a confession</Link>
+      <Link href={user?.is_admin ? "/admin/post" : "/compose"} className="fs-drop" title="Drop a confession"><Plus /><span>Drop a confession</span></Link>
       {ready && !user ? (
         <div className="fs-auth">
           <Link href="/login" className="pill ghost">Sign in</Link>
           <Link href="/signup" className="pill">Join</Link>
         </div>
       ) : null}
-      <nav className="fs-explore" aria-label="Explore Anonixx">
-        {LINKS.map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}
-      </nav>
-      <p className="fs-legal">
-        <Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy</Link> · <Link href="/support">Support</Link> · 18+ only
-      </p>
+      <footer className="fs-foot">
+        <nav aria-label="Explore Anonixx">
+          {LINKS.map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}
+        </nav>
+        <p>
+          <Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy</Link> · <Link href="/support">Support</Link> · 18+ only
+        </p>
+      </footer>
     </aside>
   );
 }

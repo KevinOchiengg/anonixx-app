@@ -16,11 +16,6 @@ const TIMEOUT_MS = 8000;
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const COPY = {
-  down: { title: "Back in a moment.", body: "Anonixx is catching its breath. Nothing you shared is lost." },
-  offline: { title: "You're offline.", body: "Check your internet connection." },
-};
-
 async function reachable(url: string, fetcher: typeof fetch, opaque = false): Promise<boolean> {
   try {
     const res = await fetcher(url, { cache: "no-store", mode: opaque ? "no-cors" : "cors", signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -30,6 +25,7 @@ async function reachable(url: string, fetcher: typeof fetch, opaque = false): Pr
   }
 }
 
+/** Shows only when the visitor's own internet is down; a server outage is tracked silently so pages still resume on reconnect. */
 export default function ServerDown() {
   const [state, setState] = useState<State>("up");
   const [hidden, setHidden] = useState(false);
@@ -115,15 +111,13 @@ export default function ServerDown() {
   }, []);
 
   useEffect(() => {
-    if (state === "up" || hidden) return;
+    if (state !== "offline" || hidden) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setHidden(true); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [state, hidden]);
 
-  if (state === "up" || hidden) return null;
-  const offline = state === "offline";
-  const copy = COPY[state];
+  if (state !== "offline" || hidden) return null;
 
   const retry = async () => {
     setChecking(true);
@@ -140,13 +134,9 @@ export default function ServerDown() {
         <button type="button" className="srv-close" aria-label="Close" onClick={() => setHidden(true)}>
           <X size={18} strokeWidth={2} />
         </button>
-        {offline ? (
-          <span className="srv-icon" aria-hidden><WifiOff size={24} strokeWidth={2} /></span>
-        ) : (
-          <span className="srv-pulse" aria-hidden />
-        )}
-        <h2 id="srv-down-title">{copy.title}</h2>
-        <p>{copy.body}</p>
+        <span className="srv-icon" aria-hidden><WifiOff size={24} strokeWidth={2} /></span>
+        <h2 id="srv-down-title">You&apos;re offline.</h2>
+        <p>Check your internet connection.</p>
         <button type="button" className="pill" onClick={retry} disabled={checking}>
           {checking ? "Checking…" : "Try again"}
         </button>

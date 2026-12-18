@@ -737,12 +737,12 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
             ) : null}
             {!user ? (
               <>
-                <Link href="/login" className="pill ghost">Sign in</Link>
-                <Link href="/signup" className="pill">Join</Link>
+                <Link href="/login" className="pill ghost tb-auth">Sign in</Link>
+                <Link href="/signup" className="pill tb-auth">Join</Link>
               </>
             ) : null}
             {user?.is_admin ? <Link href="/admin" className="hbtn admin" aria-label="Admin dashboard" title="Admin dashboard"><ShieldIcon /></Link> : null}
-            <Link href="/search" className="hbtn" aria-label="Search"><SearchIcon /></Link>
+            <Link href="/search" className="hbtn tb-search" aria-label="Search"><SearchIcon /></Link>
             {user ? <Link href="/settings" className="hbtn" aria-label="Menu"><MenuIcon /></Link> : null}
           </span>
         </header>

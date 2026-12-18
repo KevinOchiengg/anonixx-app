@@ -28,8 +28,11 @@ export default function SearchPage() {
   const [history, setHistory] = useState<string[]>([]);
 
   useEffect(() => {
-    setLikeId(new URLSearchParams(window.location.search).get("like"));
+    const params = new URLSearchParams(window.location.search);
+    setLikeId(params.get("like"));
     setHistory(readHistory());
+    const q = params.get("q")?.trim();
+    if (q) setQuery(q);
   }, []);
 
   function remember(q = query) {
