@@ -441,3 +441,5 @@
 /* every page title in the same voice */
 .adm-main > h2, .adm-pagehead h2, .ctl-head h2 { font-family: var(--font-serif), Georgia, serif; font-style: italic; font-weight: 600; font-size: 28px; margin: 4px 0 6px; }
 .adm-main > h2 + p.muted { margin: 0 0 16px; font-size: 14px; }
+.ade-test { align-self: flex-end; text-decoration: none; }
+.adm-btn.off { opacity: 0.45; pointer-events: none; }

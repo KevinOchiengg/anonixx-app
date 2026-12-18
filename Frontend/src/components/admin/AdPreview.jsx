@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { ChevronRight, Heart, MessageSquareMore, Share2 } from 'lucide-react-native';
 import { splitHook } from '../../utils/captionHook';
+import { formatPrice } from '../../utils/price';
 import T from '../../utils/theme';
 
 const LOGO = require('../../../assets/icon.png');
@@ -46,7 +47,7 @@ export default function AdPreview({ ad }) {
             ? (parts ? <><Text style={s.hook}>{parts.hook}{parts.rest ? '\n' : ''}</Text>{parts.rest}</> : ad.title)
             : <Text style={{ opacity: 0.5 }}>Your caption shows here</Text>}
         </Text>
-        <View style={s.tag}><Text style={s.tagText}>Sponsored</Text></View>
+        <View style={s.tag}><Text style={s.tagText}>Sponsored{ad.price ? ` · ${formatPrice(ad.price, ad.currency)}` : ''}</Text></View>
         <View style={s.cta}>
           <Text style={s.ctaText} numberOfLines={1}>{(ad.cta || '').trim() || 'Check it out'}</Text>
           <ChevronRight size={14} color="#fff" />

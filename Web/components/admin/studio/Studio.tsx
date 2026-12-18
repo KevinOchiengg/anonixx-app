@@ -20,7 +20,7 @@ import PhotoEdit from "./PhotoEdit";
 import PostStep from "./PostStep";
 import { renderVideo } from "./render";
 import { openDraft, saveDraft } from "./drafts";
-import { blank, clipLength, mediaOf, uid, MAX_PHOTOS, MAX_PHOTO_MB, MAX_VIDEO_MB, PROMO_HOURS, type Format, type Media, type Step, type Studio as StudioState } from "./model";
+import { blank, clipLength, mediaOf, offerCta, uid, MAX_PHOTOS, MAX_PHOTO_MB, MAX_VIDEO_MB, PROMO_HOURS, type Format, type Media, type Step, type Studio as StudioState } from "./model";
 import type { OfferMeta } from "./OfferPanel";
 import "../../../app/videooverlay.css";
 import "../../../app/studio.css";
@@ -80,7 +80,9 @@ export default function Studio() {
   const folderOpen = useRef(false);
 
   useEffect(() => {
-    const topic = new URLSearchParams(window.location.search).get("topic");
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("ad") === "1") setS((x) => ({ ...x, offer: { ...x.offer, on: true } }));
+    const topic = q.get("topic");
     if (topic?.trim()) setTopicNote(topic.trim().toLowerCase().slice(0, 30));
     const tz = -new Date().getTimezoneOffset();
     api<{ suggestions: { at_utc: string }[]; enough_data: boolean }>(`/admin/insights/best-times?days=28&tz=${tz}`)
@@ -243,7 +245,8 @@ export default function Studio() {
     setBusy(at ? "Scheduling…" : "Starting the offer…");
     await api("/ads/admin", {
       body: {
-        ad_type: "affiliate", title: s.text.trim(), link_url: o.link.trim(), cta: o.cta, advertiser_name: o.shop.trim(),
+        ad_type: "affiliate", title: s.text.trim(), link_url: o.link.trim(), cta: offerCta(o), shop: o.shop.trim(),
+        price: Number(o.price) > 0 ? Number(o.price) : null,
         adult: o.adult, interests: o.interests, currency: o.currency,
         commission_pct: o.commission.trim() ? Number(o.commission) : null,
         starts_at: at, ends_at: o.until ? new Date(o.until).toISOString() : null,

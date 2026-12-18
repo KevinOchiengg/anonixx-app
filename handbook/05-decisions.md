@@ -4,6 +4,7 @@ Newest first. Each one: what, why, and what it means for building. Don't reopen 
 
 | Date | Decision | Why | So when building |
 | --- | --- | --- | --- |
+| 2026-12-18 | One place to make ads: the Post Studio. Affiliate ads post as Anonixx (blog-style pick), name the shop on the button and can show a price | Two ad makers with different fields caused mistakes (a Jumia ad saved as a plain ad, with no sales tracking or 18+ check); price and a named shop bring more taps that turn into sales | New ad fields go in the Studio offer panel (web `OfferPanel.tsx`, app `StudioOffer.jsx`) and the Ads page editor; keep "Sponsored" on every ad |
 | 2026-12-18 | Poll votes stay locked, with a 5-second Undo right after voting (web and app) | Accidental taps were the real problem; free vote changes would let people jump to the winning side | Keep votes final after the Undo window |
 | 2026-12-18 | Admin home renamed from "Needs you" to "Home" (bell list: "To check"); page title, subtitle and the initial avatar removed; the wordmark sits centred on the app icon | The founder disliked "Needs you" and the coral "A" that did nothing | Plain names for admin pages; no decorative controls |
 | 2026-12-18 | Removed the "Back in a moment." server-down pop-up on web and app; only the "You're offline." alert remains | The founder disliked its look and wording, and it doubled up with the feed's own "Can't reach Anonixx" message | One connection message at a time; the pop-up is only for the visitor's own internet |

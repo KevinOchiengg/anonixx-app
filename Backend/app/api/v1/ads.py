@@ -89,7 +89,7 @@ def _oid(ad_id: str) -> ObjectId:
 
 def _ad_interests(ad: dict) -> list:
     """What an ad is about: its chosen interests plus what its words say."""
-    return sorted(set(ad.get("interests") or []) | set(tg.interests_in(ad.get("title"), ad.get("advertiser_name"))))
+    return sorted(set(ad.get("interests") or []) | set(tg.interests_in(ad.get("title"), ad.get("shop") or ad.get("advertiser_name"))))
 
 
 # ── places ──
@@ -154,6 +154,9 @@ def format_ad(ad: dict) -> dict:
         "sound":      ad.get("sound"),
         "link_url":   ad["link_url"],
         "cta":        ad.get("cta") or DEFAULT_CTA,
+        "shop":       ad.get("shop"),
+        "price":      ad.get("price"),
+        "currency":   ad.get("currency") if ad.get("price") is not None else None,
         "advertiser_name":   ad.get("advertiser_name"),
         "advertiser_avatar": ad.get("advertiser_avatar"),
         "adult":      bool(ad.get("adult")),
@@ -380,7 +383,8 @@ async def _for_feed(db, ads: list, viewer: Optional[str], interests: set) -> lis
         out.append({
             **format_ad(a),
             "variant":        None,
-            "advertiser_name": a.get("advertiser_name") or "Anonixx",
+            "advertiser_name": "Anonixx" if a.get("ad_type") == "affiliate" else a.get("advertiser_name") or "Anonixx",
+            "advertiser_avatar": None if a.get("ad_type") == "affiliate" else a.get("advertiser_avatar"),
             "interests":      about,
             "context_only":   bool(a.get("adult")) or (bool(about) and not set(about) & interests),
             "thread_id":      tid,
@@ -451,7 +455,7 @@ async def _log_event(db, ad_id: str, viewer: Optional[str], kind: str, taste_key
         await db["feed_ads"].update_one({"_id": ObjectId(ad_id)}, {"$inc": {"n_seen" if kind == "seen" else "n_tap": 1}})
     await db["ad_events"].insert_one(doc)
     if kind in ("tap", "hide") and taste_key:
-        ad = await db["feed_ads"].find_one({"_id": ObjectId(ad_id)}, {"interests": 1, "title": 1, "advertiser_name": 1})
+        ad = await db["feed_ads"].find_one({"_id": ObjectId(ad_id)}, {"interests": 1, "title": 1, "shop": 1, "advertiser_name": 1})
         if ad:
             learn = [f"ad:{i}" for i in _ad_interests(ad) if i not in tg.ADULT_INTERESTS]
             if learn:
@@ -494,7 +498,9 @@ class AdminAdBody(BaseModel):
     sound_start: float = 0
     sound_volume: float = 1
     sound_mute_original: bool = False
-    cta:        Optional[str] = Field(None, max_length=30)
+    cta:        Optional[str] = Field(None, max_length=40)
+    shop:       Optional[str] = Field(None, max_length=40)
+    price:      Optional[float] = Field(None, ge=0, le=100_000_000)
     advertiser_name:   Optional[str] = Field(None, max_length=40)
     advertiser_avatar: Optional[str] = Field(None, max_length=2000)
     adult:      bool = False
@@ -520,7 +526,9 @@ class AdminAdPatch(BaseModel):
     media_url:  Optional[str] = None
     media_type: Optional[str] = None
     cover_url:  Optional[str] = None
-    cta:        Optional[str] = Field(None, max_length=30)
+    cta:        Optional[str] = Field(None, max_length=40)
+    shop:       Optional[str] = Field(None, max_length=40)
+    price:      Optional[float] = Field(None, ge=0, le=100_000_000)
     advertiser_name:   Optional[str] = Field(None, max_length=40)
     advertiser_avatar: Optional[str] = Field(None, max_length=2000)
     adult:      Optional[bool] = None
@@ -584,7 +592,7 @@ def _clean_ad(fields: dict, affiliate: bool = False) -> dict:
         out["interests"] = tg.clean_interests(out["interests"])
         if set(out["interests"]) & tg.ADULT_INTERESTS:
             out["adult"] = True
-    for k in ("cta", "advertiser_name", "advertiser_avatar"):
+    for k in ("cta", "shop", "advertiser_name", "advertiser_avatar"):
         if k in out:
             out[k] = (out[k] or "").strip() or None
     if "currency" in out:
@@ -597,6 +605,11 @@ def _clean_ad(fields: dict, affiliate: bool = False) -> dict:
     if "ends_at" in out:
         out["expires_at"] = out.pop("ends_at")
     return out
+
+
+def _adult_words(doc: dict) -> bool:
+    """Any ad whose words are about sex runs only for verified adults, next to matching drops."""
+    return bool(set(tg.interests_in(doc.get("title"), doc.get("shop") or doc.get("advertiser_name"))) & tg.ADULT_INTERESTS)
 
 
 async def _media_extras(db, data: AdminAdBody) -> dict:
@@ -680,12 +693,12 @@ async def create_admin_ad(data: AdminAdBody, admin_id: str = Depends(require_sup
     fields = data.model_dump(exclude={"video_edit", "sound_id", "sound_start", "sound_volume", "sound_mute_original", "ad_type"})
     doc = _clean_ad(fields, affiliate)
     if affiliate:
-        if not doc.get("advertiser_name"):
+        if not (doc.get("shop") or doc.get("advertiser_name")):
             raise HTTPException(status_code=400, detail="Add the shop's name.")
         if not doc.get("media_url"):
             raise HTTPException(status_code=400, detail="Add a photo or video.")
-        if set(tg.interests_in(doc["title"], doc.get("advertiser_name"))) & tg.ADULT_INTERESTS:
-            doc["adult"] = True
+    if _adult_words(doc):
+        doc["adult"] = True
     doc.update({**extras, "created_by": admin_id, "ad_type": ad_type, "status": "approved", "created_at": now_utc(),
                 "n_seen": 0, "n_tap": 0, "earned": 0})
     res = await db["feed_ads"].insert_one(doc)
@@ -699,6 +712,8 @@ async def edit_admin_ad(ad_id: str, data: AdminAdPatch, admin_id: str = Depends(
     if not ad:
         raise HTTPException(status_code=404, detail="Ad not found")
     fields = _clean_ad(data.model_dump(exclude_unset=True), ad.get("ad_type") == "affiliate")
+    if "title" in fields and _adult_words(fields):
+        fields["adult"] = True
     if fields:
         await db["feed_ads"].update_one({"_id": ad["_id"]}, {"$set": fields})
         await audit(db, admin_id, "ad.edit", "ad", ad_id)

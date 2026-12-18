@@ -1,7 +1,8 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- thumbnails from any host */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Coins, Eye, Megaphone, Pause, Pencil, Play, Plus, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { Coins, ExternalLink, Eye, Megaphone, Pause, Pencil, Play, Plus, Trash2, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { uploadFile } from "@/lib/upload";
 import { Badge, fmtDate } from "@/components/admin/bits";
@@ -12,7 +13,7 @@ import { askConfirm, askPrompt } from "@/lib/confirm";
 
 type Ad = {
   id: string; title: string; media_url: string | null; media_type: string; cover_url?: string | null; link_url: string;
-  cta?: string; advertiser_name?: string | null; advertiser_avatar?: string | null; adult?: boolean;
+  cta?: string; shop?: string | null; price?: number | null; advertiser_name?: string | null; advertiser_avatar?: string | null; adult?: boolean;
   platforms?: string[]; countries?: string[]; starts_at?: string | null;
   ad_type: string; status: string; expires_at: string | null; created_at: string;
   active?: boolean; ended?: boolean; views?: number; taps?: number; likes?: number; hides?: number;
@@ -24,7 +25,7 @@ type Ad = {
 };
 
 type Draft = {
-  title: string; advertiser_name: string; link_url: string; cta: string; targeting: Targeting;
+  title: string; advertiser_name: string; shop: string; price: string; link_url: string; cta: string; targeting: Targeting;
   starts_at: string; ends_at: string; web: boolean; app: boolean; adult: boolean;
   media_url: string | null; media_type: string; logo: string | null;
 };
@@ -40,6 +41,7 @@ const local = (iso?: string | null) => {
 
 const draftOf = (ad?: Ad): Draft => ({
   title: ad?.title || "", advertiser_name: ad?.advertiser_name || "", link_url: ad?.link_url || "", cta: ad?.cta || "",
+  shop: ad?.shop || (ad?.ad_type === "affiliate" ? ad.advertiser_name || "" : ""), price: ad?.price != null ? String(ad.price) : "",
   targeting: targetingFrom(ad), starts_at: local(ad?.starts_at), ends_at: local(ad?.expires_at),
   web: !ad?.platforms?.length || ad.platforms.includes("web"), app: !ad?.platforms?.length || ad.platforms.includes("app"),
   adult: !!ad?.adult, media_url: ad?.media_url || null, media_type: ad?.media_type || "image", logo: ad?.advertiser_avatar || null,
@@ -50,7 +52,11 @@ const TONE = { running: "ok", paused: "warn", ended: "bad" } as const;
 const LABEL = { running: "Running", paused: "Paused", ended: "Ended" };
 const money = (n: number, cur = "USD") => `${cur} ${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
-function Editor({ ad, interests, onClose, onSaved }: { ad?: Ad; interests: Interest[]; onClose: () => void; onSaved: () => void }) {
+const validLink = (url: string) => /^https:\/\/[^\s/]+\.[^\s]+$/.test(url.trim());
+
+// Edits a running ad. New affiliate ads are made in the Post Studio.
+function Editor({ ad, interests, onClose, onSaved }: { ad: Ad; interests: Interest[]; onClose: () => void; onSaved: () => void }) {
+  const affiliate = ad.ad_type === "affiliate";
   const [f, setF] = useState<Draft>(() => draftOf(ad));
   const [file, setFile] = useState<File | null>(null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
@@ -77,14 +83,16 @@ function Editor({ ad, interests, onClose, onSaved }: { ad?: Ad; interests: Inter
       setBusy("Saving…");
       const body = {
         title: f.title, link_url: f.link_url, cta: f.cta || null, adult: f.adult,
-        advertiser_name: f.advertiser_name || null, advertiser_avatar,
+        ...(affiliate
+          ? { shop: f.shop, price: Number(f.price) > 0 ? Number(f.price) : null, advertiser_name: null }
+          : { advertiser_name: f.advertiser_name || null, advertiser_avatar }),
         media_url, media_type: fileType,
         platforms: [f.web && "web", f.app && "app"].filter(Boolean),
         ...targetingBody(f.targeting),
         starts_at: f.starts_at ? new Date(f.starts_at).toISOString() : null,
         ends_at: f.ends_at ? new Date(f.ends_at).toISOString() : null,
       };
-      await api(ad ? `/ads/admin/${ad.id}` : "/ads/admin", { method: ad ? "PATCH" : "POST", body });
+      await api(`/ads/admin/${ad.id}`, { method: "PATCH", body });
       onSaved();
     } catch (e2) {
       setErr((e2 as Error).message);
@@ -97,7 +105,7 @@ function Editor({ ad, interests, onClose, onSaved }: { ad?: Ad; interests: Inter
     <div className="adm-modal" onClick={onClose}>
       <form className="ade-box" onClick={(e) => e.stopPropagation()} onSubmit={save}>
         <header className="ade-head">
-          <b>{ad ? "Edit ad" : "New ad"}</b>
+          <b>Edit ad</b>
           <button type="button" className="adm-iconbtn" onClick={onClose} aria-label="Close"><X size={18} /></button>
         </header>
 
@@ -112,7 +120,19 @@ function Editor({ ad, interests, onClose, onSaved }: { ad?: Ad; interests: Inter
               </label>
             </section>
 
-            <section>
+            {affiliate ? (
+              <section>
+                <h4>Shop</h4>
+                <div className="ade-row">
+                  <label className="small ade-grow">Name
+                    <input className="adm-input" maxLength={30} value={f.shop} onChange={(e) => set("shop", e.target.value)} placeholder="e.g. Jumia" required />
+                  </label>
+                  <label className="small">Price · {ad.currency || "USD"}
+                    <input className="adm-input" type="number" min={0} step="any" value={f.price} onChange={(e) => set("price", e.target.value)} placeholder="Optional" />
+                  </label>
+                </div>
+              </section>
+            ) : <section>
               <h4>Advertiser</h4>
               <div className="ade-row">
                 <label className="ade-logo">
@@ -124,7 +144,7 @@ function Editor({ ad, interests, onClose, onSaved }: { ad?: Ad; interests: Inter
                   <input className="adm-input" maxLength={40} value={f.advertiser_name} onChange={(e) => set("advertiser_name", e.target.value)} placeholder="Anonixx" />
                 </label>
               </div>
-            </section>
+            </section>}
 
             <section>
               <h4>Message</h4>
@@ -135,8 +155,10 @@ function Editor({ ad, interests, onClose, onSaved }: { ad?: Ad; interests: Inter
                 <label className="small ade-grow">Link
                   <input className="adm-input" type="url" value={f.link_url} onChange={(e) => set("link_url", e.target.value)} placeholder="https://…" required />
                 </label>
+                <a className={`adm-btn ade-test${validLink(f.link_url) ? "" : " off"}`} href={validLink(f.link_url) ? f.link_url.trim() : undefined}
+                  target="_blank" rel="noopener noreferrer" aria-disabled={!validLink(f.link_url)}><ExternalLink size={14} /> Test link</a>
                 <label className="small">Button
-                  <input className="adm-input" maxLength={30} value={f.cta} onChange={(e) => set("cta", e.target.value)} placeholder="Check it out" />
+                  <input className="adm-input" maxLength={40} value={f.cta} onChange={(e) => set("cta", e.target.value)} placeholder="Check it out" />
                 </label>
               </div>
             </section>
@@ -165,7 +187,10 @@ function Editor({ ad, interests, onClose, onSaved }: { ad?: Ad; interests: Inter
           </div>
 
           <aside className="ade-preview">
-            <AdPreview ad={{ ...f, advertiser_avatar: logoUrl || f.logo, media_url: fileUrl || f.media_url, media_type: fileType }} />
+            <AdPreview ad={{
+              ...f, advertiser_name: affiliate ? null : f.advertiser_name, advertiser_avatar: affiliate ? null : logoUrl || f.logo,
+              media_url: fileUrl || f.media_url, media_type: fileType, price: Number(f.price) > 0 ? Number(f.price) : null, currency: ad.currency,
+            }} />
           </aside>
         </div>
 
@@ -173,7 +198,7 @@ function Editor({ ad, interests, onClose, onSaved }: { ad?: Ad; interests: Inter
           {err ? <p className="err small">{err}</p> : <span />}
           <div className="adm-actions">
             <button type="button" className="adm-btn" onClick={onClose}>Cancel</button>
-            <button className="adm-btn primary" disabled={!!busy}>{busy || (ad ? "Save changes" : "Publish ad")}</button>
+            <button className="adm-btn primary" disabled={!!busy}>{busy || "Save changes"}</button>
           </div>
         </footer>
       </form>
@@ -200,7 +225,7 @@ function AdCard({ ad, interests, busy, onPreview, onEdit, onToggle, onDelete, on
       </button>
       <div className="adc-main">
         <div className="adc-top">
-          <span className="adc-who"><img src={ad.advertiser_avatar || "/icon.png"} alt="" />{ad.advertiser_name || "Anonixx"}</span>
+          <span className="adc-who"><img src={(!affiliate && ad.advertiser_avatar) || "/icon.png"} alt="" />{affiliate ? `Anonixx · ${ad.shop || ad.advertiser_name || "Shop"}` : ad.advertiser_name || "Anonixx"}</span>
           <Badge tone={TONE[state]}>{LABEL[state]}</Badge>
         </div>
         <p className="adc-cap">{ad.title}</p>
@@ -246,7 +271,7 @@ export default function AdminAds() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("all");
-  const [editing, setEditing] = useState<Ad | "new" | null>(null);
+  const [editing, setEditing] = useState<Ad | null>(null);
   const [preview, setPreview] = useState<Ad | null>(null);
   const [interests, setInterests] = useState<Interest[]>([]);
   useEffect(() => { api<{ interests?: Interest[] }>("/ads/admin/interests").then((r) => setInterests(r.interests || [])).catch(() => {}); }, []);
@@ -314,9 +339,9 @@ export default function AdminAds() {
       <div className="adm-pagehead">
         <div>
           <h2>Ads</h2>
-          <p>Affiliate offers are made in the Post Studio. About one in every 9 slides, 3 times a day per person at most. Premium members see none.</p>
+          <p>About one in every 9 slides, 3 times a day per person at most. Premium members see none.</p>
         </div>
-        <button className="adm-btn primary" onClick={() => setEditing("new")}><Plus size={15} /> New ad</button>
+        <Link href="/admin/post?ad=1" className="adm-btn primary"><Plus size={15} /> New ad</Link>
       </div>
 
       <div className="adm-tabs">
@@ -332,7 +357,7 @@ export default function AdminAds() {
         <div className="adc-empty">
           <Megaphone />
           <p>{tab === "all" ? "No ads yet." : "Nothing here."}</p>
-          {tab === "all" ? <button className="adm-btn primary" onClick={() => setEditing("new")}><Plus size={15} /> Make your first ad</button> : null}
+          {tab === "all" ? <Link href="/admin/post?ad=1" className="adm-btn primary"><Plus size={15} /> Make your first ad</Link> : null}
         </div>
       ) : (
         <div className="adc-list">
@@ -349,12 +374,12 @@ export default function AdminAds() {
       )}
 
       {editing ? (
-        <Editor ad={editing === "new" ? undefined : editing} interests={interests} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />
+        <Editor ad={editing} interests={interests} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />
       ) : null}
       {preview ? (
         <div className="adm-modal" onClick={() => setPreview(null)}>
           <div className="ade-only" onClick={(e) => e.stopPropagation()}>
-            <AdPreview ad={preview} />
+            <AdPreview ad={preview.ad_type === "affiliate" ? { ...preview, advertiser_name: null, advertiser_avatar: null } : preview} />
             <div className="adm-actions">
               <button className="adm-btn" onClick={() => { setEditing(preview); setPreview(null); }}><Pencil size={14} /> Edit</button>
               <button className="adm-btn" onClick={() => setPreview(null)}>Close</button>

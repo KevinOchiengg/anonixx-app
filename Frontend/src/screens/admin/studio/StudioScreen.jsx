@@ -21,15 +21,15 @@ import StudioEdit from './StudioEdit';
 import StudioPhotos from './StudioPhotos';
 import StudioPost from './StudioPost';
 import { deleteDraft, listDrafts, openDraft, saveDraft, uploadMedia } from './drafts';
-import { MAX_PHOTOS, PAID_PREVIEW_SECONDS, authed, blank, clipLength, mediaOf, uid } from './model';
+import { MAX_PHOTOS, PAID_PREVIEW_SECONDS, authed, blank, clipLength, mediaOf, offerCta, uid } from './model';
 
 const TILES = [['photo', 'Photos', Images], ['text', 'Text', FileText], ['voice', 'Audio', Mic], ['poll', 'Poll', BarChart3]];
 const ICON = { video: Video, photo: Images, text: FileText, voice: Mic, poll: BarChart3 };
 const UNDO_MS = 5000;
 
-export default function StudioScreen({ navigation }) {
+export default function StudioScreen({ navigation, route }) {
   const { showToast } = useToast();
-  const [st, setSt] = useState(blank());
+  const [st, setSt] = useState(() => (route?.params?.ad ? { ...blank(), offer: { ...blank().offer, on: true } } : blank()));
   const set = useCallback((fn) => setSt(fn), []);
   const [step, setStep] = useState('pick');
   const [draftId, setDraftId] = useState(null);
@@ -202,7 +202,8 @@ export default function StudioScreen({ navigation }) {
     setBusy(at ? 'Scheduling…' : 'Starting the offer…');
     await authed('/ads/admin', {
       body: {
-        ad_type: 'affiliate', title: st.text.trim(), link_url: o.link.trim(), cta: o.cta, advertiser_name: o.shop.trim(),
+        ad_type: 'affiliate', title: st.text.trim(), link_url: o.link.trim(), cta: offerCta(o), shop: o.shop.trim(),
+        price: Number(o.price) > 0 ? Number(o.price) : null,
         adult: o.adult, interests: o.interests, currency: o.currency,
         commission_pct: o.commission.trim() ? Number(o.commission) : null,
         starts_at: at, ends_at: o.until || null,

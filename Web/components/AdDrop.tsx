@@ -12,6 +12,7 @@ import { EyeOff, Link2 } from "lucide-react";
 import { SoundOff } from "./feedicons";
 import { api, API_URL, compact, getDeviceId, type FeedAd } from "@/lib/api";
 import { splitHook } from "@/lib/captionHook";
+import { formatPrice } from "@/lib/price";
 import { useAuth } from "@/lib/auth";
 import AuthorAvatar from "./AuthorAvatar";
 import { Comment, Heart, Share } from "./icons";
@@ -153,13 +154,13 @@ export default function AdDrop({ ad, index, isActive, muted, onToggleMute, onHid
         <p className="confession ad-cap">
           {parts ? <><span className="cap-hook">{parts.hook}</span>{parts.rest}</> : ad.title}
         </p>
-        <span className="ad-tag">Sponsored</span>
+        <span className="ad-tag">Sponsored{ad.price ? ` · ${formatPrice(ad.price, ad.currency)}` : ""}</span>
         <button type="button" className="ad-cta-bar" onClick={open}>{ad.cta || "Check it out"}</button>
       </div>
 
       <div className="rail">
         <button type="button" onClick={open} aria-label={`Open ${name}`} className="r-ava">
-          <AuthorAvatar src={ad.advertiser_avatar || (ad.ad_type === "house" ? "/icon.png" : null)} seed={ad.id} name={name} size={44} />
+          <AuthorAvatar src={ad.advertiser_avatar || (ad.ad_type !== "paid" ? "/icon.png" : null)} seed={ad.id} name={name} size={44} />
         </button>
         <button type="button" onClick={like} aria-label="Like" aria-pressed={!!ad.liked} className={`r-act r-like${ad.liked ? " liked on" : ""}`}>
           <Heart filled={!!ad.liked} />{ad.likes_count ? compact(ad.likes_count) : null}

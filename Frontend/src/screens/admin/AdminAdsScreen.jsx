@@ -1,6 +1,6 @@
 /** Ads (super admin): every Anonixx ad and affiliate offer as a card (preview, edit, pause, sales,
- * delete), filtered by state, and one editor for new and existing ads with a live preview.
- * Affiliate offers are made in the Post Studio. Same as Web/app/admin/ads. */
+ * delete), filtered by state, and an editor with a live preview. New ads are made in the Post Studio.
+ * Same as Web/app/admin/ads. */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator, Image, KeyboardAvoidingView, Linking, Modal, Platform, ScrollView, StyleSheet, Text, TextInput,
@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { Coins, Eye, Megaphone, Pause, Pencil, Play, Plus, Quote, Trash2, X } from 'lucide-react-native';
+import { Coins, ExternalLink, Eye, Megaphone, Pause, Pencil, Play, Plus, Quote, Trash2, X } from 'lucide-react-native';
 import { useToast } from '../../components/ui/Toast';
 import AdPreview from '../../components/admin/AdPreview';
 import AdResults from '../../components/ads/AdResults';
@@ -18,6 +18,7 @@ import { uploadToR2 } from '../../utils/upload';
 import { rf, rp, rs, FONT, RADIUS } from '../../utils/responsive';
 import T from '../../utils/theme';
 import { apiFetch, AdminHeader, a } from './adminShared';
+import { validLink } from './studio/model';
 
 const LOGO = require('../../../assets/icon.png');
 const TABS = [['all', 'All'], ['running', 'Running'], ['paused', 'Paused'], ['ended', 'Ended']];
@@ -30,6 +31,7 @@ const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: '
 
 const draftOf = (ad) => ({
   title: ad?.title || '', advertiser_name: ad?.advertiser_name || '', link_url: ad?.link_url || '', cta: ad?.cta || '',
+  shop: ad?.shop || (ad?.ad_type === 'affiliate' ? ad.advertiser_name || '' : ''), price: ad?.price != null ? String(ad.price) : '',
   targeting: targetingFrom(ad), days: '', noEnd: !ad?.expires_at,
   web: !ad?.platforms?.length || ad.platforms.includes('web'), app: !ad?.platforms?.length || ad.platforms.includes('app'),
   adult: !!ad?.adult, media_url: ad?.media_url || null, media_type: ad?.media_type || 'image', logo: ad?.advertiser_avatar || null,
@@ -64,6 +66,7 @@ async function pickFrom(kinds) {
 
 function Editor({ ad, interests, onClose, onSaved }) {
   const { showToast } = useToast();
+  const affiliate = ad.ad_type === 'affiliate';
   const [f, setF] = useState(() => draftOf(ad));
   const [media, setMedia] = useState(null);
   const [logo, setLogo] = useState(null);
@@ -88,17 +91,19 @@ function Editor({ ad, interests, onClose, onSaved }) {
       setBusy('Saving…');
       const days = parseInt(f.days, 10);
       const body = {
-        title: f.title, link_url: f.link_url.trim(), cta: f.cta || null, adult: f.adult,
-        advertiser_name: f.advertiser_name || null, advertiser_avatar, media_url, media_type: mediaType,
+        title: f.title, link_url: f.link_url.trim(), cta: f.cta || null, adult: f.adult, media_url, media_type: mediaType,
+        ...(affiliate
+          ? { shop: f.shop.trim(), price: Number(f.price) > 0 ? Number(f.price) : null, advertiser_name: null }
+          : { advertiser_name: f.advertiser_name || null, advertiser_avatar }),
         platforms: [f.web && 'web', f.app && 'app'].filter(Boolean),
         ...targetingBody(f.targeting),
       };
       // Ends: N days from now, none, or (editing, left blank) unchanged.
       if (days > 0) body.ends_at = new Date(Date.now() + days * 86400000).toISOString();
       else if (f.noEnd) body.ends_at = null;
-      const { ok, data } = await apiFetch(ad ? `/ads/admin/${ad.id}` : '/ads/admin', { method: ad ? 'PATCH' : 'POST', body });
+      const { ok, data } = await apiFetch(`/ads/admin/${ad.id}`, { method: 'PATCH', body });
       if (!ok) throw new Error(data?.detail || 'Could not save the ad.');
-      showToast({ type: 'success', message: ad ? 'Ad updated.' : 'Ad is live.' });
+      showToast({ type: 'success', message: 'Ad updated.' });
       onSaved();
     } catch (e) {
       showToast({ type: 'error', message: e.message || 'Could not save the ad.' });
@@ -113,14 +118,17 @@ function Editor({ ad, interests, onClose, onSaved }) {
       <SafeAreaView style={s.editor} edges={['top', 'bottom']}>
         <View style={s.editorHead}>
           <TouchableOpacity onPress={onClose} hitSlop={12} accessibilityLabel="Close"><X size={rs(22)} color={T.text} /></TouchableOpacity>
-          <Text style={s.editorTitle}>{ad ? 'Edit ad' : 'New ad'}</Text>
+          <Text style={s.editorTitle}>Edit ad</Text>
           <TouchableOpacity style={[s.saveBtn, busy && { opacity: 0.6 }]} onPress={save} disabled={!!busy} activeOpacity={0.85}>
-            {busy ? <ActivityIndicator size="small" color="#fff" /> : <Text style={s.saveText}>{ad ? 'Save' : 'Publish'}</Text>}
+            {busy ? <ActivityIndicator size="small" color="#fff" /> : <Text style={s.saveText}>Save</Text>}
           </TouchableOpacity>
         </View>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerStyle={s.editorBody} keyboardShouldPersistTaps="handled">
-            <AdPreview ad={{ ...f, advertiser_avatar: logo?.uri || f.logo, media_url: media?.uri || f.media_url, media_type: mediaType }} />
+            <AdPreview ad={{
+              ...f, advertiser_name: affiliate ? null : f.advertiser_name, advertiser_avatar: affiliate ? null : logo?.uri || f.logo,
+              media_url: media?.uri || f.media_url, media_type: mediaType, price: Number(f.price) > 0 ? Number(f.price) : null, currency: ad.currency,
+            }} />
             {busy ? <Text style={s.busy}>{busy}</Text> : null}
 
             <Section title="Media">
@@ -130,7 +138,12 @@ function Editor({ ad, interests, onClose, onSaved }) {
               </TouchableOpacity>
             </Section>
 
-            <Section title="Advertiser">
+            {affiliate ? (
+              <Section title="Shop">
+                <Field label="Name" value={f.shop} onChangeText={(v) => set('shop', v)} maxLength={30} placeholder="e.g. Jumia" />
+                <Field label="Price" hint={ad.currency || 'USD'} value={f.price} onChangeText={(v) => set('price', v.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" placeholder="Optional" />
+              </Section>
+            ) : <Section title="Advertiser">
               <View style={s.row}>
                 <TouchableOpacity onPress={async () => { const m = await pickFrom(['images']); if (m) setLogo(m); }} style={s.logoPick} activeOpacity={0.85}>
                   <Image source={logo?.uri || f.logo ? { uri: logo?.uri || f.logo } : LOGO} style={s.logo} />
@@ -140,12 +153,16 @@ function Editor({ ad, interests, onClose, onSaved }) {
                   <Field label="Name" value={f.advertiser_name} onChangeText={(v) => set('advertiser_name', v)} maxLength={40} placeholder="Anonixx" />
                 </View>
               </View>
-            </Section>
+            </Section>}
 
             <Section title="Message">
               <Field label="Caption" hint="first line is the headline" value={f.title} onChangeText={(v) => set('title', v)} maxLength={900} multiline />
               <Field label="Link" value={f.link_url} onChangeText={(v) => set('link_url', v)} autoCapitalize="none" keyboardType="url" placeholder="https://…" />
-              <Field label="Button" value={f.cta} onChangeText={(v) => set('cta', v)} maxLength={30} placeholder="Check it out" />
+              <TouchableOpacity style={[s.chip, s.test, !validLink(f.link_url) && { opacity: 0.45 }]} disabled={!validLink(f.link_url)}
+                onPress={() => Linking.openURL(f.link_url.trim()).catch(() => {})} accessibilityRole="link">
+                <ExternalLink size={rs(14)} color={T.text} /><Text style={s.chipText}>Test link</Text>
+              </TouchableOpacity>
+              <Field label="Button" value={f.cta} onChangeText={(v) => set('cta', v)} maxLength={40} placeholder="Check it out" />
             </Section>
 
             <Section title="Audience">
@@ -159,8 +176,8 @@ function Editor({ ad, interests, onClose, onSaved }) {
 
             <Section title="Schedule">
               {ad?.expires_at && !f.noEnd ? <Text style={s.hint}>Ends {fmt(ad.expires_at)} now.</Text> : null}
-              <Field label="Run for" hint="days from now" value={f.days} onChangeText={(v) => set('days', v.replace(/\D/g, ''))} keyboardType="number-pad" placeholder={ad ? 'Leave blank to keep' : 'Blank = until you stop it'} />
-              {ad ? <Chip on={f.noEnd} label="No end date" onPress={() => set('noEnd', !f.noEnd)} /> : null}
+              <Field label="Run for" hint="days from now" value={f.days} onChangeText={(v) => set('days', v.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="Leave blank to keep" />
+              <Chip on={f.noEnd} label="No end date" onPress={() => set('noEnd', !f.noEnd)} />
             </Section>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -195,8 +212,8 @@ function AdCard({ ad, interests, busy, onPreview, onEdit, onToggle, onDelete, on
       <View style={s.cardMain}>
         <View style={s.cardTop}>
           <View style={s.who}>
-            <Image source={ad.advertiser_avatar ? { uri: ad.advertiser_avatar } : LOGO} style={s.whoImg} />
-            <Text style={s.whoName} numberOfLines={1}>{ad.advertiser_name || 'Anonixx'}</Text>
+            <Image source={!affiliate && ad.advertiser_avatar ? { uri: ad.advertiser_avatar } : LOGO} style={s.whoImg} />
+            <Text style={s.whoName} numberOfLines={1}>{affiliate ? `Anonixx · ${ad.shop || ad.advertiser_name || 'Shop'}` : ad.advertiser_name || 'Anonixx'}</Text>
           </View>
           <Text style={[s.state, { color: TONE[state], backgroundColor: `${TONE[state]}22` }]}>{LABEL[state]}</Text>
         </View>
@@ -242,7 +259,7 @@ export default function AdminAdsScreen({ navigation }) {
   const [ads, setAds] = useState(null);
   const [busy, setBusy] = useState(null);
   const [tab, setTab] = useState('all');
-  const [editing, setEditing] = useState(null);   // an ad, 'new', or null
+  const [editing, setEditing] = useState(null);
   const [preview, setPreview] = useState(null);
   const [interests, setInterests] = useState([]);
   useEffect(() => { apiFetch('/ads/admin/interests').then(({ ok, data }) => { if (ok) setInterests(data.interests || []); }).catch(() => {}); }, []);
@@ -309,7 +326,7 @@ export default function AdminAdsScreen({ navigation }) {
       <AdminHeader
         title="Ads"
         onBack={() => navigation.goBack()}
-        right={<TouchableOpacity onPress={() => setEditing('new')} hitSlop={12} accessibilityLabel="New ad"><Plus size={rs(22)} color={T.primary} /></TouchableOpacity>}
+        right={<TouchableOpacity onPress={() => navigation.navigate('Studio', { ad: true })} hitSlop={12} accessibilityLabel="New ad"><Plus size={rs(22)} color={T.primary} /></TouchableOpacity>}
       />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tabs} style={{ flexGrow: 0 }}>
         {TABS.map(([k, label]) => <Chip key={k} on={tab === k} label={counts[k] ? `${label} · ${counts[k]}` : label} onPress={() => setTab(k)} />)}
@@ -320,7 +337,7 @@ export default function AdminAdsScreen({ navigation }) {
             <Megaphone size={rs(30)} color={T.textMuted} />
             <Text style={a.emptyText}>{tab === 'all' ? 'No ads yet.' : 'Nothing here.'}</Text>
             {tab === 'all' ? (
-              <TouchableOpacity style={[a.btn, a.btnPrimary]} onPress={() => setEditing('new')}><Text style={[a.btnText, { color: '#fff' }]}>Make your first ad</Text></TouchableOpacity>
+              <TouchableOpacity style={[a.btn, a.btnPrimary]} onPress={() => navigation.navigate('Studio', { ad: true })}><Text style={[a.btnText, { color: '#fff' }]}>Make your first ad</Text></TouchableOpacity>
             ) : null}
           </View>
         ) : shown.map((ad) => (
@@ -340,11 +357,11 @@ export default function AdminAdsScreen({ navigation }) {
         </TouchableOpacity>
       ) : null}
 
-      {editing ? <Editor ad={editing === 'new' ? null : editing} interests={interests} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} /> : null}
+      {editing ? <Editor ad={editing} interests={interests} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} /> : null}
 
       <Modal visible={!!preview} transparent animationType="fade" onRequestClose={() => setPreview(null)}>
         <TouchableOpacity style={s.previewBack} activeOpacity={1} onPress={() => setPreview(null)}>
-          {preview ? <AdPreview ad={preview} /> : null}
+          {preview ? <AdPreview ad={preview.ad_type === 'affiliate' ? { ...preview, advertiser_name: null, advertiser_avatar: null } : preview} /> : null}
           {preview ? (
             <TouchableOpacity style={[a.btn, { marginTop: rp(14) }]} onPress={() => { setEditing(preview); setPreview(null); }}>
               <Text style={a.btnText}>Edit</Text>
@@ -357,6 +374,7 @@ export default function AdminAdsScreen({ navigation }) {
 }
 
 const s = StyleSheet.create({
+  test: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
   tabs: { paddingHorizontal: rp(14), paddingVertical: rp(10), gap: rp(8) },
   chip: { paddingHorizontal: rp(12), paddingVertical: rp(7), borderRadius: RADIUS.full, borderWidth: 1, borderColor: T.border, alignSelf: 'flex-start' },
   chipOn: { borderColor: T.primary, backgroundColor: 'rgba(255,99,74,0.12)' },

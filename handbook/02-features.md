@@ -89,6 +89,7 @@ The website has the same parts, plus public pages for Google: guides, topics, ci
 - **Profile:** my posts, saved, coins, premium, referrals, dashboard (my stats), edit profile.
 - **Settings:** block list, feed location, moderation history, change password, delete account, legal.
 - **Ads Manager:** advertisers buy campaigns charged per person reached. House and affiliate ads are posted from the Post Studio. Adult interests are never stored on anyone.
+- **Affiliate ads:** made only in the Post Studio ("New ad" on the Ads page opens it with "Affiliate offer" on). They show **Anonixx** as the poster; the shop is named on the button ("See it on Jumia" by default), and an optional price shows next to "Sponsored" ("Sponsored · KES 2,499"). The Studio shows the ad as it will look, with a checklist (shop, price, link, caption under 120 characters) and a "Test link" button. The Ads page only edits running ads (shop, price, link with Test link, caption, button, audience, end). Any ad whose words are about sex turns 18+ by itself.
 
 ## Admin (web and app)
 

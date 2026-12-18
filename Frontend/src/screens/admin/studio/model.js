@@ -6,7 +6,7 @@ import { API_BASE_URL } from '../../../config/api';
 
 // An affiliate offer: the post runs as a "Sponsored" ad whose button opens the shop.
 export const blankOffer = () => ({
-  on: false, shop: '', link: '', cta: 'Shop now', interests: [], adult: false, commission: '', currency: 'USD', until: '',
+  on: false, shop: '', link: '', price: '', cta: '', interests: [], adult: false, commission: '', currency: 'USD', until: '',
 });
 
 export const blank = (format = 'video') => ({
@@ -15,7 +15,9 @@ export const blank = (format = 'video') => ({
   promo: '', promoHours: 24, laterAt: '', offer: blankOffer(),
 });
 
-export const OFFER_CTAS = ['Shop now', 'Book now', 'Order now', 'Get the deal', 'Learn more'];
+export const OFFER_CTAS = ['Shop now', 'Order now', 'Get the deal', 'Learn more'];
+export const offerCta = (o) => o.cta || (o.shop.trim() ? `See it on ${o.shop.trim()}`.slice(0, 40) : 'Shop now');
+export const validLink = (url) => /^https:\/\/[^\s/]+\.[^\s]+$/.test((url || '').trim());
 export const OFFER_RUNS = [['', 'Until paused'], [1, '1 day'], [7, '7 days'], [30, '30 days']];
 
 export const uid = () => Math.random().toString(36).slice(2, 10);

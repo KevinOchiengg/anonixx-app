@@ -21,6 +21,7 @@ import { ActionBtn, RAIL_TINTS, railOpacity } from './RailButtons';
 import { HeartBursts, useDoubleTapLike } from './DoubleTapLike';
 import VideoOverlays from '../common/VideoOverlays';
 import { isTimed } from '../../utils/videoEdit';
+import { formatPrice } from '../../utils/price';
 
 const LOGO = require('../../../assets/icon.png');
 
@@ -171,7 +172,7 @@ export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topIn
       <Animated.View style={[st.rail, { opacity: railOpacity }]}>
         <TouchableOpacity onPress={() => open(ad)} activeOpacity={0.8} accessibilityLabel={`Open ${name}`}>
           <View style={[st.avatar, { width: avatarSize, height: avatarSize, borderRadius: avatarSize / 2 }]}>
-            {ad.advertiser_avatar || ad.ad_type !== 'house' ? (
+            {ad.advertiser_avatar || ad.ad_type === 'paid' ? (
               <AuthorAvatar uri={ad.advertiser_avatar} seed={ad.id} name={name} />
             ) : (
               <Image source={LOGO} style={StyleSheet.absoluteFill} />
@@ -193,7 +194,7 @@ export default function AdDrop({ ad, isActive, onHide, onComment, onPatch, topIn
         <Text style={st.cap} numberOfLines={3}>
           {parts ? <><Text style={st.hook}>{parts.hook}{parts.rest ? '\n' : ''}</Text>{parts.rest}</> : ad.title}
         </Text>
-        <View style={st.tag}><Text style={st.tagText}>Sponsored</Text></View>
+        <View style={st.tag}><Text style={st.tagText}>Sponsored{ad.price ? ` · ${formatPrice(ad.price, ad.currency)}` : ''}</Text></View>
         <TouchableOpacity style={st.cta} onPress={() => open(ad)} activeOpacity={0.85}>
           <Text style={st.ctaText} numberOfLines={1}>{ad.cta || 'Check it out'}</Text>
           <ChevronRight size={rs(17)} color="#fff" strokeWidth={2.4} />

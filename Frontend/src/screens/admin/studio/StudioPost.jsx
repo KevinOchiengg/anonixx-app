@@ -3,7 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Slider from '@react-native-community/slider';
 import * as VideoThumbnails from 'expo-video-thumbnails';
-import { ChevronRight, Lock, Share2, X } from 'lucide-react-native';
+import { Check, ChevronRight, Circle, Lock, Share2, X } from 'lucide-react-native';
+import AdPreview from '../../../components/admin/AdPreview';
 import { Overlay } from '../../../components/common/VideoOverlays';
 import { fmtTime, showsAt } from '../../../utils/videoEdit';
 import { rf, rs, SPACING, RADIUS, HIT_SLOP } from '../../../utils/responsive';
@@ -11,7 +12,7 @@ import T from '../../../utils/theme';
 import SoundPanel from './SoundPanel';
 import StudioOffer from './StudioOffer';
 import StudioPollPhotos from './StudioPollPhotos';
-import { MAX_TEXT, PAID_PREVIEW_SECONDS, PAID_PRICES, PROMO_HOURS, clipLength, mediaOf } from './model';
+import { MAX_TEXT, PAID_PREVIEW_SECONDS, PAID_PRICES, PROMO_HOURS, clipLength, mediaOf, offerCta, validLink } from './model';
 
 const presets = () => {
   const at = (d, h) => { const x = new Date(); x.setDate(x.getDate() + d); x.setHours(h, 0, 0, 0); return x; };
@@ -88,6 +89,36 @@ function Preview({ st }) {
   );
 }
 
+// An offer as the feed will show it, with what makes people tap.
+function OfferPreview({ st }) {
+  const clip = st.format === 'video' && st.clip ? mediaOf(st, st.clip.media) : null;
+  const photo = st.format === 'photo' ? st.media.find((m) => m.id === st.photos[0]) : null;
+  const o = st.offer;
+  const words = st.text.trim();
+  const checks = [
+    [!!o.shop.trim(), 'Shop named'],
+    [Number(o.price) > 0, 'Price shown'],
+    [validLink(o.link), 'Link added (tap Test link)'],
+    [!!words && words.length <= 120, 'Short caption, under 120 characters'],
+  ];
+  return (
+    <View style={s.offerPrev}>
+      <AdPreview ad={{
+        title: st.text, cta: offerCta(o), media_url: clip?.url || photo?.url || null, media_type: clip ? 'video' : 'image',
+        price: Number(o.price) > 0 ? Number(o.price) : null, currency: o.currency,
+      }} />
+      <View style={s.checks}>
+        {checks.map(([ok, label]) => (
+          <View key={label} style={s.check}>
+            {ok ? <Check size={16} color={T.primary} /> : <Circle size={16} color={T.textMuted} />}
+            <Text style={[s.checkText, ok && s.checkOk]}>{label}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPaid, canPay, bestTimes, issue }) {
   const [sheet, setSheet] = useState(false);
   const put = (k, v) => set((x) => ({ ...x, [k]: v }));
@@ -111,7 +142,7 @@ export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPai
   return (
     <>
       <ScrollView contentContainerStyle={s.root} keyboardShouldPersistTaps="handled">
-        <Preview st={st} />
+        {offer ? <OfferPreview st={st} /> : <Preview st={st} />}
         {st.format === 'video' ? (
           <View style={s.cover}>
             <Text style={s.hint}>Cover at {fmtTime(st.coverAt)}</Text>
@@ -280,6 +311,11 @@ export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPai
 const s = StyleSheet.create({
   root: { padding: SPACING.md, gap: SPACING.md, paddingBottom: rs(120) },
   cover: { gap: 2 },
+  offerPrev: { gap: SPACING.sm },
+  checks: { gap: 6 },
+  check: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  checkText: { color: T.textSecondary, fontSize: rf(13) },
+  checkOk: { color: T.text },
   block: { gap: SPACING.xs },
   seg: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 999, backgroundColor: T.surface },
   chipWide: { flex: 1, alignItems: 'center', borderWidth: 0, backgroundColor: 'transparent' },

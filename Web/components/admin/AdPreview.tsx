@@ -4,6 +4,7 @@
 import { ChevronRight, Heart, MessageSquareMore, Share } from "lucide-react";
 import { splitHook } from "@/lib/captionHook";
 import { compact } from "@/lib/api";
+import { formatPrice } from "@/lib/price";
 import "@/app/adpreview.css";
 
 export type PreviewAd = {
@@ -11,6 +12,8 @@ export type PreviewAd = {
   advertiser_name?: string | null;
   advertiser_avatar?: string | null;
   cta?: string | null;
+  price?: number | null;
+  currency?: string | null;
   media_url?: string | null;
   media_type?: string | null;
   likes?: number;
@@ -39,7 +42,7 @@ export default function AdPreview({ ad }: { ad: PreviewAd }) {
         <p className="adp-cap">
           {ad.title ? (parts ? <><b>{parts.hook}</b>{parts.rest ? <><br />{parts.rest}</> : null}</> : ad.title) : <span className="adp-ph">Your caption shows here</span>}
         </p>
-        <span className="adp-tag">Sponsored</span>
+        <span className="adp-tag">Sponsored{ad.price ? ` · ${formatPrice(ad.price, ad.currency)}` : ""}</span>
         <span className="adp-cta">{ad.cta?.trim() || "Check it out"}<ChevronRight aria-hidden /></span>
       </div>
     </div>

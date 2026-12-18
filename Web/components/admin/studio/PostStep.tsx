@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Lock, Share2, X } from "lucide-react";
+import { Check, ChevronRight, Circle, Lock, Share2, X } from "lucide-react";
 import { hasMarks, Marks, parseMarks } from "@/lib/captionMarks";
 import { showsAt, fmtTime } from "@/lib/videoEdit";
 import VideoOverlays from "../../VideoOverlays";
@@ -10,7 +10,8 @@ import { toLocalInput } from "../ScheduledDrops";
 import SoundPanel from "./SoundPanel";
 import PollPhotos from "./PollPhotos";
 import OfferPanel, { type OfferMeta } from "./OfferPanel";
-import { MAX_TEXT, PROMO_HOURS, clipLength, mediaOf, type Studio } from "./model";
+import AdPreview from "../AdPreview";
+import { MAX_TEXT, PROMO_HOURS, clipLength, mediaOf, offerCta, type Studio } from "./model";
 import type { Issue } from "./Studio";
 
 type Props = {
@@ -81,7 +82,24 @@ export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoic
   return (
     <div className="st-post">
       <aside className="st-post-side">
-        <div className={`st-cover${s.format === "text" || s.format === "poll" || s.format === "voice" ? " card" : ""}`}>
+        {offer ? (
+          <>
+            <AdPreview ad={{
+              title: s.text, cta: offerCta(s.offer), media_url: coverMedia?.url || firstPhoto?.url || null,
+              media_type: coverMedia ? "video" : "image", price: s.offer.price ? Number(s.offer.price) : null, currency: s.offer.currency,
+            }} />
+            <ul className="st-check" aria-label="Before it runs">
+              {[
+                [!!s.offer.shop.trim(), "Shop named"],
+                [Number(s.offer.price) > 0, "Price shown"],
+                [/^https:\/\/[^\s/]+\.[^\s]+$/.test(s.offer.link.trim()), "Link added (tap Test link)"],
+                [!!words && words.length <= 120, "Short caption, under 120 characters"],
+              ].map(([ok, label]) => (
+                <li key={label as string} className={ok ? "ok" : ""}>{ok ? <Check aria-hidden /> : <Circle aria-hidden />}{label}</li>
+              ))}
+            </ul>
+          </>
+        ) : <div className={`st-cover${s.format === "text" || s.format === "poll" || s.format === "voice" ? " card" : ""}`}>
           {coverMedia ? (
             <>
               <video key={coverMedia.url} src={`${coverMedia.url}#t=${coverT.toFixed(2)}`} muted playsInline preload="auto"
@@ -95,7 +113,7 @@ export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoic
           ) : (
             <p>{words ? (hasMarks(words) ? <Marks segs={parseMarks(words)} /> : words) : s.format === "poll" ? s.question || "Your question" : "Your words show up here."}</p>
           )}
-        </div>
+        </div>}
         {s.format === "video" ? (
           <label className="st-range">
             <span>Cover at {fmtTime(s.coverAt)}</span>

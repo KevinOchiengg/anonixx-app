@@ -288,6 +288,9 @@ export type FeedAd = {
   video_edit?: VideoEdit | null;
   sound?: { id: string; title: string; url: string; mute_original: boolean; start?: number; volume?: number } | null;
   cta?: string | null;
+  shop?: string | null;
+  price?: number | null;
+  currency?: string | null;
   adult?: boolean;
   ad_type?: string;
   advertiser_name?: string | null;

@@ -28,7 +28,8 @@ export type Offer = {
   on: boolean;
   shop: string;
   link: string;
-  cta: string;
+  price: string;
+  cta: string;               // "" uses "See it on <shop>"
   interests: string[];
   adult: boolean;
   commission: string;
@@ -62,7 +63,7 @@ export type Studio = {
 };
 
 export const blankOffer = (): Offer => ({
-  on: false, shop: "", link: "", cta: "Shop now", interests: [], adult: false, commission: "", currency: "USD", until: "",
+  on: false, shop: "", link: "", price: "", cta: "", interests: [], adult: false, commission: "", currency: "USD", until: "",
 });
 
 export const blank = (format: Format = "video"): Studio => ({
@@ -71,7 +72,8 @@ export const blank = (format: Format = "video"): Studio => ({
   promo: "", promoHours: 24, laterAt: "", offer: blankOffer(),
 });
 
-export const OFFER_CTAS = ["Shop now", "Book now", "Order now", "Get the deal", "Learn more"];
+export const OFFER_CTAS = ["Shop now", "Order now", "Get the deal", "Learn more"];
+export const offerCta = (o: Offer) => o.cta || (o.shop.trim() ? `See it on ${o.shop.trim()}`.slice(0, 40) : "Shop now");
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const clipLength = (c: Clip | null) => (c ? c.end - c.start : 0);
