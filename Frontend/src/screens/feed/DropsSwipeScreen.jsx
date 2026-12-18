@@ -2190,7 +2190,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
 
       {/* Solid header panel from the status bar to the icon row. */}
       <View style={[sw.header, { paddingTop: insets.top + rp(8) }]} pointerEvents="box-none">
-        <Wordmark height={rs(25)} />
+        <Wordmark height={rs(23)} />
         <View style={sw.headerRight}>
           {isAuthenticated && user?.feed_location_scope && user.feed_location_scope !== 'off' && (
             <View style={sw.locationPill}>

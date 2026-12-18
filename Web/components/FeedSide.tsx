@@ -26,7 +26,7 @@ export function SideNav() {
 
   return (
     <aside className="fs-nav" aria-label="Menu">
-      <Link href="/" className="fs-brand" aria-label="Anonixx home"><Wordmark height={26} /></Link>
+      <Link href="/" className="fs-brand" aria-label="Anonixx home"><Wordmark height={24} /></Link>
       <form className="fs-search" role="search" onSubmit={search}>
         <SearchIcon />
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search Anonixx" />
