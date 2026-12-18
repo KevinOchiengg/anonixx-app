@@ -76,7 +76,7 @@
 .adm-sidehead { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 18px; flex: none; }
 .adm-brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; letter-spacing: -0.01em; }
 .adm-brand .mark { width: 34px; height: 34px; border-radius: 11px; flex: none; }
-.adm-brand svg { display: block; }
+.adm-brand svg { display: block; transform: translateY(-14.7%); }   /* the i-dot pads the top; centre the letters on the icon */
 .adm-sidenav { padding: 4px 12px; flex: 1; }
 .adm-find { display: flex; align-items: center; gap: 10px; margin: 0 12px 6px; padding: 0 12px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; flex: none; }
 .adm-find span { flex: 1; text-align: left; }

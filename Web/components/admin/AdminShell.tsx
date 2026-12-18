@@ -17,7 +17,7 @@ import { Wordmark } from "../Wordmark";
 // `scope` = what the admin's role must cover (Backend/app/dependencies.py ADMIN_ROLES);
 // superOnly = super admin only. Items an admin can't use are hidden.
 type NavItem = { href: string; label: string; icon: React.ReactNode; superOnly?: boolean; scope?: string };
-const HOME: NavItem = { href: "/admin", label: "Needs you", icon: <IcDash /> };
+const HOME: NavItem = { href: "/admin", label: "Home", icon: <IcDash /> };
 const GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: "Content",
@@ -227,7 +227,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
               </button>
               {panel === "bell" ? (
                 <div className="adm-menu">
-                  <b>Needs you</b>
+                  <b>To check</b>
                   {n?.media != null ? <Link href="/admin/moderation?tab=photos+%26+videos"><span>Photos &amp; videos to check</span><em>{n.media}</em></Link> : null}
                   {n?.reports != null ? <Link href="/admin/moderation"><span>Reports</span><em>{n.reports}</em></Link> : null}
                   {n?.chats != null ? <Link href="/admin/support"><span>Unread chats</span><em>{n.chats}</em></Link> : null}
