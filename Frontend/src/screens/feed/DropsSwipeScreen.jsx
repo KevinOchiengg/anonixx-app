@@ -26,6 +26,7 @@ import {
 import { CommentBottomSheet } from '../../components/feed/CommentBottomSheet';
 import AnonProfileSheet from '../../components/connect/AnonProfileSheet';
 import { PollCard } from '../../components/feed/DropCard';
+import { applyPollVote, sendPollVote } from '../../utils/pollVote';
 import ConfessionCard from '../../components/feed/ConfessionCard';
 import HamburgerMenu from '../../components/ui/HamburgerMenu';
 import AdultsOnly from '../../components/drops/AdultsOnly';
@@ -1344,7 +1345,7 @@ const TextSlide = ({
 
 // ─── POLL SLIDE (new) ─────────────────────────────────────────────
 const PollSlide = ({
-  post, isAuthenticated, onVote, onLike, liked, likesCount, savesCount, onSave, saved,
+  post, isAuthenticated, onVote, onUndoVote, onLike, liked, likesCount, savesCount, onSave, saved,
   onComment, commentCount, isOwnPost, onLinkUp, onMore, navigation, chromeHidden = false,
 }) => {
   const t = CARD_INTENTS[post.intent] || DROP_THEMES[post.theme] || DROP_THEMES['desire'];
@@ -1366,7 +1367,7 @@ const PollSlide = ({
       </GestureDetector>
 
       <View style={sw.pollSlideCenter} pointerEvents="box-none">
-        <PollCard poll={post.poll} postId={post.id} isAuthenticated={isAuthenticated} onVote={onVote} />
+        <PollCard poll={post.poll} postId={post.id} isAuthenticated={isAuthenticated} onVote={onVote} onUndo={onUndoVote} />
       </View>
 
       {!chromeHidden && (
@@ -1792,34 +1793,15 @@ export default function DropsSwipeScreen({ navigation, route }) {
   }, [isAuthenticated, showToast]);
 
   const handleVote = useCallback(async (postId, optionIndex) => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated && optionIndex !== null) {
       showToast({ type: 'info', message: 'Sign in to vote' });
       return;
     }
     try {
-      const token = await AsyncStorage.getItem('token');
-      const res = await fetch(`${API_BASE_URL}/api/v1/drops/${postId}/vote`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ option_index: optionIndex }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setPosts((prev) => prev.map((p) => (p.id === postId ? {
-          ...p,
-          poll: {
-            ...p.poll,
-            voted_option: data.voted_option,
-            total_votes: data.total_votes,
-            by_gender: data.by_gender || [],
-            options: p.poll.options.map((o, i) => ({ ...o, votes: data.options[i].votes, percent: data.options[i].percent })),
-          },
-        } : p)));
-      } else {
-        showToast({ type: 'error', message: data.detail || 'Could not submit vote.' });
-      }
-    } catch {
-      showToast({ type: 'error', message: 'Could not submit vote.' });
+      const data = await sendPollVote(postId, optionIndex);
+      setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, poll: applyPollVote(p.poll, data) } : p)));
+    } catch (e) {
+      showToast({ type: 'error', message: e.message });
     }
   }, [isAuthenticated, showToast]);
 
@@ -2122,7 +2104,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
     } else if (item.audio_url) {
       slide = <AudioSlide {...commonProps} isActive={isActive} />;
     } else if (item.poll) {
-      slide = <PollSlide {...commonProps} isAuthenticated={isAuthenticated} onVote={(i) => handleVote(item.id, i)} />;
+      slide = <PollSlide {...commonProps} isAuthenticated={isAuthenticated} onVote={(i) => handleVote(item.id, i)} onUndoVote={() => handleVote(item.id, null)} />;
     } else {
       slide = <TextSlide {...commonProps} isActive={isActive} />;
     }

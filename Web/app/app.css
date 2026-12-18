@@ -370,6 +370,11 @@
 .poll-total b { color: var(--fg); }
 .poll-total em { font-style: normal; font-weight: 800; color: var(--rose); }
 .poll-hint { margin: 0; font-size: 14px; color: var(--muted); }
+.poll .poll-undo, .slide.has-media .poll .poll-undo {
+  display: inline; margin-left: 10px; padding: 0; border: 0; border-radius: 0; background: none;
+  color: var(--rose); font: inherit; font-weight: 700; cursor: pointer;
+}
+.poll .poll-undo::before { display: none; }
 .poll-split {
   display: grid; gap: 8px; padding: 12px 14px; border-radius: 16px;
   background: rgba(21, 25, 36, 0.9); border: 1px solid var(--line);

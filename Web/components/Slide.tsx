@@ -95,6 +95,14 @@ const NUDGE_GAP_MS = 3 * 60_000;
 const NUDGE_MAX = 3;
 const NUDGE_SHOW_MS = 6000;
 const nudges = { at: 0, n: 0 };
+const VOTE_UNDO_MS = 5000;
+
+type PollResult = {
+  voted_option: number | null;
+  total_votes: number;
+  options: { text: string; votes: number; percent: number }[];
+  by_gender: NonNullable<Poll["by_gender"]>;
+};
 
 function Slide({
   post, index, active, near, muted, headline,
@@ -370,17 +378,34 @@ function Slide({
     }
   }
 
+  const [undoable, setUndoable] = useState(false);
+  useEffect(() => {
+    if (!undoable) return;
+    const t = window.setTimeout(() => setUndoable(false), VOTE_UNDO_MS);
+    return () => window.clearTimeout(t);
+  }, [undoable]);
+
+  async function sendVote(i: number | null) {
+    if (!post.poll) return;
+    const r = await api<PollResult>(`/drops/${post.id}/vote`, i === null ? { method: "DELETE" } : { body: { option_index: i } });
+    onPatch(post.id, { poll: { ...post.poll, options: r.options, total_votes: r.total_votes, voted_option: r.voted_option, by_gender: r.by_gender } });
+  }
+
   async function vote(i: number) {
     if (!user) return onGate("Sign in to vote");
     if (!post.poll || post.poll.voted_option !== null) return;
     try {
-      const r = await api<{
-        voted_option: number;
-        total_votes: number;
-        options: { text: string; votes: number; percent: number }[];
-        by_gender: NonNullable<Poll["by_gender"]>;
-      }>(`/drops/${post.id}/vote`, { body: { option_index: i } });
-      onPatch(post.id, { poll: { ...post.poll, options: r.options, total_votes: r.total_votes, voted_option: r.voted_option, by_gender: r.by_gender } });
+      await sendVote(i);
+      setUndoable(true);
+    } catch (e) {
+      onToast((e as Error).message);
+    }
+  }
+
+  async function undoVote() {
+    setUndoable(false);
+    try {
+      await sendVote(null);
     } catch (e) {
       onToast((e as Error).message);
     }
@@ -593,7 +618,7 @@ function Slide({
         ) : null}
         {canLinkUp && !hasMedia && !card ? linkBtn : null}
 
-        {post.poll ? <PollView poll={post.poll} content={post.content || ""} onVote={vote} /> : null}
+        {post.poll ? <PollView poll={post.poll} content={post.content || ""} onVote={vote} onUndo={undoable ? undoVote : undefined} /> : null}
 
         {audioSrc && !audioOnly && near && !mature ? <audio className="voice" controls preload="none" src={audioSrc} /> : null}
       </div>

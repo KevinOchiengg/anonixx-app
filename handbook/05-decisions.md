@@ -4,6 +4,7 @@ Newest first. Each one: what, why, and what it means for building. Don't reopen 
 
 | Date | Decision | Why | So when building |
 | --- | --- | --- | --- |
+| 2026-12-18 | Poll votes stay locked, with a 5-second Undo right after voting (web and app) | Accidental taps were the real problem; free vote changes would let people jump to the winning side | Keep votes final after the Undo window |
 | 2026-12-18 | Admin home renamed from "Needs you" to "Home" (bell list: "To check"); page title, subtitle and the initial avatar removed; the wordmark sits centred on the app icon | The founder disliked "Needs you" and the coral "A" that did nothing | Plain names for admin pages; no decorative controls |
 | 2026-12-18 | Removed the "Back in a moment." server-down pop-up on web and app; only the "You're offline." alert remains | The founder disliked its look and wording, and it doubled up with the feed's own "Can't reach Anonixx" message | One connection message at a time; the pop-up is only for the visitor's own internet |
 | 2026-12-18 | Desktop left menu: icons only from 1200 to 1439 px, full menu with a search box from 1440 px; Explore and legal links moved to small grey text at the bottom; the top bar hides its Sign in, Join and Search when the full menu shows | Rated 3.5/5: Sign in, Join and Search showed twice, the 240 px menu squeezed the feed on laptops, and search was a plain row instead of a box | Follow TikTok and X: shrink to icons before squeezing the feed; never show the same button twice |

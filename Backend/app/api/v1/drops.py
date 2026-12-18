@@ -1139,21 +1139,53 @@ async def vote_on_drop_poll(
         }
     )
 
-    updated_drop = await db["drops"].find_one({"_id": oid})
-    updated_poll = updated_drop["poll"]
-    total = updated_poll["total_votes"]
+    return await _poll_state(db, oid, drop_id, data.option_index)
+
+
+VOTE_UNDO_SECONDS = 10   # the apps offer Undo for 5 s; the rest covers a slow connection
+
+
+@router.delete("/{drop_id}/vote", summary="Take back a poll vote within a few seconds of casting it")
+async def undo_poll_vote(
+    drop_id: str,
+    current_user_id: str = Depends(get_current_user_id),
+    db = Depends(get_database),
+):
+    try:
+        oid = ObjectId(drop_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid drop ID.")
+
+    vote = await db["drop_poll_votes"].find_one_and_delete({
+        "drop_id": drop_id,
+        "user_id": current_user_id,
+        "created_at": {"$gte": now_utc() - timedelta(seconds=VOTE_UNDO_SECONDS)},
+    })
+    if not vote:
+        raise HTTPException(status_code=400, detail="Your vote is locked in.")
+
+    await db["drops"].update_one(
+        {"_id": oid},
+        {"$inc": {f"poll.options.{vote['option_index']}.votes": -1, "poll.total_votes": -1}},
+    )
+    return await _poll_state(db, oid, drop_id, None)
+
+
+async def _poll_state(db, oid: ObjectId, drop_id: str, voted_option):
+    drop = await db["drops"].find_one({"_id": oid}, {"poll": 1})
+    poll = (drop or {}).get("poll") or {"options": [], "total_votes": 0}
+    total = max(poll.get("total_votes", 0), 0)
     options_out = [
         {
             "text": o["text"],
-            "votes": o.get("votes", 0),
-            "percent": round(o.get("votes", 0) / total * 100) if total > 0 else 0,
+            "votes": max(o.get("votes", 0), 0),
+            "percent": round(max(o.get("votes", 0), 0) / total * 100) if total > 0 else 0,
         }
-        for o in updated_poll["options"]
+        for o in poll["options"]
     ]
-
     splits = await poll_splits(db, [drop_id])
     return {
-        "voted_option": data.option_index,
+        "voted_option": voted_option,
         "total_votes": total,
         "options": options_out,
         "by_gender": splits.get(drop_id, []),

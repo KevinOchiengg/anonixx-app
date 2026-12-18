@@ -6,7 +6,7 @@ import { stripMarks } from "@/lib/captionMarks";
 const GENDER = { female: "Women", male: "Men" } as const;
 const FEW_VOTES = 10;
 
-export default function PollView({ poll, content, onVote }: { poll: Poll; content: string; onVote: (i: number) => void }) {
+export default function PollView({ poll, content, onVote, onUndo }: { poll: Poll; content: string; onVote: (i: number) => void; onUndo?: () => void }) {
   const voted = poll.voted_option !== null;
   const mine = voted ? poll.options[poll.voted_option!]?.percent ?? 0 : 0;
   const question = stripMarks(poll.question || "").trim();
@@ -33,6 +33,7 @@ export default function PollView({ poll, content, onVote }: { poll: Poll; conten
             {poll.total_votes < FEW_VOTES ? "You're one of the first to vote." : (
               <><b>{poll.total_votes.toLocaleString()} votes</b> · You&apos;re with the <em>{mine}%</em></>
             )}
+            {onUndo ? <button type="button" className="poll-undo" onClick={onUndo}>Undo</button> : null}
           </p>
           {poll.by_gender?.length ? (
             <div className="poll-split">

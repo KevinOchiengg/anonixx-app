@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { stripMarks } from '../../utils/captionMarks';
+import { applyPollVote, sendPollVote, VOTE_UNDO_MS } from '../../utils/pollVote';
 import { API_BASE_URL } from '../../config/api';
 import { linkedChat } from '../../utils/knock';
 import { useAuth } from '../../context/AuthContext';
@@ -319,13 +320,26 @@ const VideoPlayer = React.memo(({ videoUrl, postId, viewCount, onMediaPress, edi
 });
 
 // ─── Poll Card (also used by DropsSwipeScreen) ────────────────
-export const PollCard = React.memo(({ poll, postId, isAuthenticated, onVote, hideQuestion }) => {
+export const PollCard = React.memo(({ poll, postId, isAuthenticated, onVote, onUndo, hideQuestion }) => {
   const barAnims = useRef(poll.options.map(() => new Animated.Value(0))).current;
   const hasVoted  = poll.voted_option !== null && poll.voted_option !== undefined;
   const isExpired = poll.expired;
+  const wasVoted = useRef(hasVoted);
+  const [undoable, setUndoable] = useState(false);
 
   useEffect(() => {
-    if (!hasVoted) return;
+    const justVoted = hasVoted && !wasVoted.current;
+    wasVoted.current = hasVoted;
+    if (!justVoted) return;
+    setUndoable(true);
+    const t = setTimeout(() => setUndoable(false), VOTE_UNDO_MS);
+    return () => clearTimeout(t);
+  }, [hasVoted]);
+
+  const undo = () => { setUndoable(false); onUndo(); };
+
+  useEffect(() => {
+    if (!hasVoted) { barAnims.forEach((a) => a.setValue(0)); return; }
     Animated.stagger(60, poll.options.map((opt, i) =>
       Animated.spring(barAnims[i], { toValue: opt.percent ?? 0, tension: 80, friction: 10, useNativeDriver: false })
     )).start();
@@ -369,7 +383,7 @@ export const PollCard = React.memo(({ poll, postId, isAuthenticated, onVote, hid
         })}
       </View>
       )}
-      {hasVoted ? <PollResults poll={poll} /> : poll.images?.length && isAuthenticated && !isExpired ? (
+      {hasVoted ? <PollResults poll={poll} onUndo={undoable && onUndo ? undo : null} /> : poll.images?.length && isAuthenticated && !isExpired ? (
         <Text style={styles.pollHint}>Tap a side to vote.</Text>
       ) : null}
       {!hasVoted && !isExpired && !isAuthenticated && <Text style={styles.pollSignInHint}>Sign in to vote anonymously</Text>}
@@ -380,7 +394,7 @@ export const PollCard = React.memo(({ poll, postId, isAuthenticated, onVote, hid
 const GENDER = { female: 'Women', male: 'Men' };
 const FEW_VOTES = 10;
 
-function PollResults({ poll }) {
+function PollResults({ poll, onUndo }) {
   const mine = poll.options[poll.voted_option]?.percent ?? 0;
   return (
     <>
@@ -391,6 +405,7 @@ function PollResults({ poll }) {
             {" · You're with the "}<Text style={styles.pollTotalMine}>{mine}%</Text>
           </>
         )}
+        {onUndo ? <Text style={styles.pollUndo} onPress={onUndo} accessibilityRole="button" suppressHighlighting>{'   Undo'}</Text> : null}
       </Text>
       {poll.by_gender?.length ? (
         <View style={styles.pollSplit}>
@@ -557,27 +572,11 @@ function DropCard({
   }, [liked, isAuthenticated, post.id, scaleAnim, showToast]);
 
   const handleVote = useCallback(async (optionIndex) => {
-    if (!isAuthenticated) { showToast({ type: 'info', message: 'Sign in to vote' }); return; }
+    if (!isAuthenticated && optionIndex !== null) { showToast({ type: 'info', message: 'Sign in to vote' }); return; }
     try {
-      const token = await AsyncStorage.getItem('token');
-      const res   = await fetch(`${API_BASE_URL}/api/v1/drops/${post.id}/vote`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ option_index: optionIndex }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setPoll(prev => ({
-          ...prev,
-          voted_option: data.voted_option,
-          total_votes:  data.total_votes,
-          by_gender:    data.by_gender || [],
-          options: prev.options.map((o, i) => ({ ...o, votes: data.options[i].votes, percent: data.options[i].percent })),
-        }));
-      } else {
-        showToast({ type: 'error', message: data.detail || 'Could not submit vote.' });
-      }
-    } catch { showToast({ type: 'error', message: 'Could not submit vote.' }); }
+      const data = await sendPollVote(post.id, optionIndex);
+      setPoll(prev => applyPollVote(prev, data));
+    } catch (e) { showToast({ type: 'error', message: e.message }); }
   }, [isAuthenticated, post.id, showToast]);
 
   const handleShare = useCallback(async () => {
@@ -681,7 +680,7 @@ function DropCard({
             {post.audio_url && <AudioPlayer audioUrl={post.audio_url} />}
 
             {poll && (
-              <PollCard poll={poll} postId={post.id} isAuthenticated={isAuthenticated} onVote={handleVote}
+              <PollCard poll={poll} postId={post.id} isAuthenticated={isAuthenticated} onVote={handleVote} onUndo={() => handleVote(null)}
                 hideQuestion={stripMarks(poll.question).trim() === stripMarks(post.content).trim()} />
             )}
 
@@ -878,6 +877,7 @@ const styles = StyleSheet.create({
   pollTick:             { width: rs(18), height: rs(18), borderRadius: rs(9), backgroundColor: T.primary, alignItems: 'center', justifyContent: 'center' },
   pollHint:             { fontSize: FONT.xs, color: T.textSecondary, marginTop: rp(10) },
   pollTotal:            { fontSize: FONT.sm, color: T.textSecondary, marginTop: rp(10) },
+  pollUndo:             { color: T.primary, fontFamily: 'DMSans-Bold' },
   pollTotalNum:         { color: T.text, fontWeight: '700' },
   pollTotalMine:        { color: T.primary, fontWeight: '800' },
   pollSplit:            { marginTop: rp(10), padding: rp(12), gap: rp(7), borderRadius: RADIUS.md, backgroundColor: 'rgba(21,25,36,0.9)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },

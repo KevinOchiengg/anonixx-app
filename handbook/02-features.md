@@ -39,6 +39,7 @@ The website has the same parts, plus public pages for Google: guides, topics, ci
 ## Polls
 
 - After you vote you see the total votes and "You're with the X%"; under 10 votes it says "You're one of the first to vote." instead, so a new poll never looks empty.
+- **Undo:** for 5 seconds after voting, a coral "Undo" sits next to the result; after that the vote is locked (`DELETE /drops/{id}/vote` accepts it up to 10 s to cover slow connections). Votes can't be changed later, like X and Instagram polls, so results stay honest.
 - A poll shows one question: its text. Editing an official poll updates both, and \*bold\* marks never show as stars.
 - **Picture polls:** two photos side by side (a 5:4 frame, so each side is a tall photo), or one photo split down the middle, exactly 2 options. The option names show as labels on each side (e.g. "Short sleeve" / "Long sleeve").
 - **Women vs men split:** shown once a gender has 10+ votes (`SPLIT_MIN_VOTES`).
