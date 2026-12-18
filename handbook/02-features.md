@@ -38,8 +38,9 @@ The website has the same parts, plus public pages for Google: guides, topics, ci
 
 ## Polls
 
-- After you vote you see the total votes and "You're with the X%".
-- **Picture polls:** two photos side by side, or one photo split down the middle, exactly 2 options. The option names show as labels on each side (e.g. "Short sleeve" / "Long sleeve").
+- After you vote you see the total votes and "You're with the X%"; under 10 votes it says "You're one of the first to vote." instead, so a new poll never looks empty.
+- A poll shows one question: its text. Editing an official poll updates both, and \*bold\* marks never show as stars.
+- **Picture polls:** two photos side by side (a 5:4 frame, so each side is a tall photo), or one photo split down the middle, exactly 2 options. The option names show as labels on each side (e.g. "Short sleeve" / "Long sleeve").
 - **Women vs men split:** shown once a gender has 10+ votes (`SPLIT_MIN_VOTES`).
 - Code: `Web/components/PollView.tsx`, `Frontend/src/components/feed/DropCard.jsx`, `poll_splits()` in `Backend/app/api/v1/drops.py`.
 

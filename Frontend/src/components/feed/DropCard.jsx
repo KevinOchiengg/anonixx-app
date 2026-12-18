@@ -337,7 +337,7 @@ export const PollCard = React.memo(({ poll, postId, isAuthenticated, onVote, hid
         <BarChart2 size={rs(12)} color={T.primary} strokeWidth={2} />
         <Text style={styles.pollLabel}>{isExpired ? 'poll ended' : 'poll · 24h'}</Text>
       </View>
-      {!hideQuestion && <Text style={styles.pollQuestion}>{poll.question}</Text>}
+      {!hideQuestion && <Text style={styles.pollQuestion}>{stripMarks(poll.question)}</Text>}
       {poll.images?.length ? (
         <PicturePoll poll={poll} canVote={!hasVoted && !isExpired && isAuthenticated} onVote={onVote} />
       ) : (
@@ -378,14 +378,19 @@ export const PollCard = React.memo(({ poll, postId, isAuthenticated, onVote, hid
 });
 
 const GENDER = { female: 'Women', male: 'Men' };
+const FEW_VOTES = 10;
 
 function PollResults({ poll }) {
   const mine = poll.options[poll.voted_option]?.percent ?? 0;
   return (
     <>
       <Text style={styles.pollTotal}>
-        <Text style={styles.pollTotalNum}>{(poll.total_votes || 0).toLocaleString()} {poll.total_votes === 1 ? 'vote' : 'votes'}</Text>
-        {" · You're with the "}<Text style={styles.pollTotalMine}>{mine}%</Text>
+        {(poll.total_votes || 0) < FEW_VOTES ? "You're one of the first to vote." : (
+          <>
+            <Text style={styles.pollTotalNum}>{poll.total_votes.toLocaleString()} votes</Text>
+            {" · You're with the "}<Text style={styles.pollTotalMine}>{mine}%</Text>
+          </>
+        )}
       </Text>
       {poll.by_gender?.length ? (
         <View style={styles.pollSplit}>
@@ -677,7 +682,7 @@ function DropCard({
 
             {poll && (
               <PollCard poll={poll} postId={post.id} isAuthenticated={isAuthenticated} onVote={handleVote}
-                hideQuestion={(poll.question || '').trim() === (post.content || '').trim()} />
+                hideQuestion={stripMarks(poll.question).trim() === stripMarks(post.content).trim()} />
             )}
 
             <View style={styles.divider} />
@@ -881,7 +886,7 @@ const styles = StyleSheet.create({
   pollSplitWho:         { width: rs(52), fontSize: FONT.xs, fontWeight: '700', color: T.text },
   pollSplitPick:        { flex: 1, fontSize: FONT.xs, color: '#c9c9d1' },
   pollSplitPct:         { fontSize: FONT.xs, fontWeight: '800', color: T.text },
-  picPoll:              { flexDirection: 'row', aspectRatio: 7 / 4, borderRadius: rs(18), overflow: 'hidden', backgroundColor: '#151924' },
+  picPoll:              { flexDirection: 'row', aspectRatio: 5 / 4, borderRadius: rs(18), overflow: 'hidden', backgroundColor: '#151924' },
   picSide:              { flex: 1, overflow: 'hidden' },
   picDim:               { backgroundColor: 'rgba(11,15,24,0.55)' },
   picLabel:             { position: 'absolute', bottom: rp(10), maxWidth: '85%', paddingHorizontal: rp(11), paddingVertical: rp(5), borderRadius: 999, overflow: 'hidden', backgroundColor: 'rgba(11,15,24,0.78)', color: '#fff', fontSize: rf(12), fontWeight: '700' },

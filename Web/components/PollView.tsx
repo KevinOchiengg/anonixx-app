@@ -1,17 +1,20 @@
 "use client";
 import { Check } from "lucide-react";
 import type { Poll } from "@/lib/api";
+import { stripMarks } from "@/lib/captionMarks";
 
 const GENDER = { female: "Women", male: "Men" } as const;
+const FEW_VOTES = 10;
 
 export default function PollView({ poll, content, onVote }: { poll: Poll; content: string; onVote: (i: number) => void }) {
   const voted = poll.voted_option !== null;
   const mine = voted ? poll.options[poll.voted_option!]?.percent ?? 0 : 0;
-  const showQ = poll.question && poll.question.trim() !== content.trim();
+  const question = stripMarks(poll.question || "").trim();
+  const showQ = question && question !== stripMarks(content).trim();
 
   return (
     <div className="poll">
-      {showQ ? <div className="poll-q">{poll.question}</div> : null}
+      {showQ ? <div className="poll-q">{question}</div> : null}
       {poll.images?.length ? <Picture poll={poll} onVote={onVote} /> : poll.options.map((o, i) => (
         <button
           key={i}
@@ -26,7 +29,11 @@ export default function PollView({ poll, content, onVote }: { poll: Poll; conten
       ))}
       {voted ? (
         <>
-          <p className="poll-total"><b>{poll.total_votes.toLocaleString()} {poll.total_votes === 1 ? "vote" : "votes"}</b> · You&apos;re with the <em>{mine}%</em></p>
+          <p className="poll-total">
+            {poll.total_votes < FEW_VOTES ? "You're one of the first to vote." : (
+              <><b>{poll.total_votes.toLocaleString()} votes</b> · You&apos;re with the <em>{mine}%</em></>
+            )}
+          </p>
           {poll.by_gender?.length ? (
             <div className="poll-split">
               <small>How they voted</small>
