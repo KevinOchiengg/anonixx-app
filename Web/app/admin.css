@@ -121,6 +121,7 @@
 .adm-pagehead { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .adm-pagehead h2 { margin: 0; font-size: 28px; }
 .adm-pagehead p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.adm-pagehead.end { justify-content: flex-end; }
 .adm-dash { display: grid; gap: 16px; grid-template-columns: repeat(12, minmax(0, 1fr)); }
 .adm-dash > * { grid-column: span 12; min-width: 0; }
 @media (min-width: 900px) {

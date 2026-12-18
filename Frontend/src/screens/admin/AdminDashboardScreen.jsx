@@ -173,10 +173,7 @@ export default function AdminDashboardScreen({ navigation }) {
         <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={HIT_SLOP} style={s.backBtn} accessibilityLabel="Back">
           <ArrowLeft size={rs(20)} color={T.text} />
         </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={s.kicker}>{role.is_super_admin ? 'Super admin' : 'Admin'}</Text>
-          <Text style={s.title}>Needs you</Text>
-        </View>
+        <Text style={[s.title, { flex: 1 }]}>{role.is_super_admin ? 'Super admin' : 'Admin'}</Text>
       </View>
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View style={s.search}>
@@ -281,7 +278,6 @@ const s = StyleSheet.create({
   centered: { justifyContent: 'center', alignItems: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', gap: rp(12), paddingHorizontal: SPACING.md, paddingTop: rp(8), paddingBottom: rp(4) },
   backBtn: { width: rs(44), height: rs(44), borderRadius: rs(22), alignItems: 'center', justifyContent: 'center', backgroundColor: T.surface },
-  kicker: { fontSize: rf(12), color: T.textSecondary },
   title: { fontSize: rf(26), color: T.text, fontFamily: 'Fraunces-SemiBoldItalic' },
   content: { padding: SPACING.md, gap: SPACING.md, paddingBottom: rs(110) },
   search: { flexDirection: 'row', alignItems: 'center', gap: rp(10), height: rs(48), paddingHorizontal: rp(14), borderRadius: RADIUS.lg, backgroundColor: T.surface, borderWidth: 1, borderColor: T.border },

@@ -113,11 +113,7 @@ export default function AdminOverview() {
 
   return (
     <>
-      <div className="adm-pagehead">
-        <div>
-          <h2 className="adm-serif">Needs you</h2>
-          <p>Clear these and you&apos;re done for today.</p>
-        </div>
+      <div className="adm-pagehead end">
         <Link href="/admin/post" className="adm-btn primary">+ Post a drop</Link>
       </div>
       {error ? <p className="err">{error}</p> : null}
