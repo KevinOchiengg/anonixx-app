@@ -102,7 +102,7 @@ export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPai
 
   const summary = [
     `${offer ? 'Starts' : 'Posts'} ${later ? shortWhen(st.laterAt) : 'now'}`,
-    offer ? null : st.mature ? 'Mature' : 'Not mature',
+    offer || st.format === 'video' || st.format === 'photo' ? null : st.mature ? 'Mature' : 'Not mature',
     hasSound ? (st.sound ? 'Sound on' : 'Sound off') : null,
     st.promo ? (st.promo === 'pin' ? 'Pinned' : 'Boosted') : null,
     paid ? `${paid} coins` : null,
@@ -175,6 +175,18 @@ export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPai
           <Text style={[s.count, MAX_TEXT - st.text.length <= 20 && { color: T.warn }]}>{MAX_TEXT - st.text.length} left</Text>
         </View>
 
+        {!offer && (st.format === 'video' || st.format === 'photo') ? (
+          <View style={s.block}>
+            <Text style={s.label}>Who is this for?</Text>
+            <View style={s.seg}>
+              <Chip label="Safe for everyone" wide on={st.audience === 'all'} onPress={() => set((x) => ({ ...x, audience: 'all', mature: false }))} />
+              <Chip label="18+ only" wide on={st.audience === 'adult'} onPress={() => set((x) => ({ ...x, audience: 'adult', mature: true, share: false }))} />
+            </View>
+            {issue?.field === 'audience' ? <Err issue={issue} field="audience" />
+              : <Text style={s.hint}>{st.audience === 'adult' ? 'Blurred until tapped, hidden from guests and Google, never sent to socials.' : st.audience === 'all' ? 'Shown to everyone, including guests, Google and our socials.' : 'Anything explicit is 18+.'}</Text>}
+          </View>
+        ) : null}
+
         {!offer ? (
           <View style={s.shareCard}>
             <View style={[s.shareIc, st.mature && { backgroundColor: T.surfaceAlt }]}>
@@ -222,10 +234,10 @@ export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPai
               <Err issue={issue} field="later" />
             </View>
 
-            {!offer ? (
+            {!offer && st.format !== 'photo' ? (
               <View style={s.card}>
-                <Row label="Mature (18+)" hint="Blurred until someone taps to see it. Never goes to socials." on={st.mature}
-                  set={(v) => set((x) => ({ ...x, mature: v, share: v ? false : x.share }))} />
+                {st.format === 'video' || st.format === 'photo' ? null : <Row label="Mature (18+)" hint="Blurred until someone taps to see it. Never goes to socials." on={st.mature}
+                  set={(v) => set((x) => ({ ...x, mature: v, share: v ? false : x.share }))} />}
                 {st.format === 'video' && !paid ? <Row label="Guests see 9 seconds" hint="Then they sign up to watch the rest." on={st.guestPreview} set={(v) => put('guestPreview', v)} /> : null}
               </View>
             ) : null}

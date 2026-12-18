@@ -168,7 +168,9 @@ export default function StudioScreen({ navigation }) {
     : !st.text.trim() ? 'Write a caption for the offer.'
     : '';
   const laterBad = st.laterAt && new Date(st.laterAt).getTime() < Date.now() + 60e3 ? 'Pick a time at least a minute from now.' : '';
+  const needsAudience = (st.format === 'video' || st.format === 'photo') && !isOffer && !st.audience;
   const issue = blocker ? { field: 'media', msg: blocker }
+    : needsAudience ? { field: 'audience', msg: 'Choose who this is for: safe for everyone, or 18+.' }
     : st.format === 'text' && !st.text.trim() ? { field: 'text', msg: 'Write something to post.' }
     : pollIssue
     || (offerBad ? { field: 'offer', msg: offerBad } : laterBad ? { field: 'later', msg: laterBad } : null);

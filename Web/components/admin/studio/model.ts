@@ -50,7 +50,8 @@ export type Studio = {
   question: string;
   options: string[];
   pollMode?: PollMode;
-  pollPics?: string[];       // uploaded photo urls: left, right (or one split photo)
+  pollPics?: string[];
+  audience?: "" | "all" | "adult"; // photos and videos: chosen on every post, never assumed       // uploaded photo urls: left, right (or one split photo)
   mature: boolean;
   share: boolean;
   guestPreview: boolean;
@@ -66,7 +67,7 @@ export const blankOffer = (): Offer => ({
 
 export const blank = (format: Format = "video"): Studio => ({
   format, media: [], clip: null, photos: [], photoSeconds: 0, layers: [], volume: 1, sound: null, coverAt: 0,
-  text: "", question: "", options: ["", ""], mature: false, share: true, guestPreview: false,
+  text: "", question: "", options: ["", ""], mature: false, audience: "", share: true, guestPreview: false,
   promo: "", promoHours: 24, laterAt: "", offer: blankOffer(),
 });
 

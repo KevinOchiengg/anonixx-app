@@ -257,7 +257,9 @@ export default function Studio() {
     setPublished({ offer: true, ...(at ? { scheduledFor: at } : {}) });
   }
 
+  const needsAudience = (s.format === "video" || s.format === "photo") && !isOffer && !s.audience;
   const issue: Issue | null = blocker ? { field: "media", msg: blocker }
+    : needsAudience ? { field: "audience", msg: "Choose who this is for: safe for everyone, or 18+." }
     : s.format === "text" && !s.text.trim() ? { field: "text", msg: "Write something to post." }
     : s.format === "voice" && !voiceFile ? { field: "voice", msg: "Add an audio file." }
     : pollIssue

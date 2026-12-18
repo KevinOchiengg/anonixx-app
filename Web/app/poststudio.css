@@ -169,3 +169,6 @@
 .ps-suggest { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
 .ps-suggest .ps-btn { padding: 6px 12px; font-size: 13px; }
 .ps-btn.on { border-color: var(--rose); color: var(--rose); }
+.bk-audience { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 8px; }
+.bk-audience small { color: var(--muted); font-size: 12px; }
+.ps-switch.off { opacity: 0.6; cursor: default; }

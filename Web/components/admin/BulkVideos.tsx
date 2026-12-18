@@ -63,7 +63,9 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
   const [items, setItems] = useState<Item[]>([]);
   const [, bump] = useReducer((n: number) => n + 1, 0);
   const [share, setShare] = useState(true);
-  const [mature, setMature] = useState(false);
+  const [audience, setAudience] = useState<"" | "all" | "adult">("");
+  const [askAudience, setAskAudience] = useState(false);
+  const mature = audience === "adult";
   const [running, setRunning] = useState(false);
   const [skipped, setSkipped] = useState("");
   const [startedAt, setStartedAt] = useState(0);
@@ -227,7 +229,7 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
   }
 
   function go() {
-    settings.current = { share, mature };
+    settings.current = { share: share && !mature, mature };
     setStartedAt(Date.now());
     doneSince.current = 0;
     if (dir) {
@@ -244,6 +246,7 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
   }
 
   async function start() {
+    if (!audience) { setAskAudience(true); return; }
     const n = queue.current.filter((x) => x.status === "waiting").length;
     const ok = await askConfirm({
       title: dir ? `Watch ${dir.name}?` : `Post ${n} videos?`,
@@ -333,13 +336,18 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
 
         {!started && !watching && (total || dir) ? (
           <>
-            <label className="ps-switch">
-              <span><b>Share to Anonixx socials</b><small>Goes out to our official accounts a few at a time. Leave off for explicit videos.</small></span>
-              <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
-            </label>
-            <label className="ps-switch">
-              <span><b>Mature content</b><small>Blurred until the viewer taps to reveal.</small></span>
-              <input type="checkbox" checked={mature} onChange={(e) => setMature(e.target.checked)} />
+            <div className="bk-audience" role="group" aria-label="Who are these videos for?">
+              <b>Who are these videos for?</b>
+              <div className="st-seg wide">
+                <button type="button" className={audience === "all" ? "on" : ""} aria-pressed={audience === "all"} onClick={() => { setAudience("all"); setAskAudience(false); }}>Safe for everyone</button>
+                <button type="button" className={audience === "adult" ? "on" : ""} aria-pressed={audience === "adult"} onClick={() => { setAudience("adult"); setAskAudience(false); }}>18+ only</button>
+              </div>
+              {askAudience ? <p className="st-err" role="alert">Pick one before posting. Anything explicit is 18+.</p>
+                : <small>{audience === "adult" ? "Blurred until tapped, hidden from guests and Google, never sent to socials." : "Shown to everyone, including guests and Google."}</small>}
+            </div>
+            <label className={`ps-switch${mature ? " off" : ""}`}>
+              <span><b>Share to Anonixx socials</b><small>{mature ? "18+ stays on Anonixx." : "Instagram, Facebook and X, a few at a time."}</small></span>
+              <input type="checkbox" checked={share && !mature} disabled={mature} onChange={(e) => setShare(e.target.checked)} />
             </label>
           </>
         ) : null}
