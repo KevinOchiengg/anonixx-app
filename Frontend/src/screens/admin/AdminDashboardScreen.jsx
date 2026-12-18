@@ -203,7 +203,7 @@ export default function AdminDashboardScreen({ navigation }) {
             {needs?.today ? (
               <View style={s.today}>
                 {[['Active today', needs.today.active], ['Sign-ups', needs.today.signups], ['Drops', needs.today.drops]].map(([l, v]) => (
-                  <View key={l} style={s.todayCell}><Text style={s.todayLabel}>{l}</Text><Text style={s.todayValue}>{v}</Text></View>
+                  <View key={l} style={s.todayCell}><Text style={s.todayValue}>{v}</Text><Text style={s.todayLabel}>{l}</Text></View>
                 ))}
               </View>
             ) : null}
@@ -291,8 +291,8 @@ const s = StyleSheet.create({
   clearText: { flex: 1, fontSize: rf(13), color: T.textSecondary },
   today: { flexDirection: 'row', gap: rp(8) },
   todayCell: { flex: 1, padding: rp(12), borderRadius: RADIUS.lg, borderWidth: 1, borderColor: T.border },
-  todayLabel: { fontSize: rf(11), color: T.textSecondary },
-  todayValue: { marginTop: rp(4), fontSize: rf(20), fontFamily: 'DMSans-Bold', color: T.text },
+  todayLabel: { marginTop: rp(4), fontSize: rf(11), color: T.textSecondary },
+  todayValue: { fontSize: rf(20), fontFamily: 'DMSans-Bold', color: T.text },
   group: { gap: rp(8) },
   groupTitle: { fontSize: rf(12), fontFamily: 'DMSans-Bold', letterSpacing: 0.8, textTransform: 'uppercase', color: T.textSecondary, marginTop: rp(4) },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: rp(8) },

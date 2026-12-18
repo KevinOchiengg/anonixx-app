@@ -52,9 +52,9 @@ function NeedsYou() {
       </div>
       {clear.length ? <p className="muted small adm-clear">{clear.join(" and ").replace(/^./, (x) => x.toUpperCase())}: all clear</p> : null}
       <div className="adm-today">
-        <div><small>Active today</small><b>{n.today.active.toLocaleString()}</b></div>
-        <div><small>Sign-ups today</small><b>{n.today.signups.toLocaleString()}</b></div>
-        <div><small>Drops today</small><b>{n.today.drops.toLocaleString()}</b></div>
+        <div><b>{n.today.active.toLocaleString()}</b><small>Active today</small></div>
+        <div><b>{n.today.signups.toLocaleString()}</b><small>Sign-ups today</small></div>
+        <div><b>{n.today.drops.toLocaleString()}</b><small>Drops today</small></div>
       </div>
     </>
   );

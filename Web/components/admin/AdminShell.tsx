@@ -168,7 +168,6 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const active = (href: string) => (href === "/admin" ? path === "/admin" : path === href || path.startsWith(`${href}/`));
   const badge = (href: string) => (href === "/admin" ? total : counts[href] || 0);
-  const initial = (user?.anonymous_name || user?.email || "A").charAt(0).toUpperCase();
 
   return (
     <RoleCtx.Provider value={{ isSuper, can: (sc) => scopes.includes("*") || scopes.includes(sc) }}>
@@ -238,7 +237,6 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
               ) : null}
             </div>
             <span className="adm-role">{isSuper ? "Super admin" : "Admin"}</span>
-            <span className="adm-avatar" aria-hidden>{initial}</span>
           </header>
           <main className="adm-main">{children}</main>
         </div>
