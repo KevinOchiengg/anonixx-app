@@ -266,7 +266,7 @@ export default function StudioEdit({ s: st, set, onError }) {
 
 const s = StyleSheet.create({
   root: { padding: SPACING.md, gap: SPACING.md, paddingBottom: SPACING.xxl },
-  stage: { alignSelf: 'center', width: '64%', aspectRatio: 9 / 16, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: '#000' },
+  stage: { alignSelf: 'center', width: '52%', aspectRatio: 9 / 16, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: '#000' },
   play: { position: 'absolute', left: 8, bottom: 8, width: rs(36), height: rs(36), borderRadius: rs(18), alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
   tools: { flexDirection: 'row', gap: SPACING.xs },
   tool: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: rs(9), borderRadius: RADIUS.md, backgroundColor: T.surface, borderWidth: 1, borderColor: 'transparent' },

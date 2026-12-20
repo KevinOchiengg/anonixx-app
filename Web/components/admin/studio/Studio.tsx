@@ -472,7 +472,7 @@ export default function Studio() {
   const postLabel = s.laterAt ? "Schedule" : isOffer ? "Run offer" : "Post";
 
   return (
-    <div className={`st st-${step}`}>
+    <div className={`st st-step-${step}`}>
       <header className="st-top">
         {step !== "pick" ? <button type="button" className="st-round" onClick={back} aria-label="Back"><ArrowLeft size={20} strokeWidth={2} /></button> : null}
         {step === "pick" ? (

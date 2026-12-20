@@ -72,7 +72,7 @@ export default function StudioPhotos({ s: st, set, onAdd }) {
 
 const s = StyleSheet.create({
   root: { padding: SPACING.md, gap: SPACING.md, paddingBottom: SPACING.xxl },
-  stage: { alignSelf: 'center', width: '64%', aspectRatio: 9 / 16, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: '#000' },
+  stage: { alignSelf: 'center', width: '52%', aspectRatio: 9 / 16, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: '#000' },
   dots: { position: 'absolute', top: 8, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 4 },
   dot: { width: 16, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)' },
   dotOn: { backgroundColor: '#fff' },
