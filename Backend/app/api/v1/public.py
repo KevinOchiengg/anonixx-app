@@ -1,6 +1,7 @@
 """Public read API for the website (no login). Only `general` posts."""
 import asyncio
 import re
+import time
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -9,13 +10,11 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query
 
 from app.database import get_database
 from app.api.v1.drops import (
-    batch_format_drops, live_filter, _viewer_key, _none_list, _seen_drop_ids, _fetch_for_you, _recycled_page, RECYCLE_PREFIX,
+    batch_format_drops, live_filter, _viewer_key, _none_list, _none_value, _seen_drop_ids, _fetch_for_you, _recycled_page, RECYCLE_PREFIX,
 )
 from app.utils import ranker, taste
 from app.utils.content_mode import SAFE_FILTER
-from app.utils.feed_mix import (
-    fetch_mixed, not_promoted, fetch_promoted, splice_promoted, fetch_showcase, splice_showcase, fetch_opener, lead_with,
-)
+from app.utils.feed_mix import not_promoted, first_page_extras, apply_first_page_extras
 from app.tasks import scheduled_publisher
 from app.utils.countries import country_from_header
 
@@ -32,6 +31,12 @@ _NOT_THIN = {"$or": [
     {"thread_count": {"$gte": 1}},
 ]}
 _LIVE = {"is_active": True, "moderation_status": "visible"}
+
+# A brand-new guest's first feed page, kept briefly so a rush of new visitors doesn't each wait on
+# the database. Keyed by (country, time zone, ranker on, limit).
+NEWCOMER_CACHE_S = 30
+NEWCOMER_CACHE_MAX = 256
+_newcomer_cache: dict = {}
 
 
 def _public_post(post: dict) -> dict:
@@ -62,18 +67,28 @@ async def public_feed(
     viewer_key = _viewer_key(None, x_device_id)
     ranked = ranker.enabled(viewer_key)
     recycling = bool(cursor and cursor.startswith(RECYCLE_PREFIX))
-    viewer_taste, seen = await asyncio.gather(
+    seed_id = like if like and not cursor else None
+    viewer_taste, seen, seed = await asyncio.gather(
         taste.load(db, viewer_key),
         _seen_drop_ids(db, viewer_key) if viewer_key and not recycling else _none_list(),
+        taste.seed_drop(db, seed_id, SAFE_FILTER),
     )
     # Arrived on a shared drop: what follows leans towards drops like it.
-    if like and not cursor:
-        viewer_taste = await taste.seeded(db, viewer_taste, like, SAFE_FILTER)
-        seen = [*seen, ObjectId(like)] if ObjectId.is_valid(like) else seen
+    if seed_id:
+        viewer_taste = taste.with_seed(viewer_taste, seed)
+        seen = [*seen, ObjectId(seed_id)] if ObjectId.is_valid(seed_id) else seen
+
+    # A brand-new guest's first page is the same for everyone in their country and time zone.
+    newcomer = not cursor and not seen and not seed_id
+    cache_key = (country, x_tz, ranked, limit) if newcomer and not viewer_taste else None
+    if cache_key and (hit := _newcomer_cache.get(cache_key)) and hit[0] > time.monotonic():
+        return hit[1]
+
     day = await ranker.day_context(db, x_tz, country)
-    if recycling:
-        page, next_cursor, has_more = await _recycled_page(db, viewer_key, stream, limit, cursor)
-    else:
+
+    async def main_page():
+        if recycling:
+            return await _recycled_page(db, viewer_key, stream, limit, cursor)
         fresh = {"$and": [stream, {"_id": {"$nin": seen}}]} if seen else stream
         page, next_cursor, has_more = await _fetch_for_you(
             db, fresh, limit, cursor, country, viewer_taste, ranked,
@@ -81,24 +96,30 @@ async def public_feed(
         )
         if not has_more and seen:
             if page:
-                next_cursor, has_more = RECYCLE_PREFIX, True
-            else:
-                page, next_cursor, has_more = await _recycled_page(db, viewer_key, stream, limit, RECYCLE_PREFIX)
-    if not cursor:
-        # First page: pinned/boosted drops, and for a newcomer a rotating few of the best recent
-        # ones, so their first look is strong content, not just the latest post.
-        newcomer = not seen and not like
-        showcase, promoted, opener = await asyncio.gather(
-            fetch_showcase(db, stream, now, day, country) if newcomer else _none_list(),
-            fetch_promoted(db, query, now),
-            fetch_opener(db, query, now) if newcomer else asyncio.sleep(0),
-        )
-        if showcase:
-            page = splice_showcase(page, showcase)
-        page = lead_with(splice_promoted(page, promoted), opener)
+                return page, RECYCLE_PREFIX, True
+            return await _recycled_page(db, viewer_key, stream, limit, RECYCLE_PREFIX)
+        return page, next_cursor, has_more
+
+    # First page: pinned/boosted drops, and for a newcomer a rotating few of the best recent
+    # ones, so their first look is strong content, not just the latest post. Read alongside the page.
+    (page, next_cursor, has_more), extras = await asyncio.gather(
+        main_page(),
+        first_page_extras(
+            db, stream_query=stream, pool_query=query, opener_query=query, now=now, day=day, country=country,
+            showcase=newcomer, opener=newcomer,
+        ) if not cursor else _none_value(),
+    )
+    if extras:
+        page = apply_first_page_extras(page, extras)
 
     posts = [_public_post(p) for p in await batch_format_drops(page, None, db)]
-    return {"posts": posts, "next_cursor": next_cursor, "has_more": has_more}
+    body = {"posts": posts, "next_cursor": next_cursor, "has_more": has_more}
+    if cache_key:
+        if len(_newcomer_cache) >= NEWCOMER_CACHE_MAX:
+            _newcomer_cache.clear()
+        _newcomer_cache[cache_key] = (time.monotonic() + NEWCOMER_CACHE_S, body)
+    return body
+
 
 
 @router.get("/drops/{drop_id}")

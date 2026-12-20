@@ -178,16 +178,20 @@ def keys_filter(keys: list) -> Optional[dict]:
 SEED_WEIGHT = 4.0
 
 
-async def seeded(db, taste: dict, drop_id: Optional[str], extra: Optional[dict] = None) -> dict:
-    """The viewer's taste plus the features of the drop they arrived on (a shared link), for this
-    request only, so the drops after it are more like it. Nothing is saved."""
+async def seed_drop(db, drop_id: Optional[str], extra: Optional[dict] = None) -> Optional[dict]:
+    """The drop a visit arrived on (a shared link), with just the fields `with_seed` needs."""
     if not drop_id or not ObjectId.is_valid(drop_id):
-        return taste
-    drop = await db["drops"].find_one(
+        return None
+    return await db["drops"].find_one(
         {"_id": ObjectId(drop_id), "is_active": True, **(extra or {})},
         {"kind": 1, "media_type": 1, "media_url": 1, "images": 1, "mood_tag": 1,
          "category": 1, "topics": 1, "sender_id": 1, "is_admin_drop": 1},
     )
+
+
+def with_seed(taste: dict, drop: Optional[dict]) -> dict:
+    """The viewer's taste plus the features of the drop they arrived on, for this request only,
+    so the drops after it are more like it. Nothing is saved."""
     if not drop:
         return taste
     out = dict(taste)

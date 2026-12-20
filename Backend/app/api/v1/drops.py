@@ -28,8 +28,7 @@ from app.utils.ad_targeting import drop_interests
 from app.utils.content_mode import classify_sensitivity, mature_allowed, apply_content_mode, socials_safe, hold_for_review, held
 from app.utils.fingerprint import fingerprint_hash
 from app.utils.feed_mix import (
-    fetch_mixed, keep_rhythm, reslot, not_promoted, fetch_promoted, splice_promoted, fetch_showcase, splice_showcase,
-    fetch_opener, lead_with,
+    fetch_mixed, keep_rhythm, reslot, not_promoted, first_page_extras, apply_first_page_extras,
 )
 from app.utils import ranker, sound_match, taste
 from app.utils.notifications import send_push_notification as send_template_push
@@ -2180,6 +2179,10 @@ async def _none_list() -> list:
     return []
 
 
+async def _none_value():
+    return None
+
+
 async def _seen_drop_ids(db, viewer_key: str) -> list:
     rows = await db["drop_views"].find(
         {"user_id": viewer_key}, {"drop_id": 1, "_id": 0},
@@ -2529,40 +2532,47 @@ async def get_drops_feed(
     viewer_key = _viewer_key(current_user_id, x_device_id)
     ranked = ranker.enabled(viewer_key)
     recycling = bool(cursor and cursor.startswith(RECYCLE_PREFIX))
-    viewer_taste, seen = await asyncio.gather(
+    seed_id = like if like and not cursor else None
+    viewer_taste, seen, seed = await asyncio.gather(
         taste.load(db, viewer_key),
         _seen_drop_ids(db, viewer_key) if viewer_key and not recycling else _none_list(),
+        taste.seed_drop(db, seed_id),
     )
     # Arrived on a shared drop: what follows leans towards drops like it.
-    if like and not cursor:
-        viewer_taste = await taste.seeded(db, viewer_taste, like)
-        seen = [*seen, ObjectId(like)] if ObjectId.is_valid(like) else seen
+    if seed_id:
+        viewer_taste = taste.with_seed(viewer_taste, seed)
+        seen = [*seen, ObjectId(seed_id)] if ObjectId.is_valid(seed_id) else seen
     day = await ranker.day_context(db, x_tz, viewer_country)
-    if recycling:
-        page, next_cursor, page_has_more = await _recycled_page(db, viewer_key, stream_query, drops_to_load, cursor)
-    else:
+
+    async def main_page():
+        if recycling:
+            return await _recycled_page(db, viewer_key, stream_query, drops_to_load, cursor)
         fresh_query = {"$and": [stream_query, {"_id": {"$nin": seen}}]} if seen else stream_query
-        page, next_cursor, page_has_more = await _fetch_for_you(
+        page, next_cursor, has_more = await _fetch_for_you(
             db, fresh_query, drops_to_load, cursor, viewer_country, viewer_taste, ranked,
             day if ranked else None,
         )
-        if not page_has_more and seen:
+        if not has_more and seen:
             if page:
-                next_cursor, page_has_more = RECYCLE_PREFIX, True
-            else:
-                page, next_cursor, page_has_more = await _recycled_page(db, viewer_key, stream_query, drops_to_load, RECYCLE_PREFIX)
+                return page, RECYCLE_PREFIX, True
+            return await _recycled_page(db, viewer_key, stream_query, drops_to_load, RECYCLE_PREFIX)
+        return page, next_cursor, has_more
+
+    # Page one also gets pinned/boosted drops and, for a newcomer, a few of the drops people watch
+    # to the end most (as on the web); read alongside the page so they cost no extra wait.
+    newcomer = not seen and not like
+    (page, next_cursor, page_has_more), extras = await asyncio.gather(
+        main_page(),
+        first_page_extras(
+            db, stream_query=stream_query, pool_query=pool_query, now=now, day=day, country=viewer_country,
+            showcase=newcomer, opener=newcomer and current_user_id is None,
+        ) if not cursor else _none_value(),
+    )
 
     ordered = page if ranked and not recycling else reslot(page, _weighted_shuffle_drops(page, user_affinities, viewer_taste))
     drops = keep_rhythm(ordered, session_posts)
-    if not cursor:
-        # A newcomer starts with a few of the drops people watch to the end most (as on the web).
-        if not seen and not like:
-            showcase = await fetch_showcase(db, stream_query, now, day, viewer_country)
-            if showcase:
-                drops = splice_showcase(drops, showcase)
-        drops = splice_promoted(drops, await fetch_promoted(db, pool_query, now))
-        if current_user_id is None and not seen and not like:
-            drops = lead_with(drops, await fetch_opener(db, stream_query, now))
+    if extras:
+        drops = apply_first_page_extras(drops, extras)
     formatted_drops = await batch_format_drops(drops, current_user_id, db)
 
     final_feed = []

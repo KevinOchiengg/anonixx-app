@@ -12,10 +12,15 @@ class Database:
 db = Database()
 
 
+# Connections kept open and logged in: the database is far from the API, so opening one mid-request
+# costs several round trips. The feed reads several things at once, so keep enough warm for that.
+MIN_POOL_SIZE = 10
+
+
 async def connect_to_mongo():
     db.client = AsyncIOMotorClient(
         # Dates come back as UTC with a time zone, so apps show them in local time.
-        settings.MONGODB_URL, tz_aware=True, tzinfo=timezone.utc,
+        settings.MONGODB_URL, tz_aware=True, tzinfo=timezone.utc, minPoolSize=MIN_POOL_SIZE,
     )
     db.db = db.client[settings.DATABASE_NAME]
     try:

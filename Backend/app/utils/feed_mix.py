@@ -10,6 +10,7 @@ Cursor: "s=<seed>;m=<key>|<oid>;t=<key>|<oid>;p=<n>" (+ "l=", "g=", "q=" when lo
 A missing key = not started, "END" = exhausted.
 """
 import asyncio
+import logging
 import random
 import time
 from datetime import datetime, timedelta
@@ -17,6 +18,8 @@ from typing import Optional
 
 from bson import ObjectId
 from fastapi import HTTPException
+
+logger = logging.getLogger(__name__)
 
 MEDIA_RUN = 9
 TEXT_EVERY = MEDIA_RUN + 1
@@ -103,23 +106,34 @@ def _stream_pipeline(base: dict, kind: str, pos, seed: float, limit: int, countr
     return pipeline
 
 
-# Drops get their `rand` here rather than at every place that creates one.
+# Drops get their `rand` here rather than at every place that creates one. It runs in the
+# background: until then a new drop sorts as rand 0.5 (see _stream_pipeline).
 RAND_FILL_EVERY = 30   # seconds
 _rand_filled_at = 0.0
+_background: set = set()
 
 
-async def _fill_rand(db) -> None:
+async def _fill_rand_now(db) -> None:
+    try:
+        await db["drops"].update_many({"rand": {"$exists": False}}, [{"$set": {"rand": {"$rand": {}}}}])
+    except Exception:
+        logger.exception("feed rand fill failed")
+
+
+def _fill_rand(db) -> None:
     global _rand_filled_at
     if time.monotonic() - _rand_filled_at < RAND_FILL_EVERY:
         return
     _rand_filled_at = time.monotonic()
-    await db["drops"].update_many({"rand": {"$exists": False}}, [{"$set": {"rand": {"$rand": {}}}}])
+    task = asyncio.create_task(_fill_rand_now(db))
+    _background.add(task)
+    task.add_done_callback(_background.discard)
 
 
 async def fetch_mixed(db, base_query: dict, limit: int, cursor: Optional[str], country: Optional[str] = None):
     """Returns (rows, next_cursor, has_more) for one page of the mixed feed, in random order.
     With `country`, text slots favour confessions from that country (local first)."""
-    await _fill_rand(db)
+    _fill_rand(db)
     state = _parse(cursor)
     kinds = ("m", "l", "g") if country else ("m", "t")
     # The streams don't depend on each other: ask for them all at once (one wait, not several).
@@ -179,10 +193,11 @@ async def fetch_promoted(db, base_query: dict, now: datetime) -> list:
     def q(extra: dict) -> dict:
         live = {"promo_until": {"$gt": now}, **extra}
         return {"$and": [base_query, live]} if base_query else live
-    pins = await db["drops"].find(q({"promo_kind": "pin"})).sort([("created_at", -1)]).limit(MAX_PROMOTED).to_list(None)
-    room = MAX_PROMOTED - len(pins)
-    boosts = await db["drops"].aggregate([{"$match": q({"promo_kind": {"$ne": "pin"}})}, {"$sample": {"size": room}}]).to_list(None) if room > 0 else []
-    return pins + boosts
+    pins, boosts = await asyncio.gather(
+        db["drops"].find(q({"promo_kind": "pin"})).sort([("created_at", -1)]).limit(MAX_PROMOTED).to_list(None),
+        db["drops"].aggregate([{"$match": q({"promo_kind": {"$ne": "pin"}})}, {"$sample": {"size": MAX_PROMOTED}}]).to_list(None),
+    )
+    return pins + boosts[:MAX_PROMOTED - len(pins)]
 
 
 def splice_promoted(page: list, promoted: list) -> list:
@@ -199,6 +214,7 @@ def splice_promoted(page: list, promoted: list) -> list:
 # end most, local ones and ones that do well at this time of day first (utils/ranker.py).
 SHOWCASE_COUNT = 5
 SHOWCASE_POOL = 10
+SHOWCASE_SCAN = 200
 SHOWCASE_DAYS = 14
 SHOWCASE_MIN_VIEWS = 20
 SHOWCASE_LOCAL = 0.15
@@ -222,7 +238,8 @@ async def fetch_showcase(db, base_query: dict, now: datetime, day=None, country:
     fields = {"likes_count": 1, "thread_count": 1, "saves_count": 1, "unlock_count": 1, "views_count": 1,
               "ws": 1, "wsp": 1, "feed_country": 1, "kind": 1, "media_type": 1, "media_url": 1, "images": 1,
               "mood_tag": 1, "category": 1, "sensitivity": 1}
-    rows = await db["drops"].find(query, fields).sort([("likes_count", -1), ("created_at", -1)]).limit(200).to_list(None)
+    rows = await db["drops"].find(query, fields).sort([("likes_count", -1), ("created_at", -1)]) \
+        .limit(SHOWCASE_SCAN).batch_size(SHOWCASE_SCAN).to_list(None)   # one batch: no second trip
     # Something has to have happened on a drop for it to count as one of the best.
     rows = [d for d in rows if _showcase_score(d)[2] > 0 or (d.get("ws") or {}).get("done")]
     if not rows:
@@ -263,6 +280,30 @@ def lead_with(page: list, drop: Optional[dict]) -> list:
     if not drop:
         return page
     return [drop] + [d for d in page if d["_id"] != drop["_id"]]
+
+
+async def _nothing():
+    return None
+
+
+async def first_page_extras(db, *, stream_query: dict, pool_query: dict, now: datetime, day=None,
+                            country: Optional[str] = None, showcase: bool = False, opener: bool = False,
+                            opener_query: Optional[dict] = None):
+    """(showcase, promoted, opener) for page one, read at the same time. Each is independent of
+    the page itself, so callers can run this alongside the page fetch."""
+    picks, promoted, first = await asyncio.gather(
+        fetch_showcase(db, stream_query, now, day, country) if showcase else _nothing(),
+        fetch_promoted(db, pool_query, now),
+        fetch_opener(db, stream_query if opener_query is None else opener_query, now) if opener else _nothing(),
+    )
+    return picks or [], promoted, first
+
+
+def apply_first_page_extras(page: list, extras) -> list:
+    showcase, promoted, opener = extras
+    if showcase:
+        page = splice_showcase(page, showcase)
+    return lead_with(splice_promoted(page, promoted), opener)
 
 
 def keep_rhythm(page: list, start: int) -> list:
