@@ -89,6 +89,7 @@ function replayRound(posts: Post[], lastId: string | undefined): string[] {
 
 const BACK_KEY = "anx_feed_back";
 const BACK_TTL_MS = 30 * 60 * 1000;
+const FILL_IDLE_MAX_MS = 2000; // drop pages: the rest of the feed loads by then even if the page never goes idle
 
 // After signing in from the gate, land back on what they were looking at.
 const gateNext = () => (typeof window === "undefined" ? "/" : window.location.pathname + window.location.search);
@@ -203,19 +204,44 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     setSessionPosts(snap.sessionPosts);
   }, [startId]);
 
-  // Drop pages server-render only their own drop; queue the public feed after it here.
+  // Drop pages server-render only their own drop; queue the public feed after it once the page has
+  // loaded and gone idle (or on the first touch), so the shared drop gets the network and CPU first.
+  const [filling, setFilling] = useState(fillAfterStart);
   useEffect(() => {
-    if (!fillAfterStart || restored.current) return;
+    if (!fillAfterStart || restored.current) { setFilling(false); return; }
     let live = true;
-    loadMoreClient(null, startId).then((page) => {
-      if (!live || authedRef.current || !page) return;
-      setPosts((prev) => {
-        const seen = new Set(prev.map((p) => p.id));
-        return [...prev, ...page.posts.filter((p) => !seen.has(p.id))];
+    let started = false;
+    let idle = 0;
+    const events = ["pointerdown", "touchstart", "wheel", "keydown"] as const;
+    const fill = () => {
+      if (started) return;
+      started = true;
+      cleanup();
+      loadMoreClient(null, startId).then((page) => {
+        if (!live) return;
+        setFilling(false);
+        if (authedRef.current || !page) return;
+        setPosts((prev) => {
+          const seen = new Set(prev.map((p) => p.id));
+          return [...prev, ...page.posts.filter((p) => !seen.has(p.id))];
+        });
+        setCursor(page.next_cursor);
       });
-      setCursor(page.next_cursor);
-    });
-    return () => { live = false; };
+    };
+    const hasIdle = "requestIdleCallback" in window;
+    const whenIdle = () => {
+      idle = hasIdle ? window.requestIdleCallback(fill, { timeout: FILL_IDLE_MAX_MS }) : window.setTimeout(fill, FILL_IDLE_MAX_MS);
+    };
+    const cleanup = () => {
+      window.removeEventListener("load", whenIdle);
+      events.forEach((e) => window.removeEventListener(e, fill));
+      if (hasIdle) window.cancelIdleCallback(idle);
+      else window.clearTimeout(idle);
+    };
+    events.forEach((e) => window.addEventListener(e, fill, { once: true, passive: true }));
+    if (document.readyState === "complete") whenIdle();
+    else window.addEventListener("load", whenIdle, { once: true });
+    return () => { live = false; cleanup(); };
   }, [fillAfterStart, startId]);
 
   useEffect(() => {
@@ -345,7 +371,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
 
   // Out of new posts (no next page, or the server's session cap): add another replay round
   // as the viewer nears the end, so the scroll never hits a wall.
-  const exhausted = posts.length > 0 && first === "idle" && !loadFailed && (authed ? ended || !cursor : !cursor);
+  const exhausted = posts.length > 0 && first === "idle" && !loadFailed && !filling && (authed ? ended || !cursor : !cursor);
   useEffect(() => {
     if (!exhausted || active < items.length - LOAD_AHEAD) return;
     setReplay((prev) => [...prev, ...replayRound(posts, prev[prev.length - 1] ?? posts[posts.length - 1]?.id)]);
