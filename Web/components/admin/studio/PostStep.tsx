@@ -170,13 +170,13 @@ export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoic
         <div className="st-field st-field-wide" data-field="audience">
           <b>Who is this for?</b>
           <div className="st-seg wide" role="group" aria-label="Who is this for?">
-            <button type="button" className={s.audience === "all" ? "on" : ""} aria-pressed={s.audience === "all"}
-              onClick={() => set((x) => ({ ...x, audience: "all", mature: false }))}>Safe for everyone</button>
             <button type="button" className={s.audience === "adult" ? "on" : ""} aria-pressed={s.audience === "adult"}
               onClick={() => set((x) => ({ ...x, audience: "adult", mature: true, share: false }))}>18+ only</button>
+            <button type="button" className={s.audience === "all" ? "on" : ""} aria-pressed={s.audience === "all"}
+              onClick={() => set((x) => ({ ...x, audience: "all", mature: false }))}>Safe for everyone</button>
           </div>
           {issue?.field === "audience" ? <p className="st-err" role="alert">{issue.msg}</p>
-            : <small className="st-hint">{s.audience === "adult" ? "Blurred until tapped, hidden from guests and Google, never sent to socials." : s.audience === "all" ? "Shown to everyone, including guests, Google and our socials." : "Anything explicit is 18+."}</small>}
+            : s.audience === "adult" ? <small className="st-hint">Hidden from Google, never sent to socials.</small> : null}
         </div>
       ) : null}
 
@@ -263,7 +263,8 @@ export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoic
             </div>
 
             <div className="st-toggles">
-              {!offer && s.format !== "video" && s.format !== "photo" ? <Toggle label="Mature (18+)" hint="Blurred until someone taps to see it. Never goes to socials." on={s.mature} set={(v) => set((x) => ({ ...x, mature: v, share: v ? false : x.share }))} /> : null}
+              {!offer && s.format !== "video" && s.format !== "photo" ? <Toggle label="Mature (18+)" hint="Hidden from Google. Never goes to socials." on={s.mature} set={(v) => set((x) => ({ ...x, mature: v, share: v ? false : x.share }))} /> : null}
+              {!offer ? <Toggle label="Sensitive" hint="Blurred for everyone until tapped. For graphic or upsetting posts." on={!!s.sensitive} set={(v) => put("sensitive", v)} /> : null}
               {s.format === "video" && !offer ? <Toggle label="Guests see 9 seconds" hint="Then they sign up to watch the rest." on={s.guestPreview} set={(v) => put("guestPreview", v)} /> : null}
               {s.format === "video" ? <Toggle label="Bake text into the video" hint="Best for TikTok and Instagram. Takes longer to post." on={render} set={onRender} /> : null}
             </div>

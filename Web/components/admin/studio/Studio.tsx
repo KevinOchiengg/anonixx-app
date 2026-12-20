@@ -136,6 +136,7 @@ export default function Studio() {
       clip: kind === "video" ? { media: added[0].id, start: 0, end: Math.min(added[0].duration, MAX_CLIP_SECONDS) } : x.clip,
       layers: kind === "video" ? [] : x.layers,
       photos: kind === "image" ? [...x.photos, ...added.map((m) => m.id)] : x.photos,
+      ...(x.audience ? {} : { audience: "adult" as const, mature: true, share: false }),
     }));
     setStep("edit");
   }
@@ -343,6 +344,7 @@ export default function Studio() {
         sensitivity: s.mature ? "mature" : "general",
         publisher_opt_in: s.share && !s.mature,
         ...(s.format === "video" && s.guestPreview ? { guest_preview: true } : {}),
+        ...(s.sensitive ? { sensitive: true } : {}),
         ...(s.sound && s.format !== "voice" ? {
           sound_id: s.sound.id, sound_auto: s.sound.auto, sound_start: s.sound.start, sound_volume: s.sound.volume,
           sound_mute_original: s.format === "video" && !render && s.volume === 0,

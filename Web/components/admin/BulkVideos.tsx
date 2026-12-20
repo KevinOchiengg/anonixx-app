@@ -63,7 +63,7 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
   const [items, setItems] = useState<Item[]>([]);
   const [, bump] = useReducer((n: number) => n + 1, 0);
   const [share, setShare] = useState(true);
-  const [audience, setAudience] = useState<"" | "all" | "adult">("");
+  const [audience, setAudience] = useState<"" | "all" | "adult">("adult");
   const [askAudience, setAskAudience] = useState(false);
   const mature = audience === "adult";
   const [running, setRunning] = useState(false);
@@ -339,11 +339,11 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
             <div className="bk-audience" role="group" aria-label="Who are these videos for?">
               <b>Who are these videos for?</b>
               <div className="st-seg wide">
-                <button type="button" className={audience === "all" ? "on" : ""} aria-pressed={audience === "all"} onClick={() => { setAudience("all"); setAskAudience(false); }}>Safe for everyone</button>
                 <button type="button" className={audience === "adult" ? "on" : ""} aria-pressed={audience === "adult"} onClick={() => { setAudience("adult"); setAskAudience(false); }}>18+ only</button>
+                <button type="button" className={audience === "all" ? "on" : ""} aria-pressed={audience === "all"} onClick={() => { setAudience("all"); setAskAudience(false); }}>Safe for everyone</button>
               </div>
               {askAudience ? <p className="st-err" role="alert">Pick one before posting. Anything explicit is 18+.</p>
-                : <small>{audience === "adult" ? "Blurred until tapped, hidden from guests and Google, never sent to socials." : "Shown to everyone, including guests and Google."}</small>}
+                : audience === "adult" ? <small>Hidden from Google, never sent to socials.</small> : null}
             </div>
             <label className={`ps-switch${mature ? " off" : ""}`}>
               <span><b>Share to Anonixx socials</b><small>{mature ? "18+ stays on Anonixx." : "Instagram, Facebook and X, a few at a time."}</small></span>

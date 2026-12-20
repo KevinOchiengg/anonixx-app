@@ -77,6 +77,7 @@ export default function StudioScreen({ navigation, route }) {
       clip: kind === 'video' ? { media: media[0].id, start: 0, end: Math.min(media[0].duration || MAX_CLIP_SECONDS, MAX_CLIP_SECONDS) } : x.clip,
       layers: kind === 'video' ? [] : x.layers,
       photos: kind === 'image' ? [...x.photos, ...media.map((m) => m.id)] : x.photos,
+      ...(x.audience ? {} : { audience: 'adult', mature: true, share: false }),
     }));
     setStep('edit');
   };
@@ -271,6 +272,7 @@ export default function StudioScreen({ navigation, route }) {
         sensitivity: st.mature ? 'mature' : 'general',
         publisher_opt_in: st.share && !st.mature,
         ...(st.format === 'video' && st.guestPreview && !paid ? { guest_preview: true } : {}),
+        ...(st.sensitive ? { sensitive: true } : {}),
         ...(st.sound ? {
           sound_id: st.sound.id, sound_auto: st.sound.auto, sound_start: st.sound.start, sound_volume: st.sound.volume,
           sound_mute_original: st.format === 'video' && st.volume === 0,

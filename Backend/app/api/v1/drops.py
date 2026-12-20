@@ -395,6 +395,7 @@ class CreateDropRequest(BaseModel):
     target_user_id: Optional[str] = None  # private targeted drop
     intent: Optional[str] = None  # what the sender is open to
     sensitivity: Optional[str] = None  # "mature" if the author marks it; the server may also upgrade it
+    sensitive: bool = False            # graphic or upsetting: blurred for everyone until tapped
 
     # Drop spec upgrade fields
     theme: Optional[str] = None                  # "desire" — only theme left
@@ -934,8 +935,10 @@ async def create_drop(
             data.confession, data.poll.question if data.poll else None,
             marked_mature=data.sensitivity == "mature",
         ),
-        # The poster ticked it: veiled for every viewer. Never on a hookup: those aren't "disturbing".
+        # The poster marked it 18+ (kept for media review); 18+ alone is never blurred.
         "blur": data.sensitivity == "mature" and kind != "hookup",
+        # Graphic or upsetting: veiled for every viewer. Never on a hookup.
+        "sensitive": data.sensitive and kind != "hookup",
         # All drops are always public in the marketplace.
         # target_user_id means "also deliver to this inbox" — not "private only".
         "is_marketplace": True,
@@ -2368,7 +2371,7 @@ async def batch_format_drops(drops: list, current_user_id: Optional[str], db) ->
             "live_until":       _aware(drop["live_until"]).isoformat() if drop.get("live_until") else None,
             "linkup_count":     linkup_counts.get(did, 0) if drop.get("kind") == "hookup" else None,
             "sensitivity":      drop.get("sensitivity", "general"),
-            "blur":             bool(drop.get("blur")) and drop.get("kind") != "hookup",
+            "blur":             bool(drop.get("sensitive")) and drop.get("kind") != "hookup",
             "intensity":        drop.get("intensity"),
             "media_url":        drop.get("media_url"),
             "media_type":       drop.get("media_type"),
@@ -2433,6 +2436,7 @@ async def get_drops_feed(
     like: Optional[str] = Query(None, max_length=24),
     authorization: Optional[str] = Header(None, alias="Authorization"),
     x_content_mode: Optional[str] = Header(None, alias="X-Content-Mode"),
+    user_agent: Optional[str] = Header(None, alias="User-Agent"),
     x_country: Optional[str] = Header(None, alias="X-Country"),
     x_device_id: Optional[str] = Header(None, alias="X-Device-Id"),
     x_tz: Optional[str] = Header(None, alias="X-Tz"),
@@ -2490,7 +2494,7 @@ async def get_drops_feed(
     skipped = [ObjectId(i) for i in (user_doc.get("not_interested_drop_ids") or [] if user_doc else []) if ObjectId.is_valid(i)]
     if skipped:
         pool_query = {**pool_query, "_id": {"$nin": skipped}}
-    pool_query = apply_content_mode(pool_query, mature_allowed(x_content_mode, user_doc))
+    pool_query = apply_content_mode(pool_query, mature_allowed(x_content_mode, user_doc, user_agent), guest=not user_doc)
     pool_query = {"$and": [pool_query, discovery_fresh(now_utc()), DISCOVERY_VISIBLE]} if pool_query else {"$and": [discovery_fresh(now_utc()), DISCOVERY_VISIBLE]}
 
     loc_filter = build_feed_location_filter(
@@ -2605,6 +2609,7 @@ async def get_drops_feed(
 async def get_single_drop(
     drop_id: str,
     x_content_mode: Optional[str] = Header(None, alias="X-Content-Mode"),
+    user_agent: Optional[str] = Header(None, alias="User-Agent"),
     current_user_id: Optional[str] = Depends(get_optional_user_id),
     db = Depends(get_database),
 ):
@@ -2616,7 +2621,7 @@ async def get_single_drop(
         user_doc = await db["users"].find_one({"_id": ObjectId(current_user_id)}, {"age_verified": 1})
     drop = await db["drops"].find_one(apply_content_mode({
         "_id": ObjectId(drop_id), "is_active": True, "moderation_status": "visible",
-    }, mature_allowed(x_content_mode, user_doc)))
+    }, mature_allowed(x_content_mode, user_doc, user_agent), guest=not user_doc))
     if not drop:
         raise HTTPException(status_code=404, detail="Drop not found")
     formatted = await batch_format_drops([drop], current_user_id, db)

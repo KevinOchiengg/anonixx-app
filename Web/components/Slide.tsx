@@ -9,7 +9,6 @@ import { useAuth } from "@/lib/auth";
 import { useRouter } from "next/navigation";
 import AuthorAvatar from "./AuthorAvatar";
 import { hookupTags, timeLeft } from "@/lib/linkup";
-import { allowMature, useMatureOk } from "@/lib/matureConsent";
 import VideoPlayer, { TAP_GAP } from "./VideoPlayer";
 import FitImage from "./FitImage";
 import { Bookmark, Comment, Heart, Share } from "./icons";
@@ -112,8 +111,6 @@ function Slide({
   const { user } = useAuth();
   const router = useRouter();
   const [page, setPage] = useState(0);
-  // One tap opens every mature post on this device; verified adults never see the veil.
-  const matureOk = useMatureOk();
   const [expanded, setExpanded] = useState(false);
   const [fullText, setFullText] = useState(false);
   const [burst, setBurst] = useState<{ id: number; x: number; y: number; rot: number } | null>(null);
@@ -142,8 +139,8 @@ function Slide({
 
   // Ticked "Mature" by the poster: veiled for everyone until tapped, post by post.
   const [revealed, setRevealed] = useState(false);
-  // Hookups are never veiled as mature or disturbing.
-  const mature = post.kind === "hookup" ? false : post.blur ? !revealed : post.sensitivity === "mature" && !matureOk && !user?.age_verified;
+  // Only posts marked Sensitive are veiled (for everyone); 18+ alone never is. Never hookups.
+  const mature = post.kind !== "hookup" && !!post.blur && !revealed;
 
   useEffect(() => {
     if (!active || viewed.current || mature) return;
@@ -718,18 +715,11 @@ function Slide({
       ) : null}
 
       {mature ? (
-        post.blur ? (
-          <button className="mature-veil veil-soft" onClick={() => setRevealed(true)}>
-            <span className="veil-icon" aria-hidden><EyeOff /></span>
-            <strong>Disturbing content</strong>
-            <span className="veil-tap">Tap to see</span>
-          </button>
-        ) : (
-          <button className="mature-veil" onClick={allowMature}>
-            <strong>Mature content</strong>
-            <span>Adults only. Tap once and you won&apos;t be asked again.</span>
-          </button>
-        )
+        <button className="mature-veil veil-soft" onClick={() => setRevealed(true)}>
+          <span className="veil-icon" aria-hidden><EyeOff /></span>
+          <strong>Sensitive content</strong>
+          <span className="veil-tap">Tap to see</span>
+        </button>
       ) : null}
     </article>
   );

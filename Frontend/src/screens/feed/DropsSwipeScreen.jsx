@@ -20,7 +20,7 @@ import { VideoView, useVideoPlayer } from 'expo-video';
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
 import { useReconnected } from '../../utils/reconnect';
 import {
-  Activity, Bookmark, Check, Eye, Heart, Link2, Lock, LockOpen, MapPin, Menu, MessageCircle, MessageSquareMore, Pause, Pencil, Play, Pointer, Search, Share2, ShieldCheck, VolumeX, Music, X,
+  Activity, Bookmark, Check, Eye, EyeOff, Heart, Link2, Lock, LockOpen, MapPin, Menu, MessageCircle, MessageSquareMore, Pause, Pencil, Play, Pointer, Search, Share2, ShieldCheck, VolumeX, Music, X,
 } from 'lucide-react-native';
 
 import { CommentBottomSheet } from '../../components/feed/CommentBottomSheet';
@@ -35,6 +35,7 @@ import { useToast } from '../../components/ui/Toast';
 import ReportSheet from '../../components/feed/ReportSheet';
 import PostMenuSheet from '../../components/feed/PostMenuSheet';
 import AdminShareSheet from '../../components/feed/AdminShareSheet';
+import { BlurView } from 'expo-blur';
 import MediaMark from '../../components/feed/MediaMark';
 import { ActionBtn, AnimatedActionBtn, RAIL_TINTS, RailIcon, fadeRail, railOpacity } from '../../components/feed/RailButtons';
 import { useLiveCount } from '../../utils/liveCount';
@@ -263,6 +264,17 @@ const fmtClock = (s) => {
   const t = Math.max(0, Math.round(s || 0));
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
+
+// ─── Shared: posts marked Sensitive stay blurred for everyone until tapped (web twin: .mature-veil.veil-soft).
+const SensitiveVeil = ({ onPress }) => (
+  <TouchableOpacity style={StyleSheet.absoluteFill} onPress={onPress} activeOpacity={0.9} accessibilityRole="button" accessibilityLabel="Sensitive content. Tap to see">
+    <BlurView intensity={90} tint="dark" style={[StyleSheet.absoluteFill, ss.veil]}>
+      <View style={ss.veilIc}><EyeOff size={26} color="#fff" strokeWidth={2} /></View>
+      <Text style={ss.veilTitle}>Sensitive content</Text>
+      <Text style={ss.veilTap}>Tap to see</Text>
+    </BlurView>
+  </TouchableOpacity>
+);
 
 // ─── Shared: Link Up button, pinned near the bottom of the slide.
 // heart: hookup posts get the 🖤 version.
@@ -1764,6 +1776,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
   }, [showToast, navigation]);
   const isSuper = useIsSuperAdmin();
   const [adminShare, setAdminShare] = useState(null);
+  const [shown, setShown] = useState({});
   const handleShare = useCallback((post) => {
     if (!isAuthenticated) { askToSignIn(); return; }
     if (isSuper) { setAdminShare(post); return; }
@@ -2066,7 +2079,8 @@ export default function DropsSwipeScreen({ navigation, route }) {
       );
     }
 
-    const isActive = index === activeIndex && screenFocused;
+    const veiled = !!item.blur && item.kind !== 'hookup' && !shown[item.id];
+    const isActive = index === activeIndex && screenFocused && !veiled;
     // the slides either side preload, so a swipe lands on a ready frame
     const isNear = screenFocused && Math.abs(index - activeIndex) === 1;
     const likeState = likeMap[item.id] || { liked: false, count: 0 };
@@ -2105,9 +2119,14 @@ export default function DropsSwipeScreen({ navigation, route }) {
     } else {
       slide = <TextSlide {...commonProps} isActive={isActive} />;
     }
-    return <View style={{ height: listHeight, width }}>{slide}</View>;
+    return (
+      <View style={{ height: listHeight, width }}>
+        {slide}
+        {veiled ? <SensitiveVeil onPress={() => setShown((m) => ({ ...m, [item.id]: true }))} /> : null}
+      </View>
+    );
   }, [
-    activeIndex, screenFocused, likeMap, saveMap, saveCounts, commentCounts, listHeight,
+    activeIndex, screenFocused, shown, likeMap, saveMap, saveCounts, commentCounts, listHeight,
     handleLike, handleSave, handleLinkUp, handleVote, handleShare, hideAd, patchAd, openAdComments, handleUnlock, interested,
     isAuthenticated, navigation, headerHeight, chromeHidden, clearMode, playSpeed, user?.is_premium, noteDuration,
   ]);
@@ -2272,6 +2291,10 @@ export default function DropsSwipeScreen({ navigation, route }) {
 
 // ─── SLIDE STYLES (ported from MediaFeedScreen.jsx) ───────────────
 const ss = StyleSheet.create({
+  veil: { alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: 'rgba(11,15,24,0.55)' },
+  veilIc: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' },
+  veilTitle: { color: '#fff', fontSize: 20, fontFamily: 'DMSans-Bold' },
+  veilTap: { color: 'rgba(255,255,255,0.7)', fontSize: 14, fontFamily: 'DMSans-SemiBold' },
   container: { flex: 1, backgroundColor: '#000' },
   netTitle: { color: '#fff', fontSize: 20, fontWeight: '700', textAlign: 'center' },
   netSub: { color: 'rgba(255,255,255,0.6)', fontSize: 14, textAlign: 'center', marginTop: 8 },

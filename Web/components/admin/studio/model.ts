@@ -52,8 +52,9 @@ export type Studio = {
   options: string[];
   pollMode?: PollMode;
   pollPics?: string[];
-  audience?: "" | "all" | "adult"; // photos and videos: chosen on every post, never assumed       // uploaded photo urls: left, right (or one split photo)
+  audience?: "" | "all" | "adult"; // photos and videos: 18+ until switched to everyone       // uploaded photo urls: left, right (or one split photo)
   mature: boolean;
+  sensitive?: boolean;       // blurred for everyone until tapped
   share: boolean;
   guestPreview: boolean;
   promo: "" | "pin" | "boost";

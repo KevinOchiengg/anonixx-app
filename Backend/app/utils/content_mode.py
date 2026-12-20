@@ -1,6 +1,7 @@
-"""Content modes. safe: app store builds, guests, crawlers (no mature posts). full: web,
-signed-in and age-verified only (mature posts, blurred until tapped). "full" from the
-X-Content-Mode header is only honoured for age-verified users."""
+"""Content modes. safe: app store builds, crawlers and signed-in users who haven't confirmed 18+
+(no mature posts). full: the website for age-verified members and for guests, who confirm 18+ on the
+post itself (blurred until then). Crawlers never get mature posts, so Google doesn't index them;
+guests also never get member media that is still waiting for review."""
 import re
 from typing import Optional
 
@@ -16,6 +17,16 @@ _MATURE_WORDS = [
 _MATURE_RE = re.compile(r"\b(?:" + "|".join(_MATURE_WORDS) + r")\b", re.IGNORECASE)
 
 SAFE_FILTER = {"sensitivity": {"$ne": "mature"}}
+GUEST_FILTER = {"media_review": {"$ne": "pending"}}
+
+_CRAWLER_RE = re.compile(
+    r"bot|crawl|spider|slurp|google-|mediapartners|bingpreview|facebookexternalhit|embedly|preview|lighthouse|headless",
+    re.IGNORECASE,
+)
+
+
+def is_crawler(user_agent: Optional[str]) -> bool:
+    return not user_agent or bool(_CRAWLER_RE.search(user_agent))
 
 
 def classify_sensitivity(*texts: Optional[str], marked_mature: bool = False) -> str:
@@ -27,17 +38,21 @@ def classify_sensitivity(*texts: Optional[str], marked_mature: bool = False) -> 
     return "general"
 
 
-def mature_allowed(mode_header: Optional[str], user_doc: Optional[dict]) -> bool:
+def mature_allowed(mode_header: Optional[str], user_doc: Optional[dict], user_agent: Optional[str] = None) -> bool:
+    """Members need age_verified; a guest (no user_doc) needs a real browser, passed as `user_agent`."""
     if (mode_header or "").strip().lower() != "full":
         return False
-    return bool(user_doc and user_doc.get("age_verified"))
+    if user_doc:
+        return bool(user_doc.get("age_verified"))
+    return user_agent is not None and not is_crawler(user_agent)
 
 
-def apply_content_mode(query: dict, allow_mature: bool) -> dict:
-    """Return `query` with the safe filter AND-ed in unless mature is allowed."""
-    if allow_mature:
+def apply_content_mode(query: dict, allow_mature: bool, guest: bool = False) -> dict:
+    """Return `query` with the safe filter AND-ed in unless mature is allowed (guests: no unreviewed media)."""
+    extra = SAFE_FILTER if not allow_mature else GUEST_FILTER if guest else None
+    if not extra:
         return query
-    return {"$and": [query, SAFE_FILTER]} if query else dict(SAFE_FILTER)
+    return {"$and": [query, extra]} if query else dict(extra)
 
 
 def socials_safe(drop: dict) -> bool:

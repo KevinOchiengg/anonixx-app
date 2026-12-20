@@ -215,11 +215,11 @@ export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPai
           <View style={s.block}>
             <Text style={s.label}>Who is this for?</Text>
             <View style={s.seg}>
-              <Chip label="Safe for everyone" wide on={st.audience === 'all'} onPress={() => set((x) => ({ ...x, audience: 'all', mature: false }))} />
               <Chip label="18+ only" wide on={st.audience === 'adult'} onPress={() => set((x) => ({ ...x, audience: 'adult', mature: true, share: false }))} />
+              <Chip label="Safe for everyone" wide on={st.audience === 'all'} onPress={() => set((x) => ({ ...x, audience: 'all', mature: false }))} />
             </View>
             {issue?.field === 'audience' ? <Err issue={issue} field="audience" />
-              : <Text style={s.hint}>{st.audience === 'adult' ? 'Blurred until tapped, hidden from guests and Google, never sent to socials.' : st.audience === 'all' ? 'Shown to everyone, including guests, Google and our socials.' : 'Anything explicit is 18+.'}</Text>}
+              : st.audience === 'adult' ? <Text style={s.hint}>Hidden from Google, never sent to socials.</Text> : null}
           </View>
         ) : null}
 
@@ -292,9 +292,10 @@ export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPai
               <Err issue={issue} field="later" />
             </View>
 
-            {!offer && st.format !== 'photo' ? (
+            {!offer ? (
               <View style={s.card}>
-                {st.format === 'video' || st.format === 'photo' ? null : <Row label="Mature (18+)" hint="Blurred until someone taps to see it. Never goes to socials." on={st.mature}
+                <Row label="Sensitive" hint="Blurred for everyone until tapped. For graphic or upsetting posts." on={!!st.sensitive} set={(v) => put('sensitive', v)} />
+                {st.format === 'video' || st.format === 'photo' ? null : <Row label="Mature (18+)" hint="Hidden from Google. Never goes to socials." on={st.mature}
                   set={(v) => set((x) => ({ ...x, mature: v, share: v ? false : x.share }))} />}
                 {st.format === 'video' && !paid ? <Row label="Guests see 9 seconds" hint="Then they sign up to watch the rest." on={st.guestPreview} set={(v) => put('guestPreview', v)} /> : null}
               </View>
