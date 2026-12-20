@@ -210,7 +210,6 @@ export default function StudioEdit({ s: st, set, onError }) {
     <View style={s.block}>
       <Range label={`Starts at ${fmtTime(clip.start)}`} min={0} max={dur} step={0.05} value={clip.start} onChange={(v) => trim({ start: Math.min(v, clip.end - MIN_LEN) })} />
       <Range label={`Ends at ${fmtTime(clip.end)}`} min={0} max={dur} step={0.05} value={clip.end} onChange={(v) => trim({ end: Math.max(v, clip.start + MIN_LEN) })} />
-      <Text style={s.hint}>Add a hook line with Text.</Text>
     </View>
   );
 

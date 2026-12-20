@@ -250,7 +250,7 @@ export default function EditStep({ s, set, onError }: Props) {
               </ul>
             ) : <p className="st-hint">Turns what&apos;s said into timed captions you can edit. Most people watch with the sound off.</p>}
           </div>
-        ) : <p className="st-hint">Drag the coral handles below to trim. Add a hook line with Text.</p>}
+        ) : null}
       </div>
 
       <div className="st-timeline">

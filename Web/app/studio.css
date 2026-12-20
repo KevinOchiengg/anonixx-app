@@ -262,3 +262,4 @@
 @media (max-width: 480px) { .st-tiles { gap: 8px; } .st-tiles button { height: 76px; font-size: 12px; } }
 .st-toggles:empty { display: none; }
 .st-compose .st-check { margin: 0; }
+.st-panel:empty { display: none; }
