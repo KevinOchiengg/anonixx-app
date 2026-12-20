@@ -36,6 +36,7 @@ export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoic
   const box = useRef<HTMLTextAreaElement>(null);
   const [picked, setPicked] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const [preview, setPreview] = useState(false);
   const total = clipLength(s.clip);
   const coverAt = Math.min(s.coverAt, Math.max(0, total - 0.05));
   const coverMedia = s.format === "video" && s.clip ? mediaOf(s, s.clip.media) : null;
@@ -48,11 +49,11 @@ export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoic
 
   useEffect(() => { if (issue?.field === "later") setSheet(true); }, [issue]);
   useEffect(() => {
-    if (!sheet) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSheet(false); };
+    if (!sheet && !preview) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setSheet(false); setPreview(false); } };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [sheet]);
+  }, [sheet, preview]);
 
   const wrapSel = (mark: string) => {
     const el = box.current;
@@ -80,90 +81,55 @@ export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoic
   ].filter(Boolean).join(" · ");
 
   return (
-    <div className="st-post">
-      <aside className="st-post-side">
-        {offer ? (
-          <>
-            <AdPreview ad={{
-              title: s.text, cta: offerCta(s.offer), media_url: coverMedia?.url || firstPhoto?.url || null,
-              media_type: coverMedia ? "video" : "image", price: s.offer.price ? Number(s.offer.price) : null, currency: s.offer.currency,
-            }} />
-            <ul className="st-check" aria-label="Before it runs">
-              {[
-                [!!s.offer.shop.trim(), "Shop named"],
-                [Number(s.offer.price) > 0, "Price shown"],
-                [/^https:\/\/[^\s/]+\.[^\s]+$/.test(s.offer.link.trim()), "Link added (tap Test link)"],
-                [!!words && words.length <= 120, "Short caption, under 120 characters"],
-              ].map(([ok, label]) => (
-                <li key={label as string} className={ok ? "ok" : ""}>{ok ? <Check aria-hidden /> : <Circle aria-hidden />}{label}</li>
+    <div className="st-compose">
+      {canOffer ? (
+        <div className="st-seg wide" role="group" aria-label="Post as">
+          <button type="button" className={!offer ? "on" : ""} onClick={() => put("offer", { ...s.offer, on: false })}>Drop</button>
+          <button type="button" className={offer ? "on" : ""} onClick={() => put("offer", { ...s.offer, on: true })}>Affiliate offer</button>
+        </div>
+      ) : null}
+      {s.format === "voice" ? <div data-field="voice"><AudioPicker value={voiceFile} onChange={onVoiceFile} onError={onError} />{err("voice")}</div> : null}
+
+      {s.format === "poll" ? (
+        <div className="st-poll">
+          <label className="st-label" data-field="question">
+            <span>Question</span>
+            <input type="text" maxLength={140} value={s.question} onChange={(e) => put("question", e.target.value)} placeholder="Ask something" aria-invalid={issue?.field === "question" || undefined} />
+            {err("question")}
+          </label>
+          <PollPhotos mode={pollMode} pics={s.pollPics || []} names={s.options} issue={issue} onError={onError}
+            onMode={(m) => set((x) => ({ ...x, pollMode: m, options: m === "none" ? x.options : x.options.slice(0, 2) }))}
+            onPics={(p) => put("pollPics", p)}
+            onName={(i, v) => set((x) => ({ ...x, options: x.options.map((o, j) => (j === i ? v : o)) }))} />
+          {pollMode === "none" ? (
+            <div className="st-opts" data-field="options">
+              {s.options.map((o, i) => (
+                <div className="st-opt-row" key={i}>
+                  <span>{String.fromCharCode(65 + i)}</span>
+                  <input type="text" maxLength={60} value={o} onChange={(e) => put("options", s.options.map((x, j) => (j === i ? e.target.value : x)))} placeholder={`Option ${i + 1}`} aria-label={`Option ${i + 1}`} />
+                  {s.options.length > 2 ? <button type="button" className="st-mini" aria-label="Remove option" onClick={() => put("options", s.options.filter((_, j) => j !== i))}><X size={16} strokeWidth={2} /></button> : null}
+                </div>
               ))}
-            </ul>
-          </>
-        ) : <div className={`st-cover${s.format === "text" || s.format === "poll" || s.format === "voice" ? " card" : ""}`}>
+              {s.options.length < 4 ? <button type="button" className="st-chip" onClick={() => put("options", [...s.options, ""])}>Add option</button> : null}
+              {err("options")}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="st-compose-row">
+        <button type="button" className="st-thumb" onClick={() => setPreview(true)} aria-label={s.format === "video" ? "Edit cover" : "Preview"}>
           {coverMedia ? (
-            <>
-              <video key={coverMedia.url} src={`${coverMedia.url}#t=${coverT.toFixed(2)}`} muted playsInline preload="auto"
-                style={{ objectFit: coverMedia.w / coverMedia.h >= 0.7 ? "contain" : "cover" }}
-                onLoadedData={(e) => { e.currentTarget.currentTime = coverT; }} />
-              <VideoOverlays overlays={s.layers.filter((l) => showsAt(l, coverAt))} time={coverAt} />
-            </>
+            <video key={coverMedia.url} src={`${coverMedia.url}#t=${coverT.toFixed(2)}`} muted playsInline preload="auto"
+              onLoadedData={(e) => { e.currentTarget.currentTime = coverT; }} />
           ) : firstPhoto ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={firstPhoto.url} alt="" />
           ) : (
-            <p>{words ? (hasMarks(words) ? <Marks segs={parseMarks(words)} /> : words) : s.format === "poll" ? s.question || "Your question" : "Your words show up here."}</p>
+            <p>{words || (s.format === "poll" ? s.question || "Your question" : "Your words")}</p>
           )}
-        </div>}
-        {s.format === "video" ? (
-          <label className="st-range">
-            <span>Cover at {fmtTime(s.coverAt)}</span>
-            <input type="range" min={0} max={Math.max(0, total - 0.1)} step={0.1} value={Math.min(s.coverAt, total)} onChange={(e) => put("coverAt", Number(e.target.value))} />
-          </label>
-        ) : null}
-      </aside>
-
-      <div className="st-post-main">
-        {canOffer ? (
-          <div className="st-seg wide" role="group" aria-label="Post as">
-            <button type="button" className={!offer ? "on" : ""} onClick={() => put("offer", { ...s.offer, on: false })}>Drop</button>
-            <button type="button" className={offer ? "on" : ""} onClick={() => put("offer", { ...s.offer, on: true })}>Affiliate offer</button>
-          </div>
-        ) : null}
-        {offer && s.format === "photo" && s.photos.length > 1 ? <small className="st-hint">Offers show the first photo.</small> : null}
-
-        {offer ? <div data-field="offer"><OfferPanel offer={s.offer} meta={offerMeta} onChange={(o) => put("offer", o)} />{err("offer")}</div> : null}
-
-        {topicNote && !offer ? <p className="st-hint">People searched “{topicNote}” and found nothing. This drop will come up for it.</p> : null}
-
-        {s.format === "voice" ? <div data-field="voice"><AudioPicker value={voiceFile} onChange={onVoiceFile} onError={onError} />{err("voice")}</div> : null}
-
-        {s.format === "poll" ? (
-          <div className="st-poll">
-            <label className="st-label" data-field="question">
-              <span>Question</span>
-              <input type="text" maxLength={140} value={s.question} onChange={(e) => put("question", e.target.value)} placeholder="Ask something" aria-invalid={issue?.field === "question" || undefined} />
-              {err("question")}
-            </label>
-            <PollPhotos mode={pollMode} pics={s.pollPics || []} names={s.options} issue={issue} onError={onError}
-              onMode={(m) => set((x) => ({ ...x, pollMode: m, options: m === "none" ? x.options : x.options.slice(0, 2) }))}
-              onPics={(p) => put("pollPics", p)}
-              onName={(i, v) => set((x) => ({ ...x, options: x.options.map((o, j) => (j === i ? v : o)) }))} />
-            {pollMode === "none" ? (
-              <div className="st-opts" data-field="options">
-                {s.options.map((o, i) => (
-                  <div className="st-opt-row" key={i}>
-                    <span>{String.fromCharCode(65 + i)}</span>
-                    <input type="text" maxLength={60} value={o} onChange={(e) => put("options", s.options.map((x, j) => (j === i ? e.target.value : x)))} placeholder={`Option ${i + 1}`} aria-label={`Option ${i + 1}`} />
-                    {s.options.length > 2 ? <button type="button" className="st-mini" aria-label="Remove option" onClick={() => put("options", s.options.filter((_, j) => j !== i))}><X size={16} strokeWidth={2} /></button> : null}
-                  </div>
-                ))}
-                {s.options.length < 4 ? <button type="button" className="st-chip" onClick={() => put("options", [...s.options, ""])}>Add option</button> : null}
-                {err("options")}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-
+          <span>{s.format === "video" ? "Edit cover" : "Preview"}</span>
+        </button>
         <div className="st-caption" data-field="text">
           <div className="st-marks">
             {picked ? (
@@ -180,38 +146,95 @@ export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoic
           {err("text")}
           {!picked && words ? <small className="st-hint">Select words to make them bold or italic.</small> : null}
         </div>
-
-        {!offer && (s.format === "video" || s.format === "photo") ? (
-          <div className="st-field st-field-wide" data-field="audience">
-            <b>Who is this for?</b>
-            <div className="st-seg wide" role="group" aria-label="Who is this for?">
-              <button type="button" className={s.audience === "all" ? "on" : ""} aria-pressed={s.audience === "all"}
-                onClick={() => set((x) => ({ ...x, audience: "all", mature: false }))}>Safe for everyone</button>
-              <button type="button" className={s.audience === "adult" ? "on" : ""} aria-pressed={s.audience === "adult"}
-                onClick={() => set((x) => ({ ...x, audience: "adult", mature: true, share: false }))}>18+ only</button>
-            </div>
-            {issue?.field === "audience" ? <p className="st-err" role="alert">{issue.msg}</p>
-              : <small className="st-hint">{s.audience === "adult" ? "Blurred until tapped, hidden from guests and Google, never sent to socials." : s.audience === "all" ? "Shown to everyone, including guests, Google and our socials." : "Anything explicit is 18+."}</small>}
-          </div>
-        ) : null}
-
-        {!offer ? (
-          <label className={`st-card-toggle${s.mature ? " off" : ""}`}>
-            <span className="ic" aria-hidden>{s.mature ? <Lock size={18} strokeWidth={2} /> : <Share2 size={18} strokeWidth={2} />}</span>
-            <span className="txt">
-              <b>Share to Anonixx socials</b>
-              <small>{s.mature ? "18+ stays on Anonixx." : "Instagram, Facebook and X, a few at a time."}</small>
-            </span>
-            <input type="checkbox" role="switch" checked={s.share && !s.mature} disabled={s.mature} onChange={(e) => put("share", e.target.checked)} />
-          </label>
-        ) : null}
-
-        <button type="button" className="st-summary" data-field="later" aria-haspopup="dialog" onClick={() => setSheet(true)}>
-          <span><b>More settings</b><small>{summary}</small></span>
-          <ChevronRight size={18} strokeWidth={2} aria-hidden />
-        </button>
-        {err("later")}
       </div>
+
+      {offer ? (
+        <ul className="st-check" aria-label="Before it runs">
+          {[
+            [!!s.offer.shop.trim(), "Shop named"],
+            [Number(s.offer.price) > 0, "Price shown"],
+            [/^https:\/\/[^\s/]+\.[^\s]+$/.test(s.offer.link.trim()), "Link added (tap Test link)"],
+            [!!words && words.length <= 120, "Short caption, under 120 characters"],
+          ].map(([ok, label]) => (
+            <li key={label as string} className={ok ? "ok" : ""}>{ok ? <Check aria-hidden /> : <Circle aria-hidden />}{label}</li>
+          ))}
+        </ul>
+      ) : null}
+      {offer && s.format === "photo" && s.photos.length > 1 ? <small className="st-hint">Offers show the first photo.</small> : null}
+
+      {offer ? <div data-field="offer"><OfferPanel offer={s.offer} meta={offerMeta} onChange={(o) => put("offer", o)} />{err("offer")}</div> : null}
+
+      {topicNote && !offer ? <p className="st-hint">People searched “{topicNote}” and found nothing. This drop will come up for it.</p> : null}
+
+      {!offer && (s.format === "video" || s.format === "photo") ? (
+        <div className="st-field st-field-wide" data-field="audience">
+          <b>Who is this for?</b>
+          <div className="st-seg wide" role="group" aria-label="Who is this for?">
+            <button type="button" className={s.audience === "all" ? "on" : ""} aria-pressed={s.audience === "all"}
+              onClick={() => set((x) => ({ ...x, audience: "all", mature: false }))}>Safe for everyone</button>
+            <button type="button" className={s.audience === "adult" ? "on" : ""} aria-pressed={s.audience === "adult"}
+              onClick={() => set((x) => ({ ...x, audience: "adult", mature: true, share: false }))}>18+ only</button>
+          </div>
+          {issue?.field === "audience" ? <p className="st-err" role="alert">{issue.msg}</p>
+            : <small className="st-hint">{s.audience === "adult" ? "Blurred until tapped, hidden from guests and Google, never sent to socials." : s.audience === "all" ? "Shown to everyone, including guests, Google and our socials." : "Anything explicit is 18+."}</small>}
+        </div>
+      ) : null}
+
+      {!offer ? (
+        <label className={`st-card-toggle${s.mature ? " off" : ""}`}>
+          <span className="ic" aria-hidden>{s.mature ? <Lock size={18} strokeWidth={2} /> : <Share2 size={18} strokeWidth={2} />}</span>
+          <span className="txt">
+            <b>Share to Anonixx socials</b>
+            <small>{s.mature ? "18+ stays on Anonixx." : "Instagram, Facebook and X, a few at a time."}</small>
+          </span>
+          <input type="checkbox" role="switch" checked={s.share && !s.mature} disabled={s.mature} onChange={(e) => put("share", e.target.checked)} />
+        </label>
+      ) : null}
+
+      <button type="button" className="st-summary" data-field="later" aria-haspopup="dialog" onClick={() => setSheet(true)}>
+        <span><b>More settings</b><small>{summary}</small></span>
+        <ChevronRight size={18} strokeWidth={2} aria-hidden />
+      </button>
+      {err("later")}
+
+      {preview ? (
+        <div className="st-sheet-back" onClick={() => setPreview(false)}>
+          <section className="st-sheet st-preview" role="dialog" aria-modal="true" aria-label={s.format === "video" ? "Cover" : "Preview"} onClick={(e) => e.stopPropagation()}>
+            <header>
+              <h3>{s.format === "video" ? "Cover" : "Preview"}</h3>
+              <button type="button" className="st-done-btn" onClick={() => setPreview(false)}>Done</button>
+            </header>
+            {offer ? (
+              <AdPreview ad={{
+                title: s.text, cta: offerCta(s.offer), media_url: coverMedia?.url || firstPhoto?.url || null,
+                media_type: coverMedia ? "video" : "image", price: s.offer.price ? Number(s.offer.price) : null, currency: s.offer.currency,
+              }} />
+            ) : (
+              <div className={`st-cover${s.format === "text" || s.format === "poll" || s.format === "voice" ? " card" : ""}`}>
+                {coverMedia ? (
+                  <>
+                    <video key={coverMedia.url} src={`${coverMedia.url}#t=${coverT.toFixed(2)}`} muted playsInline preload="auto"
+                      style={{ objectFit: coverMedia.w / coverMedia.h >= 0.7 ? "contain" : "cover" }}
+                      onLoadedData={(e) => { e.currentTarget.currentTime = coverT; }} />
+                    <VideoOverlays overlays={s.layers.filter((l) => showsAt(l, coverAt))} time={coverAt} />
+                  </>
+                ) : firstPhoto ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={firstPhoto.url} alt="" />
+                ) : (
+                  <p>{words ? (hasMarks(words) ? <Marks segs={parseMarks(words)} /> : words) : s.format === "poll" ? s.question || "Your question" : "Your words show up here."}</p>
+                )}
+              </div>
+            )}
+            {s.format === "video" ? (
+              <label className="st-range">
+                <span>Cover at {fmtTime(s.coverAt)}</span>
+                <input type="range" min={0} max={Math.max(0, total - 0.1)} step={0.1} value={Math.min(s.coverAt, total)} onChange={(e) => put("coverAt", Number(e.target.value))} />
+              </label>
+            ) : null}
+          </section>
+        </div>
+      ) : null}
 
       {sheet ? (
         <div className="st-sheet-back" onClick={() => setSheet(false)}>

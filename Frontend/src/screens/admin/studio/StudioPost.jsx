@@ -1,4 +1,5 @@
-/** Post step: what people see first (preview, caption, socials); everything else in a More settings sheet. */
+/** Post step: a small preview beside the caption (tap it for the cover or the full preview), then socials;
+ * everything else in a More settings sheet. Same as Web/components/admin/studio/PostStep.tsx. */
 import React, { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Slider from '@react-native-community/slider';
@@ -45,11 +46,13 @@ const Chip = ({ label, on, onPress, wide }) => (
   </TouchableOpacity>
 );
 
-const PREVIEW_W = rs(160);
-const PREVIEW_H = PREVIEW_W * (16 / 9);
+const THUMB_W = rs(100);
+const BIG_W = rs(240);
 
 // The drop as the feed will show it: the cover frame with its text, the first photo, or the card.
-function Preview({ st }) {
+function Preview({ st, w = BIG_W }) {
+  const h = w * (16 / 9);
+  const small = w < rs(160);
   const [frame, setFrame] = useState(null);
   const total = clipLength(st.clip);
   const coverAt = Math.min(st.coverAt, Math.max(0, total - 0.05));
@@ -70,18 +73,18 @@ function Preview({ st }) {
 
   const words = st.text.trim();
   return (
-    <View style={s.preview}>
+    <View style={[s.preview, { width: w, height: h }]}>
       {clipMedia ? (
         <>
           {frame ? <Image source={{ uri: frame }} style={StyleSheet.absoluteFill} resizeMode={clipMedia.w / clipMedia.h >= 0.7 ? 'contain' : 'cover'} /> : null}
-          {st.layers.filter((l) => showsAt(l, coverAt)).map((l) => <Overlay key={l.id} o={l} width={PREVIEW_W} height={PREVIEW_H} />)}
+          {st.layers.filter((l) => showsAt(l, coverAt)).map((l) => <Overlay key={l.id} o={l} width={w} height={h} />)}
         </>
       ) : photo ? (
         <Image source={{ uri: photo.url }} style={StyleSheet.absoluteFill} resizeMode="cover" />
       ) : (
-        <View style={s.face}>
-          <Text style={s.cardText} numberOfLines={12}>
-            {words || (st.format === 'poll' ? st.question.trim() || 'Your question' : 'Your words show up here.')}
+        <View style={[s.face, small && s.faceSmall]}>
+          <Text style={[s.cardText, small && s.cardSmall]} numberOfLines={small ? 9 : 12}>
+            {words || (st.format === 'poll' ? st.question.trim() || 'Your question' : small ? 'Your words' : 'Your words show up here.')}
           </Text>
         </View>
       )}
@@ -89,10 +92,8 @@ function Preview({ st }) {
   );
 }
 
-// An offer as the feed will show it, with what makes people tap.
-function OfferPreview({ st }) {
-  const clip = st.format === 'video' && st.clip ? mediaOf(st, st.clip.media) : null;
-  const photo = st.format === 'photo' ? st.media.find((m) => m.id === st.photos[0]) : null;
+// What makes people tap an offer.
+function OfferChecks({ st }) {
   const o = st.offer;
   const words = st.text.trim();
   const checks = [
@@ -102,25 +103,31 @@ function OfferPreview({ st }) {
     [!!words && words.length <= 120, 'Short caption, under 120 characters'],
   ];
   return (
-    <View style={s.offerPrev}>
-      <AdPreview ad={{
-        title: st.text, cta: offerCta(o), media_url: clip?.url || photo?.url || null, media_type: clip ? 'video' : 'image',
-        price: Number(o.price) > 0 ? Number(o.price) : null, currency: o.currency,
-      }} />
-      <View style={s.checks}>
-        {checks.map(([ok, label]) => (
-          <View key={label} style={s.check}>
-            {ok ? <Check size={16} color={T.primary} /> : <Circle size={16} color={T.textMuted} />}
-            <Text style={[s.checkText, ok && s.checkOk]}>{label}</Text>
-          </View>
-        ))}
-      </View>
+    <View style={s.checks}>
+      {checks.map(([ok, label]) => (
+        <View key={label} style={s.check}>
+          {ok ? <Check size={16} color={T.primary} /> : <Circle size={16} color={T.textMuted} />}
+          <Text style={[s.checkText, ok && s.checkOk]}>{label}</Text>
+        </View>
+      ))}
     </View>
+  );
+}
+
+function OfferAd({ st }) {
+  const clip = st.format === 'video' && st.clip ? mediaOf(st, st.clip.media) : null;
+  const photo = st.format === 'photo' ? st.media.find((m) => m.id === st.photos[0]) : null;
+  return (
+    <AdPreview ad={{
+      title: st.text, cta: offerCta(st.offer), media_url: clip?.url || photo?.url || null, media_type: clip ? 'video' : 'image',
+      price: Number(st.offer.price) > 0 ? Number(st.offer.price) : null, currency: st.offer.currency,
+    }} />
   );
 }
 
 export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPaid, canPay, bestTimes, issue }) {
   const [sheet, setSheet] = useState(false);
+  const [big, setBig] = useState(false);
   const put = (k, v) => set((x) => ({ ...x, [k]: v }));
   const pollMode = st.pollMode || 'none';
   const total = clipLength(st.clip);
@@ -142,25 +149,12 @@ export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPai
   return (
     <>
       <ScrollView contentContainerStyle={s.root} keyboardShouldPersistTaps="handled">
-        {offer ? <OfferPreview st={st} /> : <Preview st={st} />}
-        {st.format === 'video' ? (
-          <View style={s.cover}>
-            <Text style={s.hint}>Cover at {fmtTime(st.coverAt)}</Text>
-            <Slider minimumValue={0} maximumValue={Math.max(0.1, total - 0.1)} step={0.1} value={Math.min(st.coverAt, total)}
-              minimumTrackTintColor={T.primary} maximumTrackTintColor={T.borderStrong} thumbTintColor={T.primary}
-              onSlidingComplete={(v) => put('coverAt', v)} />
-          </View>
-        ) : null}
-
         {canOffer ? (
           <View style={s.seg}>
             <Chip label="Drop" on={!offer} onPress={() => put('offer', { ...st.offer, on: false })} wide />
             <Chip label="Affiliate offer" on={offer} onPress={() => { put('offer', { ...st.offer, on: true }); onPaid(0); }} wide />
           </View>
         ) : null}
-        {offer && st.format === 'photo' && st.photos.length > 1 ? <Text style={s.hint}>Offers show the first photo.</Text> : null}
-        {offer ? <View><StudioOffer offer={st.offer} meta={offerMeta} onChange={(o) => put('offer', o)} /><Err issue={issue} field="offer" /></View> : null}
-
         {st.format === 'poll' ? (
           <View style={s.block}>
             <Text style={s.label}>Question</Text>
@@ -191,20 +185,31 @@ export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPai
           </View>
         ) : null}
 
-        <View style={s.block}>
-          <Text style={s.label}>{st.format === 'poll' ? 'A line under it (optional)' : 'Caption'}</Text>
-          <TextInput
-            style={[s.input, s.caption, issue?.field === 'text' && s.inputBad]}
-            value={st.text}
-            onChangeText={(v) => put('text', v)}
-            maxLength={MAX_TEXT}
-            multiline
-            placeholder={st.format === 'text' ? "Say what people can't say out loud…" : st.format === 'poll' ? 'Say why it matters' : 'Write a caption…'}
-            placeholderTextColor={T.textMuted}
-          />
-          <Err issue={issue} field="text" />
-          <Text style={[s.count, MAX_TEXT - st.text.length <= 20 && { color: T.warn }]}>{MAX_TEXT - st.text.length} left</Text>
+        <View style={s.composeRow}>
+          <TouchableOpacity onPress={() => setBig(true)} activeOpacity={0.8} accessibilityRole="button"
+            accessibilityLabel={st.format === 'video' ? 'Edit cover' : 'Preview'}>
+            <Preview st={st} w={THUMB_W} />
+            <View style={s.thumbTag} pointerEvents="none"><Text style={s.thumbTagText}>{st.format === 'video' ? 'Edit cover' : 'Preview'}</Text></View>
+          </TouchableOpacity>
+          <View style={[s.block, { flex: 1 }]}>
+            <Text style={s.label}>{st.format === 'poll' ? 'A line under it (optional)' : 'Caption'}</Text>
+            <TextInput
+              style={[s.input, s.caption, issue?.field === 'text' && s.inputBad]}
+              value={st.text}
+              onChangeText={(v) => put('text', v)}
+              maxLength={MAX_TEXT}
+              multiline
+              placeholder={st.format === 'text' ? "Say what people can't say out loud…" : st.format === 'poll' ? 'Say why it matters' : 'Write a caption…'}
+              placeholderTextColor={T.textMuted}
+            />
+            <Err issue={issue} field="text" />
+            <Text style={[s.count, MAX_TEXT - st.text.length <= 20 && { color: T.warn }]}>{MAX_TEXT - st.text.length} left</Text>
+          </View>
         </View>
+
+        {offer ? <OfferChecks st={st} /> : null}
+        {offer && st.format === 'photo' && st.photos.length > 1 ? <Text style={s.hint}>Offers show the first photo.</Text> : null}
+        {offer ? <View><StudioOffer offer={st.offer} meta={offerMeta} onChange={(o) => put('offer', o)} /><Err issue={issue} field="offer" /></View> : null}
 
         {!offer && (st.format === 'video' || st.format === 'photo') ? (
           <View style={s.block}>
@@ -240,6 +245,28 @@ export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPai
         </TouchableOpacity>
         <Err issue={issue} field="later" />
       </ScrollView>
+
+      <Modal visible={big} transparent animationType="slide" onRequestClose={() => setBig(false)}>
+        <Pressable style={s.sheetBack} onPress={() => setBig(false)} accessibilityLabel="Close preview" />
+        <View style={s.sheet}>
+          <View style={s.grip} />
+          <View style={s.sheetHead}>
+            <Text style={s.sheetTitle}>{st.format === 'video' ? 'Cover' : 'Preview'}</Text>
+            <TouchableOpacity onPress={() => setBig(false)} hitSlop={HIT_SLOP}><Text style={s.doneText}>Done</Text></TouchableOpacity>
+          </View>
+          <ScrollView contentContainerStyle={s.sheetBody}>
+            {offer ? <OfferAd st={st} /> : <Preview st={st} />}
+            {st.format === 'video' ? (
+              <View style={s.cover}>
+                <Text style={s.hint}>Cover at {fmtTime(st.coverAt)}</Text>
+                <Slider minimumValue={0} maximumValue={Math.max(0.1, total - 0.1)} step={0.1} value={Math.min(st.coverAt, total)}
+                  minimumTrackTintColor={T.primary} maximumTrackTintColor={T.borderStrong} thumbTintColor={T.primary}
+                  onSlidingComplete={(v) => put('coverAt', v)} />
+              </View>
+            ) : null}
+          </ScrollView>
+        </View>
+      </Modal>
 
       <Modal visible={sheet} transparent animationType="slide" onRequestClose={() => setSheet(false)}>
         <Pressable style={s.sheetBack} onPress={() => setSheet(false)} accessibilityLabel="Close settings" />
@@ -311,7 +338,9 @@ export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPai
 const s = StyleSheet.create({
   root: { padding: SPACING.md, gap: SPACING.md, paddingBottom: rs(120) },
   cover: { gap: 2 },
-  offerPrev: { gap: SPACING.sm },
+  composeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },
+  thumbTag: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 14, paddingBottom: 6, borderBottomLeftRadius: RADIUS.lg, borderBottomRightRadius: RADIUS.lg, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center' },
+  thumbTagText: { color: '#fff', fontSize: rf(12), fontFamily: 'DMSans-Bold' },
   checks: { gap: 6 },
   check: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   checkText: { color: T.textSecondary, fontSize: rf(13) },
@@ -331,12 +360,14 @@ const s = StyleSheet.create({
   sheetTitle: { color: T.text, fontSize: rf(22), fontFamily: 'Fraunces-SemiBoldItalic' },
   doneText: { color: T.primary, fontSize: rf(15), fontFamily: 'DMSans-Bold', paddingVertical: SPACING.xs },
   sheetBody: { padding: SPACING.md, gap: SPACING.md, paddingBottom: rs(40) },
-  preview: { alignSelf: 'center', width: PREVIEW_W, height: PREVIEW_H, borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: '#000' },
+  preview: { alignSelf: 'center', borderRadius: RADIUS.lg, overflow: 'hidden', backgroundColor: '#000' },
   face: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.md, backgroundColor: '#1a0c12' },
+  faceSmall: { padding: 8, alignItems: 'flex-start', justifyContent: 'flex-start' },
+  cardSmall: { fontSize: rf(11), lineHeight: rf(15), textAlign: 'left' },
   cardText: { color: '#F6E6EC', fontFamily: 'Fraunces-SemiBoldItalic', fontSize: rf(16), lineHeight: rf(22), textAlign: 'center' },
   card: { padding: SPACING.md, borderRadius: RADIUS.lg, backgroundColor: T.surface, borderWidth: 1, borderColor: T.border, gap: SPACING.sm },
   input: { color: T.text, fontSize: rf(15), padding: SPACING.sm, borderRadius: RADIUS.md, backgroundColor: T.surfaceAlt, borderWidth: 1, borderColor: T.border },
-  caption: { minHeight: rs(120), textAlignVertical: 'top' },
+  caption: { minHeight: rs(150), textAlignVertical: 'top' },
   count: { alignSelf: 'flex-end', color: T.textSecondary, fontSize: rf(12) },
   label: { color: T.text, fontSize: rf(14), fontFamily: 'DMSans-Bold' },
   hint: { color: T.textSecondary, fontSize: rf(12), lineHeight: rf(17) },

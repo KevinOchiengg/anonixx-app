@@ -134,14 +134,21 @@
 .st-photo.add { display: grid; place-items: center; color: var(--muted); border: 1.5px dashed rgba(255, 255, 255, 0.18); }
 
 /* post */
-.st-post { display: flex; flex-direction: column; align-items: center; gap: 20px; }
-.st-post-side { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; max-width: 260px; }
-.st-post-side .st-range { width: 100%; }
+.st-compose { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 640px; margin: 0 auto; }
+.st-compose-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; align-items: start; }
+.st-thumb { position: relative; width: 104px; aspect-ratio: 9 / 16; padding: 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: radial-gradient(120% 80% at 30% 20%, #2a0f18, #0b0f18); cursor: pointer; }
+.st-thumb video, .st-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.st-thumb p { margin: 0; padding: 10px 8px 28px; font-family: var(--font-serif, serif); font-style: italic; font-size: 11px; line-height: 1.3; color: #f6e6ec; text-align: left; display: -webkit-box; -webkit-line-clamp: 9; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.st-thumb span { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 4px 6px; background: linear-gradient(to top, rgba(0, 0, 0, 0.75), transparent); color: #fff; font-size: 12px; font-weight: 700; text-align: center; }
+.st-thumb:hover, .st-thumb:focus-visible { border-color: rgba(255, 99, 74, 0.55); outline: none; }
+.st-compose-row .st-caption textarea { min-height: 150px; }
+.st-preview .st-cover { width: min(260px, 70vw); margin: 0 auto; }
+.st-preview .st-range { width: min(260px, 70vw); margin: 0 auto; }
+@media (min-width: 861px) { .st-compose-row { grid-template-columns: 128px minmax(0, 1fr); } .st-thumb { width: 128px; } .st-compose-row .st-caption textarea { min-height: 190px; } }
 .st-cover { position: relative; width: 100%; aspect-ratio: 9 / 16; border-radius: 18px; overflow: hidden; background: #000; container-type: size; }
 .st-cover video, .st-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .st-cover.card { display: grid; place-items: center; padding: 22px; background: radial-gradient(120% 80% at 30% 20%, #2a0f18, #0b0f18); }
 .st-cover.card p { margin: 0; font-family: var(--font-serif, serif); font-style: italic; font-size: 19px; line-height: 1.35; color: #f6e6ec; white-space: pre-wrap; overflow-wrap: anywhere; }
-.st-post-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; width: 100%; max-width: 640px; }
 .st-caption { display: flex; flex-direction: column; gap: 6px; }
 .st-marks { display: flex; align-items: center; gap: 6px; }
 .st-marks button { width: 32px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-alt); color: var(--fg); font: inherit; cursor: pointer; }
@@ -195,7 +202,6 @@
   .st-stage-wrap { justify-content: center; }
   .st-stage { width: min(300px, 66vw); }
   .st-rail button { width: 58px; }
-  .st-post-side { max-width: 200px; }
   .st-top .st-btn { padding: 0 12px; }
 }
 
@@ -250,8 +256,9 @@
 .st-sheet h3 { margin: 0; font-family: var(--font-serif), Georgia, serif; font-style: italic; font-weight: 600; font-size: 22px; }
 .st-sheet .st-field { align-items: stretch; }
 .st-done-btn { border: 0; background: none; color: var(--rose); font: inherit; font-size: 15px; font-weight: 800; min-height: 44px; padding: 0 4px; cursor: pointer; }
-.st-postbar { position: sticky; bottom: 0; z-index: 15; display: flex; justify-content: center; padding: 14px 0 18px; background: linear-gradient(to top, var(--bg) 70%, transparent); }
+.st-postbar { align-self: stretch; position: sticky; bottom: 0; z-index: 15; display: flex; justify-content: center; padding: 14px 0 18px; background: linear-gradient(to top, var(--bg) 70%, transparent); }
 .st-postbar .st-btn { width: min(640px, 100%); min-height: 54px; font-size: 17px; }
 @media (min-width: 861px) { .st-sheet-back { align-items: center; } .st-sheet { border-radius: 24px; border-bottom: 1px solid var(--line); } }
 @media (max-width: 480px) { .st-tiles { gap: 8px; } .st-tiles button { height: 76px; font-size: 12px; } }
 .st-toggles:empty { display: none; }
+.st-compose .st-check { margin: 0; }
