@@ -85,7 +85,8 @@ class XPublisher:
         data = self._json(res)
         if res.status_code >= 300 or not (data.get("data") or {}).get("id"):
             raise RuntimeError(f"X post failed [{res.status_code}]: {data.get('detail') or data}")
-        return {"post_id": data["data"]["id"], "status": "posted"}
+        post_id = data["data"]["id"]
+        return {"post_id": post_id, "url": f"https://x.com/i/status/{post_id}", "status": "posted"}
 
     @staticmethod
     def _json(res: httpx.Response) -> dict:

@@ -1,13 +1,18 @@
 """Social publishing queue: list, stats and manual trigger (admin), plus which platforms are set up."""
 
+import asyncio
+import logging
 from datetime import datetime, timezone
-from typing import Optional
+from typing import List, Literal, Optional
 
 from bson import ObjectId
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 
 from app.database import get_database
-from app.dependencies import get_current_user_id, require_admin
+from app.dependencies import get_current_user_id, require_admin, require_super_admin
+from app.utils.content_mode import socials_safe
+from app.services.share_file import shareable
 from app.tasks.publisher_worker import publisher_worker
 from app.services.tiktok_publisher    import tiktok_publisher
 from app.services.facebook_publisher  import facebook_publisher
@@ -16,6 +21,7 @@ from app.services.x_publisher         import x_publisher
 
 from app.dependencies import require_scope
 router = APIRouter(prefix="/publisher", tags=["publisher"])
+log = logging.getLogger(__name__)
 
 
 def _now() -> datetime:
@@ -108,3 +114,150 @@ async def publisher_health(_= Depends(get_current_user_id)):
         "instagram": instagram_publisher.is_configured(),
         "x":         x_publisher.is_configured(),
     }
+
+
+# ── Super admin: post one drop to our pages now ───────────────────
+PAGES = (("instagram", "Instagram", instagram_publisher), ("facebook", "Facebook", facebook_publisher),
+         ("tiktok", "TikTok", tiktok_publisher), ("x", "X", x_publisher))
+
+
+_running: set = set()
+
+
+class PagesPostBody(BaseModel):
+    platforms: List[Literal["instagram", "facebook", "tiktok", "x"]] = Field(min_length=1)
+    caption: str = Field("", max_length=2000)
+
+
+async def _drop_for_pages(db, drop_id: str) -> dict:
+    try:
+        drop = await db["drops"].find_one({"_id": ObjectId(drop_id)})
+    except Exception:
+        drop = None
+    if not drop:
+        raise HTTPException(404, "Drop not found.")
+    return drop
+
+
+def _blocked(drop: dict) -> Optional[str]:
+    """Why a drop can't go to our pages, or None. Members' photos, videos and voices need their OK."""
+    if drop.get("moderation_status") == "hidden":
+        return "This drop is under review."
+    if not socials_safe(drop):
+        return "Link up and 18+ drops stay on Anonixx."
+    if drop.get("paywall"):
+        return "Paid drops stay on Anonixx."
+    own = drop.get("is_admin_drop") or drop.get("publisher_opt_in")
+    if not own and (drop.get("media_type") or "text") != "text":
+        return "A member's photo, video or voice goes out only when they share it."
+    return None
+
+
+async def _card(db, drop: dict) -> Optional[str]:
+    if drop.get("card_image_url"):
+        return drop["card_image_url"]
+    try:
+        from app.services.card_generator import generate_teaser_card, upload_teaser_card
+        url = upload_teaser_card(await generate_teaser_card(drop), str(drop["_id"]))
+    except Exception:
+        log.exception("Teaser card failed for drop %s", drop["_id"])
+        return None
+    if url:
+        await db["drops"].update_one({"_id": drop["_id"]}, {"$set": {"card_image_url": url}})
+    return url
+
+
+def _job_out(job: Optional[dict]) -> Optional[dict]:
+    if not job:
+        return None
+    return {
+        "id": str(job["_id"]),
+        "status": job.get("status"),
+        "error": job.get("error"),
+        "only": job.get("only") or [],
+        "platforms": {p: {k: r.get(k) for k in ("status", "url", "error", "reason")} for p, r in (job.get("platforms") or {}).items()},
+    }
+
+
+@router.get("/drops/{drop_id}")
+async def pages_status(drop_id: str, db=Depends(get_database), _=Depends(require_super_admin)):
+    """What posting this drop to our pages would look like, and where it already went."""
+    drop = await _drop_for_pages(db, drop_id)
+    blocked = _blocked(drop)
+    media = (drop.get("media_type") or "text").lower()
+    if media in ("video", "image") and not shareable(drop):
+        media = "text"
+    preview = drop.get("cover_url") or drop.get("image_url") or (drop.get("images") or [None])[0]
+    if media not in ("video", "image") or not shareable(drop) or not preview:
+        preview = await _card(db, drop) if not blocked else drop.get("card_image_url")
+
+    history = await db["publisher_queue"].find(
+        {"drop_id": drop_id, "platforms": {"$exists": True}}, {"platforms": 1, "processed_at": 1},
+    ).sort("processed_at", -1).to_list(50)
+    last: dict = {}
+    for row in history:
+        for p, r in (row.get("platforms") or {}).items():
+            if r.get("status") == "posted" and p not in last:
+                when = row.get("processed_at")
+                last[p] = {"at": when.isoformat() if isinstance(when, datetime) else when, "url": r.get("url")}
+
+    job = await db["publisher_queue"].find_one(
+        {"drop_id": drop_id, "manual": True}, sort=[("submitted_at", -1)],
+    )
+    return {
+        "blocked": blocked,
+        "media": media,
+        "preview_url": preview,
+        "caption": drop.get("social_caption") or drop.get("confession") or "",
+        "instagram_left": await instagram_publisher.posts_left(),
+        "pages": [{"id": pid, "label": label, "ready": pub.is_configured(), "last": last.get(pid)} for pid, label, pub in PAGES],
+        "job": _job_out(job) if job and job.get("status") in ("queued", "processing") else None,
+    }
+
+
+@router.post("/drops/{drop_id}")
+async def pages_post(drop_id: str, body: PagesPostBody, db=Depends(get_database), admin_id: str = Depends(require_super_admin)):
+    """Post a drop to the chosen pages now. Returns the job to follow."""
+    drop = await _drop_for_pages(db, drop_id)
+    blocked = _blocked(drop)
+    if blocked:
+        raise HTTPException(400, blocked)
+    ready = {pid for pid, _, pub in PAGES if pub.is_configured()}
+    platforms = [p for p in dict.fromkeys(body.platforms) if p in ready]
+    if not platforms:
+        raise HTTPException(400, "Those pages aren't connected.")
+    busy = await db["publisher_queue"].find_one({"drop_id": drop_id, "manual": True, "status": {"$in": ["queued", "processing"]}})
+    if busy:
+        return {"job": _job_out(busy)}
+
+    entry = {
+        "_id": ObjectId(),
+        "drop_id": drop_id,
+        "sender_id": admin_id,
+        "theme": drop.get("theme"),
+        "media_type": drop.get("media_type"),
+        "confession": body.caption.strip() or drop.get("social_caption") or drop.get("confession") or "",
+        "media_url": drop.get("media_download_url") or drop.get("media_url"),
+        "teaser_image_url": await _card(db, drop),
+        "submitted_at": _now(),
+        "status": "queued",
+        "retry_count": 0,
+        "manual": True,
+        "only": platforms,
+    }
+    await db["publisher_queue"].insert_one(entry)
+    task = asyncio.create_task(publisher_worker._process_entry(dict(entry)), name=f"pub_manual_{entry['_id']}")
+    _running.add(task)
+    task.add_done_callback(_running.discard)
+    return {"job": _job_out(entry)}
+
+
+@router.get("/jobs/{job_id}")
+async def pages_job(job_id: str, db=Depends(get_database), _=Depends(require_super_admin)):
+    try:
+        job = await db["publisher_queue"].find_one({"_id": ObjectId(job_id), "manual": True})
+    except Exception:
+        job = None
+    if not job:
+        raise HTTPException(404, "Not found.")
+    return {"job": _job_out(job)}

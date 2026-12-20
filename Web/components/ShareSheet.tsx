@@ -1,15 +1,17 @@
 "use client";
 // WhatsApp first: where most shares go. Every link is tagged and carries the sharer's invite code.
 import { useEffect, useState } from "react";
-import { Film, ImageIcon, Link2, Share2 } from "lucide-react";
+import { Film, ImageIcon, Instagram, Link2, Share2 } from "lucide-react";
 import { TelegramLogo, WhatsAppLogo, XLogo } from "./BrandLogos";
 import Sheet from "./Sheet";
+import PagesSheet from "./PagesSheet";
 import { api } from "@/lib/api";
 import { dropShareUrl, myInviteCode, shareTarget, type ShareMedium } from "@/lib/shareLink";
 
-export default function ShareSheet({ dropId, uid, video, file, caption, onClose, onCopied }: {
-  dropId: string; uid?: string; video?: boolean; file?: "video" | "photo"; caption?: string; onClose: () => void; onCopied: (note?: string) => void;
+export default function ShareSheet({ dropId, uid, video, file, caption, pages, onClose, onCopied }: {
+  dropId: string; uid?: string; video?: boolean; file?: "video" | "photo"; caption?: string; pages?: boolean; onClose: () => void; onCopied: (note?: string) => void;
 }) {
+  const [toPages, setToPages] = useState(false);
   const [making, setMaking] = useState(false);
   const [videoError, setVideoError] = useState("");
   const [code, setCode] = useState<string | null>(null);
@@ -81,9 +83,16 @@ export default function ShareSheet({ dropId, uid, video, file, caption, onClose,
     }
   }
 
+  if (toPages) return <PagesSheet dropId={dropId} onClose={onClose} />;
+
   return (
     <Sheet title="Share" onClose={onClose} closeX>
       <div className="post-menu">
+        {pages ? (
+          <button type="button" className="opt-row" onClick={() => setToPages(true)}>
+            <span className="pm-ic pm-pages"><Instagram aria-hidden /></span>Post to our pages
+          </button>
+        ) : null}
         {video || file ? (
           <button type="button" className="opt-row" onClick={shareVideo} disabled={making}>
             <span className="pm-ic">{file === "photo" ? <ImageIcon aria-hidden /> : <Film aria-hidden />}</span>

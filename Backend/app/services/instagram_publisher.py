@@ -184,7 +184,37 @@ class InstagramPublisher:
                 f"Instagram media_publish failed: "
                 f"({err.get('code')}) {err.get('message', data)}"
             )
-        return {"post_id": data.get("id"), "status": "posted"}
+        media_id = data.get("id")
+        return {"post_id": media_id, "url": await self._permalink(media_id), "status": "posted"}
+
+    async def _permalink(self, media_id: str | None) -> str | None:
+        if not media_id:
+            return None
+        try:
+            async with httpx.AsyncClient(timeout=self._timeout) as client:
+                res = await client.get(
+                    f"{GRAPH_API_BASE}/{media_id}",
+                    params={"fields": "permalink", "access_token": self._token},
+                )
+            return res.json().get("permalink")
+        except Exception:
+            return None
+
+    async def posts_left(self) -> int | None:
+        """Posts the account can still publish in the rolling 24 hours (Instagram's own cap)."""
+        if not self.is_configured():
+            return None
+        try:
+            async with httpx.AsyncClient(timeout=self._timeout) as client:
+                res = await client.get(
+                    f"{GRAPH_API_BASE}/{self._ig_id}/content_publishing_limit",
+                    params={"fields": "config,quota_usage", "access_token": self._token},
+                )
+            row = (res.json().get("data") or [{}])[0]
+            total = (row.get("config") or {}).get("quota_total")
+            return None if total is None else max(0, total - (row.get("quota_usage") or 0))
+        except Exception:
+            return None
 
 
 # ── Singleton ────────────────────────────────────────────────────

@@ -107,8 +107,7 @@ class FacebookPublisher:
         return self._parse(res, "video post")
 
     # ── Internal ──────────────────────────────────────────────────
-    @staticmethod
-    def _parse(res: httpx.Response, context: str) -> dict:
+    def _parse(self, res: httpx.Response, context: str) -> dict:
         data = res.json()
         if res.status_code not in (200, 201) or "error" in data:
             err = data.get("error", {})
@@ -116,9 +115,13 @@ class FacebookPublisher:
                 f"Facebook {context} failed [{res.status_code}]: "
                 f"({err.get('code')}) {err.get('message', data)}"
             )
-        # Graph API returns { "id": "page_id_post_id" } for feed/photos
-        # and { "id": "video_id" } for videos
-        return {"post_id": data.get("id"), "status": "posted"}
+        # feed: {"id": "page_post"}; photos: {"id": photo, "post_id": "page_post"}; videos: {"id": video}
+        post_id = data.get("id")
+        if context == "video post":
+            url = f"https://www.facebook.com/{self._page_id}/videos/{post_id}"
+        else:
+            url = f"https://www.facebook.com/{data.get('post_id') or post_id}"
+        return {"post_id": post_id, "url": url, "status": "posted"}
 
 
 # ── Singleton ────────────────────────────────────────────────────

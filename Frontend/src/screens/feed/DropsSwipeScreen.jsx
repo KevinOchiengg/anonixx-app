@@ -34,6 +34,7 @@ import HeadsUp from '../../components/feed/HeadsUp';
 import { useToast } from '../../components/ui/Toast';
 import ReportSheet from '../../components/feed/ReportSheet';
 import PostMenuSheet from '../../components/feed/PostMenuSheet';
+import AdminShareSheet from '../../components/feed/AdminShareSheet';
 import MediaMark from '../../components/feed/MediaMark';
 import { ActionBtn, AnimatedActionBtn, RAIL_TINTS, RailIcon, fadeRail, railOpacity } from '../../components/feed/RailButtons';
 import { useLiveCount } from '../../utils/liveCount';
@@ -1762,14 +1763,10 @@ export default function DropsSwipeScreen({ navigation, route }) {
     navigation.navigate('AuthNav', { screen: 'Login' });
   }, [showToast, navigation]);
   const isSuper = useIsSuperAdmin();
+  const [adminShare, setAdminShare] = useState(null);
   const handleShare = useCallback((post) => {
     if (!isAuthenticated) { askToSignIn(); return; }
-    if (isSuper && post.social_share) {
-      const video = post.media_type === 'video';
-      confirm({ title: video ? 'Share as video?' : 'Share as photos?', message: 'With the caption and anonixx.com on it.', confirmLabel: video ? 'Share as video' : 'Share as photos', cancelLabel: 'Just the link', icon: 'info' })
-        .then((yes) => (yes ? shareDropFile(post, showToast) : sharePost(post)));
-      return;
-    }
+    if (isSuper) { setAdminShare(post); return; }
     if (post.media_type === 'voice' && post.audio_url) {
       confirm({ title: 'Share as video?', message: 'Ready for TikTok, Instagram or Status.', confirmLabel: 'Share as video', cancelLabel: 'Just the link', icon: 'info' })
         .then((video) => (video ? shareVoiceVideo(post, showToast) : sharePost(post)));
@@ -2230,6 +2227,13 @@ export default function DropsSwipeScreen({ navigation, route }) {
         }}
       />
 
+      <AdminShareSheet
+        post={adminShare}
+        onClose={() => setAdminShare(null)}
+        onShareFile={(p) => shareDropFile(p, showToast)}
+        onShareVoice={(p) => shareVoiceVideo(p, showToast)}
+        onShareLink={sharePost}
+      />
       <PostMenuSheet
         menu={postMenu}
         saved={postMenu ? saveMap[postMenu.post.id] || false : false}

@@ -1,7 +1,8 @@
 """Publishes queued drops to TikTok, Facebook, Instagram and X at the same time.
 Videos go to Facebook and Instagram as Reels (the watermarked share file), voice drops as
 their audiogram; text drops post the teaser card. X posts the card, TikTok the real media.
-Instagram gets at most one post per INSTAGRAM_POST_GAP_MINUTES.
+Instagram gets at most one post per INSTAGRAM_POST_GAP_MINUTES. A super admin's manual post
+("manual": True) keeps its caption, goes only to the pages in "only", skips the spacing and isn't retried.
 Queue status: posted | partial | failed (retried) | failed_permanent."""
 
 import asyncio
@@ -141,7 +142,7 @@ class PublisherWorker:
             from app.utils.auto_caption import fill, is_on
             if await is_on(db):
                 drop["confession"] = await fill(db, drop)
-        if drop.get("confession"):
+        if drop.get("confession") and not entry.get("manual"):
             entry["confession"] = drop["confession"]
 
         try:
@@ -179,7 +180,7 @@ class PublisherWorker:
 
         except Exception as exc:
             retry_count  = entry.get("retry_count", 0) + 1
-            exhausted    = retry_count >= MAX_RETRIES
+            exhausted    = entry.get("manual") or retry_count >= MAX_RETRIES
             delay        = RETRY_DELAYS[min(retry_count - 1, len(RETRY_DELAYS) - 1)]
             next_retry   = None if exhausted else _now() + timedelta(seconds=delay)
             final_status = "failed_permanent" if exhausted else "failed"
@@ -230,21 +231,25 @@ class PublisherWorker:
         elif media_type != "video":
             meta_card = teaser_url
 
-        # Build coroutines for each configured platform.
+        # Build coroutines for each configured platform (only the chosen ones for a manual post).
         coros: dict[str, object] = {}
+        only = set(entry.get("only") or ["tiktok", "facebook", "instagram", "x"])
 
-        if tiktok_publisher.is_configured():
+        if "tiktok" in only and tiktok_publisher.is_configured():
             coros["tiktok"] = self._call_tiktok(media_type, confession, media_url)
 
-        if facebook_publisher.is_configured():
+        if "facebook" in only and facebook_publisher.is_configured():
             coros["facebook"] = self._call_facebook(
                 meta_type, confession, meta_url, meta_card, drop_id=drop_id,
             )
 
-        if instagram_publisher.is_configured():
-            coros["instagram"] = self._call_instagram_spaced(db, meta_type, confession, meta_url, meta_card)
+        if "instagram" in only and instagram_publisher.is_configured():
+            coros["instagram"] = (
+                self._call_instagram(meta_type, confession, meta_url, meta_card) if entry.get("manual")
+                else self._call_instagram_spaced(db, meta_type, confession, meta_url, meta_card)
+            )
 
-        if x_publisher.is_configured():
+        if "x" in only and x_publisher.is_configured():
             coros["x"] = self._call_x(media_type, confession, media_url, teaser_url, entry.get("drop_id"))
 
         if not coros:
