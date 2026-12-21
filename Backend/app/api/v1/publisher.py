@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.database import get_database
 from app.dependencies import get_current_user_id, require_admin, require_super_admin
-from app.utils.content_mode import socials_safe
+from app.utils.content_mode import REVIEW_ADULT, REVIEW_SAFE, needs_media_review
 from app.services.share_file import shareable
 from app.tasks.publisher_worker import publisher_worker
 from app.services.tiktok_publisher    import tiktok_publisher
@@ -140,16 +140,19 @@ async def _drop_for_pages(db, drop_id: str) -> dict:
 
 
 def _blocked(drop: dict) -> Optional[str]:
-    """Why a drop can't go to our pages, or None. Members' photos, videos and voices need their OK."""
+    """Why a drop can't go to our pages, or None. Members' photos, videos and voices need their OK.
+    18+ isn't a block here: the super admin is warned and decides."""
     if drop.get("moderation_status") == "hidden":
         return "This drop is under review."
-    if not socials_safe(drop):
-        return "Link up and 18+ drops stay on Anonixx."
+    if drop.get("kind") == "hookup":
+        return "Link up drops stay on Anonixx."
     if drop.get("paywall"):
         return "Paid drops stay on Anonixx."
     own = drop.get("is_admin_drop") or drop.get("publisher_opt_in")
     if not own and (drop.get("media_type") or "text") != "text":
         return "A member's photo, video or voice goes out only when they share it."
+    if needs_media_review(drop) and drop.get("media_review") not in (REVIEW_SAFE, REVIEW_ADULT):
+        return "Check this photo or video in the review queue first."
     return None
 
 
@@ -185,10 +188,10 @@ async def pages_status(drop_id: str, db=Depends(get_database), _=Depends(require
     drop = await _drop_for_pages(db, drop_id)
     blocked = _blocked(drop)
     media = (drop.get("media_type") or "text").lower()
-    if media in ("video", "image") and not shareable(drop):
+    if media in ("video", "image") and not shareable(drop, mature_ok=True):
         media = "text"
     preview = drop.get("cover_url") or drop.get("image_url") or (drop.get("images") or [None])[0]
-    if media not in ("video", "image") or not shareable(drop) or not preview:
+    if media not in ("video", "image") or not preview:
         preview = await _card(db, drop) if not blocked else drop.get("card_image_url")
 
     history = await db["publisher_queue"].find(
@@ -206,6 +209,7 @@ async def pages_status(drop_id: str, db=Depends(get_database), _=Depends(require
     )
     return {
         "blocked": blocked,
+        "warning": None if blocked or drop.get("sensitivity") != "mature" else "18+ drop. Make sure it fits Instagram and Facebook rules.",
         "media": media,
         "preview_url": preview,
         "caption": drop.get("social_caption") or drop.get("confession") or "",

@@ -13,7 +13,7 @@ from bson import ObjectId
 from app.services.audiogram import ASSETS, _EMOJI, _esc
 from app.utils import r2_storage
 from app.utils.audio_extract import _ffmpeg, heavy_slot
-from app.utils.content_mode import REVIEW_SAFE, needs_media_review, socials_safe
+from app.utils.content_mode import REVIEW_ADULT, REVIEW_SAFE, needs_media_review, socials_safe
 
 log = logging.getLogger(__name__)
 
@@ -26,13 +26,17 @@ PHOTO = (1080, 44, 34)
 _jobs: dict[str, asyncio.Task] = {}
 
 
-def shareable(drop: dict) -> bool:
-    """Official drops and drops whose poster agreed to socials; never 18+, link ups, paid or unchecked media."""
+def shareable(drop: dict, mature_ok: bool = False) -> bool:
+    """Official drops and drops whose poster agreed to socials; never link ups, paid or unchecked media.
+    18+ only when `mature_ok` (the super admin posting by hand)."""
     if drop.get("media_type") not in ("video", "image") or not (drop.get("media_url") or drop.get("images")):
         return False
-    if not (drop.get("is_admin_drop") or drop.get("publisher_opt_in")) or not socials_safe(drop) or drop.get("paywall"):
+    if not (drop.get("is_admin_drop") or drop.get("publisher_opt_in")) or drop.get("paywall"):
         return False
-    return not needs_media_review(drop) or drop.get("media_review") == REVIEW_SAFE
+    if drop.get("kind") == "hookup" or (not mature_ok and not socials_safe(drop)):
+        return False
+    cleared = (REVIEW_SAFE, REVIEW_ADULT) if mature_ok else (REVIEW_SAFE,)
+    return not needs_media_review(drop) or drop.get("media_review") in cleared
 
 
 def _caption(text: Optional[str]) -> str:
@@ -116,10 +120,10 @@ async def _make(db, drop: dict) -> Optional[list[str]]:
         shutil.rmtree(work, ignore_errors=True)
 
 
-async def ensure_share_files(db, drop_id: str) -> Optional[tuple[str, list[str]]]:
+async def ensure_share_files(db, drop_id: str, mature_ok: bool = False) -> Optional[tuple[str, list[str]]]:
     """(kind, urls) for a shareable drop, made on first ask. None if the drop can't be shared or the render failed."""
     drop = await db["drops"].find_one({"_id": ObjectId(drop_id), "is_active": True})
-    if not drop or not shareable(drop):
+    if not drop or not shareable(drop, mature_ok):
         return None
     kind = "video" if drop["media_type"] == "video" else "photo"
     if drop.get("share_files"):

@@ -5,7 +5,7 @@ import {
   ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, Clapperboard, ExternalLink, Facebook, Film, ImageIcon, Instagram, Link2, Twitter, X } from 'lucide-react-native';
+import { Check, Clapperboard, ExternalLink, Facebook, Film, ImageIcon, Instagram, Link2, TriangleAlert, Twitter, X } from 'lucide-react-native';
 import { THEME } from '../../utils/theme';
 import { timeAgo } from '../../utils/activity';
 import { apiFetch } from '../../screens/admin/adminShared';
@@ -77,7 +77,14 @@ function Pages({ dropId, onClose }) {
   if (!st) {
     return error ? <Text style={s.err}>{error}</Text> : <ActivityIndicator color={THEME.primary} style={{ marginVertical: 32 }} />;
   }
-  if (st.blocked) return <Text style={s.note}>{st.blocked}</Text>;
+  if (st.blocked) {
+    return (
+      <View style={{ marginVertical: 8 }}>
+        <Text style={s.noteTitle}>Can't post this one</Text>
+        <Text style={s.note}>{st.blocked}</Text>
+      </View>
+    );
+  }
 
   const running = !!job && RUNNING.includes(job.status);
   const done = !!job && !running;
@@ -129,6 +136,13 @@ function Pages({ dropId, onClose }) {
           <Text style={s.hint}>Hashtags and the link are added for you.</Text>
         </View>
       </View>
+
+      {st.warning ? (
+        <View style={s.warn} accessibilityRole="text">
+          <TriangleAlert size={18} color={THEME.warning} />
+          <Text style={s.warnText}>{st.warning}</Text>
+        </View>
+      ) : null}
 
       {st.pages.filter((p) => p.ready || p.id === 'instagram' || p.id === 'facebook').map((p) => {
         const off = !p.ready || (p.id === 'instagram' && st.instagram_left === 0) || !!job;
@@ -257,7 +271,13 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   boxOn: { backgroundColor: THEME.primary, borderColor: THEME.primary },
-  note: { color: THEME.textSecondary, fontSize: 15, lineHeight: 22, marginVertical: 8 },
+  note: { color: THEME.textSecondary, fontSize: 15, lineHeight: 22 },
+  noteTitle: { color: THEME.text, fontSize: 17, fontFamily: 'DMSans-Bold', marginBottom: 4 },
+  warn: {
+    flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 14, padding: 12, borderRadius: 12,
+    backgroundColor: THEME.warningDim, borderWidth: 1, borderColor: THEME.warningBorder,
+  },
+  warnText: { flex: 1, color: THEME.warning, fontSize: 14, lineHeight: 20 },
   err: { color: THEME.danger, fontSize: 14, marginTop: 8 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 16 },
   btn: { flex: 1, height: 48, borderRadius: 999, backgroundColor: THEME.primary, alignItems: 'center', justifyContent: 'center' },
