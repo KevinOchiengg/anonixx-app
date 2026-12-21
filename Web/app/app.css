@@ -165,7 +165,8 @@
 .kind-pick h2 { margin: 0; font-size: 22px; }
 .kind-pick > p { margin: -6px 0 4px; }
 .kind-card { display: flex; gap: 14px; align-items: flex-start; text-align: left; padding: 18px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.12); background: var(--surface); color: var(--fg); cursor: pointer; transition: border-color .15s, transform .15s; }
-.kind-card:hover, .kind-card:focus-visible { border-color: var(--rose); transform: translateY(-1px); }
+.kind-card:focus-visible { border-color: var(--rose); transform: translateY(-1px); }
+@media (hover: hover) and (pointer: fine) { .kind-card:hover { border-color: var(--rose); transform: translateY(-1px); } }
 .kind-ico { flex: 0 0 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; background: var(--rose-dim); border: 1px solid rgba(255,99,74,0.25); }
 .kind-body { display: grid; gap: 4px; }
 .kind-body strong { font-size: 16px; }
@@ -272,7 +273,7 @@
 .veil-soft .veil-icon svg { width: 30px; height: 30px; stroke-width: 2; }
 .veil-soft strong { font-size: 20px; font-weight: 800; letter-spacing: 0.01em; color: #fff; }
 .veil-soft .veil-tap { margin-top: 4px; padding: 8px 18px; border-radius: 999px; font-size: 14px; font-weight: 700; color: #fff; background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.22); transition: background 0.15s; }
-.veil-soft:hover .veil-tap { background: rgba(255, 99, 74, 0.28); border-color: rgba(255, 99, 74, 0.5); }
+@media (hover: hover) and (pointer: fine) { .veil-soft:hover .veil-tap { background: rgba(255, 99, 74, 0.28); border-color: rgba(255, 99, 74, 0.5); } }
 .nav-arrows button { background: var(--surface-alt); border: 1px solid rgba(255, 255, 255, 0.08); }
 .join h3 { font-size: 16px; margin: 18px 0 4px; color: var(--fg); }
 .join section b { color: var(--fg); }
@@ -307,7 +308,8 @@
 .aw-copy em { font-style: normal; font-weight: 800; color: var(--rose); }
 .aw-enter { width: 100%; max-width: 420px; padding: 16px 22px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.85);
   background: transparent; color: #fff; font: inherit; font-size: 18px; font-weight: 800; cursor: pointer; transition: background 0.15s, border-color 0.15s, transform 0.1s; }
-.aw-enter:hover, .aw-enter:focus-visible { background: var(--rose); border-color: var(--rose); outline: none; }
+.aw-enter:focus-visible { background: var(--rose); border-color: var(--rose); outline: none; }
+@media (hover: hover) and (pointer: fine) { .aw-enter:hover { background: var(--rose); border-color: var(--rose); outline: none; } }
 .aw-enter:active { transform: scale(0.98); }
 .aw-fine { margin: 2px 0 0; font-size: 12.5px; color: rgba(255, 255, 255, 0.55); }
 .aw-fine a { color: rgba(255, 255, 255, 0.8); text-decoration: underline; }
@@ -361,7 +363,7 @@
 .aw-later { border: 0; background: none; color: rgba(255, 255, 255, 0.7); font: inherit; font-size: 15px; font-weight: 600; padding: 6px 14px; cursor: pointer; }
 .sheet { position: relative; }
 .sheet-x { position: absolute; top: 10px; right: 12px; z-index: 2; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.08); color: var(--muted); cursor: pointer; }
-.sheet-x:hover { color: var(--fg); background: rgba(255, 255, 255, 0.14); }
+@media (hover: hover) and (pointer: fine) { .sheet-x:hover { color: var(--fg); background: rgba(255, 255, 255, 0.14); } }
 
 /* ── Poll results and picture polls ── */
 .poll-tick { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 8px; vertical-align: -4px; border-radius: 50%; background: var(--rose); color: #fff; }
