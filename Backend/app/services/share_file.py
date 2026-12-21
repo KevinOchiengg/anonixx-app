@@ -28,7 +28,7 @@ _jobs: dict[str, asyncio.Task] = {}
 
 def shareable(drop: dict, mature_ok: bool = False) -> bool:
     """Official drops and drops whose poster agreed to socials; never link ups, paid or unchecked media.
-    18+ only when `mature_ok` (the super admin posting by hand)."""
+    18+ only when `mature_ok` (the super admin sharing by hand)."""
     if drop.get("media_type") not in ("video", "image") or not (drop.get("media_url") or drop.get("images")):
         return False
     if not (drop.get("is_admin_drop") or drop.get("publisher_opt_in")) or drop.get("paywall"):

@@ -141,7 +141,7 @@ async def _drop_for_pages(db, drop_id: str) -> dict:
 
 def _blocked(drop: dict) -> Optional[str]:
     """Why a drop can't go to our pages, or None. Members' photos, videos and voices need their OK.
-    18+ isn't a block here: the super admin is warned and decides."""
+    18+ isn't a block here: the super admin decides."""
     if drop.get("moderation_status") == "hidden":
         return "This drop is under review."
     if drop.get("kind") == "hookup":
@@ -209,7 +209,6 @@ async def pages_status(drop_id: str, db=Depends(get_database), _=Depends(require
     )
     return {
         "blocked": blocked,
-        "warning": None if blocked or drop.get("sensitivity") != "mature" else "18+ drop. Make sure it fits Instagram and Facebook rules.",
         "media": media,
         "preview_url": preview,
         "caption": drop.get("social_caption") or drop.get("confession") or "",

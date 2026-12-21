@@ -1,7 +1,7 @@
 "use client";
 // Super admin: post a drop to Anonixx's own pages now (videos go to Instagram as Reels). Twin: Frontend PagesSheet.jsx.
 import { useEffect, useRef, useState } from "react";
-import { Check, Clapperboard, ExternalLink, Facebook, Instagram, Loader2, TriangleAlert, X as XIcon } from "lucide-react";
+import { Check, Clapperboard, ExternalLink, Facebook, Instagram, Loader2, X as XIcon } from "lucide-react";
 import { XLogo } from "./BrandLogos";
 import Sheet from "./Sheet";
 import { api, ApiError } from "@/lib/api";
@@ -12,7 +12,6 @@ type Result = { status?: string; url?: string; error?: string; reason?: string }
 type Job = { id: string; status: string; error?: string; only: PageId[]; platforms: Partial<Record<PageId, Result>> };
 type Status = {
   blocked: string | null;
-  warning: string | null;
   media: string;
   preview_url: string | null;
   caption: string;
@@ -113,7 +112,6 @@ export default function PagesSheet({ dropId, onClose }: { dropId: string; onClos
             <textarea value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={2000} rows={4} disabled={running || done} />
             <small className="muted">Hashtags and the link are added for you.</small>
           </label>
-          {st.warning ? <p className="pp-warn" role="note"><TriangleAlert aria-hidden />{st.warning}</p> : null}
           <div className="pp-pages" role="group" aria-label="Pages">
             {st.pages.filter((p) => p.ready || p.id === "instagram" || p.id === "facebook").map((p) => {
               const off = !p.ready || (p.id === "instagram" && st.instagram_left === 0) || running || done;

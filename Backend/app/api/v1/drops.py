@@ -1313,7 +1313,7 @@ async def drop_share_file(drop_id: str, _: str = Depends(require_super_admin), d
     from app.services.share_file import ensure_share_files
     if not ObjectId.is_valid(drop_id):
         raise HTTPException(status_code=404, detail="Drop not found")
-    made = await ensure_share_files(db, drop_id)
+    made = await ensure_share_files(db, drop_id, mature_ok=True)
     if not made:
         raise HTTPException(status_code=409, detail="Couldn't make the file. Try again.")
     return {"kind": made[0], "urls": made[1]}
@@ -2393,7 +2393,7 @@ async def batch_format_drops(drops: list, current_user_id: Optional[str], db) ->
             "audio_envelope":   drop.get("audio_envelope") or None if drop.get("media_type") == "voice" else None,
             "audio_captions":   drop.get("audio_captions") or None if drop.get("media_type") == "voice" else None,
             "audiogram_url":    drop.get("audiogram_hd_url") if drop.get("media_type") == "voice" else None,
-            "social_share":     share_file_ok(drop),
+            "social_share":     share_file_ok(drop, mature_ok=True),
             "image_url":        drop.get("image_url"),
             # Multi-image posts: the photos in order.
             "images":           drop.get("images") or None,
