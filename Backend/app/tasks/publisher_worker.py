@@ -7,6 +7,7 @@ Queue status: posted | partial | failed (retried) | failed_permanent."""
 
 import asyncio
 import logging
+from contextlib import nullcontext
 from datetime import datetime, timezone, timedelta
 
 from app.config import settings
@@ -16,6 +17,7 @@ from app.services.facebook_publisher  import facebook_publisher
 from app.services.instagram_publisher import instagram_publisher, PlatformSkipped
 from app.services.x_publisher         import x_publisher
 from app.utils.content_mode import socials_safe
+from app.services.caption_engine import plain_captions
 
 log = logging.getLogger(__name__)
 
@@ -259,8 +261,9 @@ class PublisherWorker:
                 "X_API_KEY in your .env file."
             )
 
-        # Run all platforms concurrently.
-        results = await asyncio.gather(*coros.values(), return_exceptions=True)
+        # Run all platforms concurrently; a manual post's caption goes out as written.
+        with plain_captions() if entry.get("manual") else nullcontext():
+            results = await asyncio.gather(*coros.values(), return_exceptions=True)
 
         platform_results: dict = {}
         platform_errors:  dict = {}

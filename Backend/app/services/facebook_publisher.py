@@ -7,7 +7,7 @@ from typing import Optional
 import httpx
 
 from app.config import settings
-from app.services.caption_engine import build_caption, build_teaser_caption
+from app.services.caption_engine import build_caption, build_teaser_caption, captions_plain
 
 log = logging.getLogger(__name__)
 
@@ -69,7 +69,7 @@ class FacebookPublisher:
 
         caption = (
             build_teaser_caption(drop_link, seed=drop_id or image_url)
-            if drop_link
+            if drop_link and not captions_plain()
             else build_caption(confession, platform="facebook")
         )
 

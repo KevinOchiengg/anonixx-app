@@ -1,8 +1,11 @@
 """Captions for drops posted to Anonixx's social accounts: an intrigue hook (rotated), the
-confession, then a short call to action, formatted per platform."""
+confession, then a short call to action, formatted per platform. A post the super admin makes by
+hand goes out plain instead: their caption, then anonixx.com (the drop's link on X)."""
 
 import hashlib
-from typing import Literal
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Iterator, Literal
 
 # ── Platform type ────────────────────────────────────────────────────────────
 Platform = Literal["tiktok", "facebook", "instagram", "x"]
@@ -73,6 +76,37 @@ _IG_TAGS_POOL: list[str] = [
     "#breathe #gentlereminder #youareheard #anonymoussupport",
 ]
 
+_plain: ContextVar[bool] = ContextVar("plain_caption", default=False)
+
+
+@contextmanager
+def plain_captions() -> Iterator[None]:
+    """Inside this block every caption is plain (set before the platform tasks start)."""
+    token = _plain.set(True)
+    try:
+        yield
+    finally:
+        _plain.reset(token)
+
+
+def captions_plain() -> bool:
+    return _plain.get()
+
+
+_LIMITS = {"tiktok": 2200, "instagram": 2200, "facebook": 63206}
+
+
+def _plain_caption(confession: str, platform: Platform, link: str) -> str:
+    if platform == "x":
+        room = 280 - 23 - 4
+        text = confession if len(confession) <= room else confession[: room - 1].rstrip() + "…"
+        return f"{text}\n\n{link}" if text else link
+    tail = "anonixx.com"
+    limit = _LIMITS.get(platform, 2200)
+    text = confession[: limit - len(tail) - 2].rstrip()
+    return f"{text}\n\n{tail}" if text else tail
+
+
 # ── Selector helpers ──────────────────────────────────────────────────────────
 
 def _pick(items: list[str], seed: str) -> str:
@@ -90,6 +124,8 @@ def _hook(seed: str) -> str:
 def build_caption(confession: str, platform: Platform, link: str = "https://anonixx.com") -> str:
     """Caption for `platform` ("tiktok", "facebook", "instagram", "x"), within its length limit."""
     confession = (confession or "").strip()
+    if _plain.get():
+        return _plain_caption(confession, platform, link)
     hook       = _hook(confession)
 
     if platform == "tiktok":
