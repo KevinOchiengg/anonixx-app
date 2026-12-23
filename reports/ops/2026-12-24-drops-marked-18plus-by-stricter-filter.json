@@ -1,0 +1,27 @@
+{
+  "made": "2026-12-23T21:01:43.860695+00:00",
+  "why": "18+ word check now reads plurals and spelling tricks",
+  "undo": "set sensitivity back to old_sensitivity for each id",
+  "drops": [
+    {
+      "id": "6b08b17394865b3f296e2f63",
+      "old_sensitivity": "general",
+      "official": false
+    },
+    {
+      "id": "6afbcc21381a9c900eec8344",
+      "old_sensitivity": "general",
+      "official": true
+    },
+    {
+      "id": "6afb248d7d3522de872fe54e",
+      "old_sensitivity": "general",
+      "official": false
+    },
+    {
+      "id": "6afb24647d3522de872fe538",
+      "old_sensitivity": "general",
+      "official": false
+    }
+  ]
+}
