@@ -562,7 +562,7 @@ def get_time_ago(dt: datetime) -> str:
     if diff < 86400:    return f"{diff // 3600}h ago"
     if diff < 604800:   return f"{diff // 86400}d ago"
     if diff < 2592000:  return f"{diff // 604800}w ago"
-    if diff < 31536000: return f"{diff // 2592000} months ago"
+    if diff < 31536000: return f"{diff // 2592000}mo ago"
     return dt.strftime("%b %Y")
 
 
