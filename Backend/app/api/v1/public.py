@@ -13,7 +13,7 @@ from app.api.v1.drops import (
     batch_format_drops, live_filter, _viewer_key, _none_list, _none_value, _seen_drop_ids, _fetch_for_you, _recycled_page, RECYCLE_PREFIX,
 )
 from app.utils import ranker, taste
-from app.utils.content_mode import SAFE_FILTER
+from app.utils.content_mode import SAFE_FILTER, classify_sensitivity
 from app.utils.search_safety import fold
 from app.utils.feed_mix import not_promoted, first_page_extras, apply_first_page_extras
 from app.tasks import scheduled_publisher
@@ -210,17 +210,13 @@ def _place_query(name: str) -> dict:
 # Showcase lists (Confessions, places) are what Google and new visitors see first, so they hold a
 # higher bar than the feed: no explicit words the 18+ filter missed, no shouting adverts, no
 # members advertising "Anonixx" itself, no repeats.
-_SHOWCASE_BLOCK = re.compile(
-    r"\b(?:f[uv]c?k\w*|fck\w*|fuk\w*|dicks?|cocks?|puss(?:y|ies)|boobs?|tits?|nudes?|naked|horny|sexy?|"
-    r"porn\w*|blowjobs?|shemales?|cum|cumming|orgasms?|onlyfans|xxx|kuma|mboo|kutomba\w*|"
-    r"wanna have (?:some )?fun|hmu|dm me|inbox me)\b"
-)
+_SOLICITING = re.compile(r"\b(?:wanna have (?:some )?fun|hmu|dm me|inbox me)\b")
 
 
 def _showcase_ok(drop: dict) -> bool:
     text = drop.get("confession") or ""
     folded = fold(text)
-    if _SHOWCASE_BLOCK.search(folded):
+    if classify_sensitivity(text) == "mature" or _SOLICITING.search(folded):
         return False
     letters = [c for c in text if c.isalpha()]
     if len(letters) >= 20 and sum(c.isupper() for c in letters) > len(letters) / 2:

@@ -20,7 +20,7 @@ The website has the same parts, plus public pages for Google: guides, topics, ci
 | --- | --- |
 | Confession | Text, free to post. No Link Up button; people knock from the Room |
 | Hookup post | 18+, costs coins to post, live for 12h by default (48h max), has a Link Up button, deleted after 7 days |
-| Photo / video / audio | Media with a caption. Member media is hidden from guests and Google until an admin marks it safe or adult. 18+ (Mature) drops show to website guests, not blurred, and never to Google (crawlers are spotted by their browser name) or the store app. Only drops marked **Sensitive** (a Post Studio switch under More settings) are blurred, for everyone, until tapped |
+| Photo / video / audio | Media with a caption. Member media is hidden from guests and Google until an admin marks it safe or adult. A drop whose words are sexual turns 18+ by itself; the check reads through plurals and spelling tricks ("dicks", "fvck", "s3x", "n u d e s"), from 2026-12-24 (`Backend/app/utils/content_mode.py`). 18+ (Mature) drops show to website guests, not blurred, and never to Google (crawlers are spotted by their browser name) or the store app. Only drops marked **Sensitive** (a Post Studio switch under More settings) are blurred, for everyone, until tapped |
 | Poll | A question with 2–4 options, or a picture poll (see below) |
 | Official drop | Posted by admins, always shown as "Anonixx" |
 

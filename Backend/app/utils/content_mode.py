@@ -5,16 +5,20 @@ guests also never get member media that is still waiting for review."""
 import re
 from typing import Optional
 
+from app.utils.search_safety import fold
+
 
 # Anything the filter matches is auto-marked `mature`. Deliberately conservative:
 # a false positive only hides a post from the app/SEO surfaces.
 _MATURE_WORDS = [
-    "sex", "sexy", "sexual", "nude", "nudes", "naked", "horny", "orgasm",
-    "fuck", "fucking", "fucked", "cock", "dick", "pussy", "boobs", "tits",
-    "blowjob", "handjob", "anal", "threesome", "cum", "cumming", "masturbat\\w*",
-    "erotic", "kinky", "fetish", "bdsm", "porn", "stripper", "orgy", "onlyfans",
+    "sex", "sexy", "sexual", "nudes?", "naked", "horny", "orgasms?", "erotic", "kinky", "fetish\\w*", "bdsm",
+    "f[uv]c?k\\w*", "fck\\w*", "fuk\\w*", "cocks?", "dicks?", "puss(?:y|ies)", "boobs?", "tits?",
+    "blowjobs?", "handjobs?", "anal", "threesomes?", "cum", "cumming", "masturbat\\w*",
+    "porn\\w*", "strippers?", "orgy", "orgies", "onlyfans", "shemales?", "xxx", "nsfw",
+    "kuma", "mboo", "kutomba\\w*",
 ]
-_MATURE_RE = re.compile(r"\b(?:" + "|".join(_MATURE_WORDS) + r")\b", re.IGNORECASE)
+# Matched on folded text (lower case, "s3x" -> "sex", "f u c k" -> "fuck"), so spelling tricks don't slip past.
+_MATURE_RE = re.compile(r"\b(?:" + "|".join(_MATURE_WORDS) + r")\b")
 
 SAFE_FILTER = {"sensitivity": {"$ne": "mature"}}
 GUEST_FILTER = {"media_review": {"$ne": "pending"}}
@@ -33,7 +37,7 @@ def classify_sensitivity(*texts: Optional[str], marked_mature: bool = False) -> 
     if marked_mature:
         return "mature"
     for t in texts:
-        if t and _MATURE_RE.search(t):
+        if t and _MATURE_RE.search(fold(t)):
             return "mature"
     return "general"
 
