@@ -47,7 +47,7 @@ export default function ArchivedChatsScreen({ navigation }) {
           data={items}
           keyExtractor={(c) => c.id}
           contentContainerStyle={{ flexGrow: 1 }}
-          ListHeaderComponent={items.length ? <Text style={s.note}>They stay here when they message. Long-press to unarchive.</Text> : null}
+          ListHeaderComponent={items.length ? <Text style={s.note}>New messages won't bring them back.</Text> : null}
           ListEmptyComponent={(
             <View style={s.empty}>
               <View style={s.emptyIcon}><Archive size={rs(28)} color={T.primary} /></View>

@@ -318,7 +318,7 @@ function Inner({ userId, postId }: { userId: string; postId: string | null }) {
               <span className="rm-enter-door" aria-hidden />
               <small>You&apos;re inside.</small>
               <h2 style={font}>Welcome to {name}&apos;s Room.</h2>
-              <p className="rm-enter-sub">Just the two of you. Take your time.</p>
+              <p className="rm-enter-sub">Just the two of you.</p>
               <button className="room-cta rm-accent wide rm-gold" onClick={() => openChat(cid)}>Start the conversation</button>
               <button className="u-link-btn" onClick={() => setEntrance(false)}>Look around first</button>
             </div>

@@ -401,7 +401,6 @@ export default function ChatProfileSetupScreen({ navigation, route }) {
           <Video size={rs(16)} color={T.textSecondary} />
           <View style={{ flex: 1 }}>
             <Text style={styles.optionTitle}>Video calls</Text>
-            <Text style={styles.optionHint}>Off: they'll message instead.</Text>
           </View>
           <Switch value={allowVideoCalls} onValueChange={setAllowVideoCalls} trackColor={{ false: T.surfaceAlt, true: T.gold }} thumbColor="#fff" accessibilityLabel="Allow video calls" />
         </View>

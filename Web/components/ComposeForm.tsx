@@ -93,7 +93,7 @@ function Inner() {
     return (
       <div className="form pad kind-pick">
         <h2>What are you dropping tonight?</h2>
-        <p className="muted small">Either way, nobody sees who you are.</p>
+        <p className="muted small">Nobody sees who you are.</p>
         <button type="button" className="kind-card" onClick={() => setKind("hookup")}>
           <span className="kind-ico" aria-hidden><VenusAndMars strokeWidth={2} /></span>
           <span className="kind-body">

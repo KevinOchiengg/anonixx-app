@@ -42,7 +42,7 @@ function KindChooser({ onPick, onBack }) {
       </View>
       <View style={s.kindWrap}>
         <Text style={s.kindTitle}>What are you dropping tonight?</Text>
-        <Text style={s.kindLead}>Either way, nobody sees who you are.</Text>
+        <Text style={s.kindLead}>Nobody sees who you are.</Text>
         <TouchableOpacity style={s.kindCard} activeOpacity={0.85} onPress={() => onPick('hookup')}>
           <View style={s.kindIcon}><VenusAndMars size={rs(20)} color={T.primary} /></View>
           <View style={{ flex: 1, gap: rp(4) }}>
@@ -247,8 +247,6 @@ export default function DropsComposeScreen({ navigation, route }) {
           <TouchableOpacity style={[s.dropBtn, (!body || loading) && s.dropBtnDisabled]} onPress={handleDrop} disabled={!body || loading} activeOpacity={0.85}>
             {loading ? <ActivityIndicator color="#fff" size="small" /> : <Text style={s.dropBtnText}>Drop it  ↗</Text>}
           </TouchableOpacity>
-
-          <Text style={s.footerNote}>Your identity stays hidden. Always.</Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

@@ -140,7 +140,6 @@ export default function ServerDown() {
         <button type="button" className="pill" onClick={retry} disabled={checking}>
           {checking ? "Checking…" : "Try again"}
         </button>
-        <small>Closes by itself once you're back.</small>
       </div>
     </div>
   );

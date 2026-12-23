@@ -185,7 +185,6 @@ export default function LoginScreen({ navigation }) {
           {/* Header */}
           <View style={styles.header}>
             <Text style={styles.title}>Welcome back</Text>
-            <Text style={styles.subtitle}>Your confessions are waiting for you.</Text>
           </View>
 
           {/* Form */}

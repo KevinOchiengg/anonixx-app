@@ -50,11 +50,11 @@ export function AuthShell({ children, scroll = false, embedded = false }: { chil
   );
 }
 
-export function AuthHead({ title, sub }: { title: string; sub: string }) {
+export function AuthHead({ title, sub }: { title: string; sub?: string }) {
   return (
     <div className="au-head">
       <h1>{title}</h1>
-      <p>{sub}</p>
+      {sub ? <p>{sub}</p> : null}
     </div>
   );
 }

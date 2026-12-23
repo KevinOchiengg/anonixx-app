@@ -83,7 +83,7 @@ function Entrance({ name, font, onStart, onClose }) {
           <Animated.View style={{ width: '100%', alignItems: 'center', gap: rp(10), opacity: rise, transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>
             <Text style={[s.enterKicker, { color: LUXE.gold }]}>YOU'RE INSIDE.</Text>
             <Text style={[s.enterTitle, { color: LUXE.text, fontFamily: font }]}>Welcome to {name}'s Room.</Text>
-            <Text style={[s.enterSub, { color: LUXE.muted }]}>Just the two of you. Take your time.</Text>
+            <Text style={[s.enterSub, { color: LUXE.muted }]}>Just the two of you.</Text>
             <TouchableOpacity style={[s.accentBtn, s.goldBtn, { alignSelf: 'stretch', marginTop: rp(10) }]} onPress={onStart} activeOpacity={0.88}>
               <Text style={[s.accentText, { color: LUXE.ink }]}>Start the conversation</Text>
             </TouchableOpacity>

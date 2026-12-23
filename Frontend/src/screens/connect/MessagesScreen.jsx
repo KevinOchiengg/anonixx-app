@@ -337,9 +337,6 @@ export default function MessagesScreen({ navigation, route }) {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: rs(110) }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={T.primary} colors={[T.primary]} />}
-        ListFooterComponent={chats && inbox.length ? (
-          <Text style={s.footer}>Only the two of you can read a chat.</Text>
-        ) : null}
       />
     ),
     knocks: <UnlockRequestsScreen embedded navigation={navigation} />,

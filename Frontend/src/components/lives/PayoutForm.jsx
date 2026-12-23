@@ -70,7 +70,7 @@ export default function PayoutForm({ initial, onSaved }) {
 
   return (
     <View style={s.wrap}>
-      <Text style={s.note}>Your earnings are sent here every week. Only Anonixx sees these details; viewers never do.</Text>
+      <Text style={s.note}>Paid here every week. Only Anonixx sees this.</Text>
 
       <Text style={s.label}>Get paid by</Text>
       <View style={s.chips}>

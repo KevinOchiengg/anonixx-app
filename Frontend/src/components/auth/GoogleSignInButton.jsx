@@ -199,7 +199,7 @@ export default function GoogleSignInButton({ label = 'Continue with Google', ref
                   style={styles.input}
                 />
               </View>
-              <Text style={styles.hint}>What everyone sees you as. Skip it and we'll make one.</Text>
+              <Text style={styles.hint}>Skip it and we'll pick one.</Text>
 
               <Text style={[styles.label, { marginTop: SPACING.md }]}>Gender</Text>
               <View style={styles.genderRow}>

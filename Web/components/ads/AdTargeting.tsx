@@ -168,7 +168,7 @@ export default function AdTargeting({ value, onChange, interests, extra, onEstim
             </select>
           </div>
         ) : null}
-        <small className="tg-hint">In each viewer&apos;s own time.</small>
+        <small className="tg-hint">Viewer&apos;s local time.</small>
       </div>
 
       {children}

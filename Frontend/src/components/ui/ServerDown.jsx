@@ -135,7 +135,6 @@ export default function ServerDown() {
           >
             <Text style={s.btnText}>{checking ? 'Checking…' : 'Try again'}</Text>
           </Pressable>
-          <Text style={s.hint}>Closes by itself once you're back.</Text>
         </View>
       </View>
     </Modal>

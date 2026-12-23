@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft } from 'lucide-react-native';
 import { rs, rf, rp, rh, SPACING, FONT, HIT_SLOP } from '../../utils/responsive';
 import T from '../../utils/theme';
+import { APP_VERSION } from '../../config/app';
 
 // ─── Document content (module-level, Rule 5) ──────────────────
 const TERMS = {
@@ -183,7 +184,7 @@ export default function LegalScreen({ route, navigation }) {
         ))}
 
         <View style={st.footer}>
-          <Text style={st.footerText}>anonixx · your truth, no name required.</Text>
+          <Text style={st.footerText}>Anonixx {APP_VERSION}</Text>
         </View>
       </Animated.ScrollView>
     </View>

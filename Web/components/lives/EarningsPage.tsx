@@ -74,7 +74,7 @@ export default function EarningsPage() {
                     </li>
                   ))}
                 </ul>
-              ) : <p className="muted">No earnings yet. Go live to start earning.</p>}
+              ) : <p className="muted">No earnings yet.</p>}
             </section>
           </>
         ) : null}

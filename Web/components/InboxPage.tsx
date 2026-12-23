@@ -311,7 +311,7 @@ export default function InboxPage() {
           <span className="mx-body"><b>{reqs.length === 1 ? "1 person is knocking" : `${reqs.length} people are knocking`}</b><small>{reqs.slice(0, 3).map((r) => r.requester_anonymous_name || "Someone").join(", ")} · click to answer</small></span>
         </button>
       ) : null}
-      {view === "archived" && archived.length ? <p className="mx-note center">These chats stay archived when new messages arrive.</p> : null}
+      {view === "archived" && archived.length ? <p className="mx-note center">New messages won&apos;t bring them back.</p> : null}
       {chats === null ? <p className="muted center">Loading…</p> : shown.length === 0 ? (
         q ? <div className="u-empty">No chats match “{query.trim()}”.</div>
           : view === "archived" ? <div className="rx-empty"><b>No archived chats</b><p>Archive a chat to tuck it away here.</p></div>
@@ -328,7 +328,6 @@ export default function InboxPage() {
           {shown.map((c) => <ChatRow key={c.id} c={c} href={`/chat/${c.id}`} onPrefs={setPrefs} />)}
         </ul>
       )}
-      {chats && inbox.length && view === "chats" ? <p className="mx-foot">Only the two of you can read a chat.</p> : null}
     </div>
   );
 

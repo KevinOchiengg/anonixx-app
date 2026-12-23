@@ -145,7 +145,6 @@ export default function HamburgerMenu({ visible, onClose, navigation }) {
         <View style={styles.brand}>
           <View>
             <Text style={styles.logo}>Settings</Text>
-            <Text style={styles.tagline}>your truth, no name required.</Text>
           </View>
           <TouchableOpacity onPress={onClose} hitSlop={HIT_SLOP} style={styles.closeBtn}>
             <X size={rs(18)} color={T.textSecondary} />

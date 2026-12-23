@@ -289,7 +289,7 @@ export default function SignUpScreen({ navigation, route }) {
             {/* Header */}
             <View style={styles.header}>
               <Text style={styles.title}>Create account</Text>
-              <Text style={styles.subtitle}>No names. No judgment. Just what's real.</Text>
+              <Text style={styles.subtitle}>Say what you can't say out loud.</Text>
             </View>
 
             {/* Profile picture (optional) — most users stay faceless */}
@@ -510,7 +510,7 @@ export default function SignUpScreen({ navigation, route }) {
                   );
                 })}
               </View>
-              {errors.gender ? <Text style={styles.fieldError}>{errors.gender}</Text> : <Text style={styles.fieldHint}>Sets your avatar until you add a photo.</Text>}
+              {errors.gender ? <Text style={styles.fieldError}>{errors.gender}</Text> : null}
             </View>
 
             {/* Referral Code (optional) */}

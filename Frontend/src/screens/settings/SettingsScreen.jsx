@@ -10,6 +10,7 @@ import {
 } from 'lucide-react-native';
 import { rs, rp, rh, SPACING, FONT, RADIUS, HIT_SLOP } from '../../utils/responsive';
 import { useLogout } from '../../hooks/useLogout';
+import { APP_VERSION } from '../../config/app';
 import T from '../../utils/theme';
 
 const NavRow = React.memo(({ icon: Icon, label, desc, onPress, danger }) => (
@@ -113,7 +114,7 @@ export default function SettingsScreen({ navigation }) {
           <TouchableOpacity style={styles.logoutBtn} onPress={confirmLogout} activeOpacity={0.85}>
             <Text style={styles.logoutText}>Log Out</Text>
           </TouchableOpacity>
-          <Text style={styles.footer}>anonixx · your truth, no name required.</Text>
+          <Text style={styles.footer}>Anonixx {APP_VERSION}</Text>
         </View>
       </Animated.ScrollView>
     </View>

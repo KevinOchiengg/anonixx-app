@@ -133,7 +133,6 @@ function Pages({ dropId, onClose }) {
           <Text style={s.label}>Caption</Text>
           <TextInput style={s.input} value={caption} onChangeText={setCaption} multiline maxLength={2000}
             editable={!job} placeholderTextColor={THEME.textMuted} />
-          <Text style={s.hint}>Posted as written, with anonixx.com at the end.</Text>
         </View>
       </View>
 

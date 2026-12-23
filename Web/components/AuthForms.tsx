@@ -55,7 +55,7 @@ function GenderChips({ value, onChange, error }: { value: string; onChange: (v: 
           </button>
         ))}
       </div>
-      {error ? <p className="au-err">{error}</p> : <p className="au-hint">Sets your avatar until you add a photo.</p>}
+      {error ? <p className="au-err">{error}</p> : null}
     </div>
   );
 }
@@ -189,7 +189,7 @@ export function LoginForm() {
   const signupHref = `/signup${carry}`;
   return (
     <AuthShell>
-      <AuthHead title="Welcome back" sub="Your confessions are waiting for you." />
+      <AuthHead title="Welcome back" />
       <form className="au-form" onSubmit={submit} noValidate>
         <Field label="Email" icon={<IcMail />}>
           <input type="email" autoComplete="email" maxLength={254} placeholder="your@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -287,7 +287,7 @@ export function SignupForm({ embedded = false }: { embedded?: boolean } = {}) {
   const loginHref = `/login${carry}`;
   return (
     <AuthShell scroll embedded={embedded}>
-      <AuthHead title="Create account" sub="No names. No judgment. Just what's real." />
+      <AuthHead title="Create account" sub="Say what you can't say out loud." />
       <form className="au-form" onSubmit={submit} noValidate>
         <Field label="Anonymous name" optional icon={<IcUser />} error={errors.username}
           hint="What everyone sees. No real names. Skip it and we'll pick one.">

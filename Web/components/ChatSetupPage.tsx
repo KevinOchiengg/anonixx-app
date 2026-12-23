@@ -346,7 +346,7 @@ function Inner() {
               <button type="button" role="switch" aria-checked={allowAudio} aria-label="Allow voice calls" className={`rs-switch${allowAudio ? " on" : ""}`} onClick={() => setAllowAudio(!allowAudio)} />
             </div>
             <div className="rs-toggle">
-              <span><b>Video calls</b><small>Off: they&apos;ll message instead.</small></span>
+              <span><b>Video calls</b></span>
               <button type="button" role="switch" aria-checked={allowVideo} aria-label="Allow video calls" className={`rs-switch${allowVideo ? " on" : ""}`} onClick={() => setAllowVideo(!allowVideo)} />
             </div>
 

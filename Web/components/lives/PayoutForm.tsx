@@ -61,7 +61,7 @@ export default function PayoutForm({ initial, onSaved }: { initial?: PayoutProfi
 
   return (
     <form className="lv-form" onSubmit={save}>
-      <p className="muted small">Your earnings are sent here every week. Only Anonixx sees these details; viewers never do.</p>
+      <p className="muted small">Paid here every week. Only Anonixx sees this.</p>
 
       <fieldset className="lv-field">
         <legend>Get paid by</legend>

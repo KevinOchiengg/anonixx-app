@@ -254,12 +254,9 @@ export default function VideoEditorModal({ visible, uri, duration, landscape, va
                   <Chip label="Done" onPress={() => setSel(null)} />
                   <Chip label="Delete text" danger onPress={() => remove(sel)} />
                 </View>
-                <Text style={st.hint}>Drag the text on the video to move it.</Text>
               </View>
-            ) : (
-              <Text style={st.hint}>
-                {overlays.length ? 'Tap a text on the video to edit or move it.' : `A line they read first. Up to ${MAX_OVERLAYS}.`}
-              </Text>
+            ) : overlays.length ? null : (
+              <Text style={st.hint}>{`A line they read first. Up to ${MAX_OVERLAYS}.`}</Text>
             )}
           </ScrollView>
           </KeyboardAvoidingView>

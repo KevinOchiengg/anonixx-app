@@ -200,11 +200,8 @@ export default function VideoEditor({ src, duration, value, onChange, onNoPrevie
               <button type="button" onClick={() => setSel(null)}>Done</button>
               <button type="button" className="bad" onClick={() => remove(sel)}>Delete text</button>
             </div>
-            <small>Drag the text on the video to move it.</small>
           </div>
-        ) : overlays.length ? (
-          <small className="vx-hint">Tap a text on the video to edit or move it.</small>
-        ) : (
+        ) : overlays.length ? null : (
           <small className="vx-hint">Add a line people read before they hear a word. Up to {MAX_OVERLAYS}.</small>
         )}
       </div>

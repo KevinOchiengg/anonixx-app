@@ -154,7 +154,7 @@ export default function AdTargeting({ value, onChange, interests, extra, onEstim
             <HourStepper label="To" value={value.hoursEnd ?? 2} onChange={(h) => setHours(value.hoursStart ?? 20, h)} />
           </View>
         ) : null}
-        <Text style={s.hint}>In each viewer's own time.</Text>
+        <Text style={s.hint}>Viewer's local time.</Text>
       </View>
 
       {children}

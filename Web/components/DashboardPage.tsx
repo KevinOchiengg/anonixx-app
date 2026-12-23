@@ -106,7 +106,7 @@ function Inner() {
       {cashOut || wds.length > 0 ? (
         <>
           <h2 className="sec">Withdrawals</h2>
-          {wds.length === 0 ? <p className="muted small">None yet. Payouts are reviewed manually.</p> : wds.map((w) => (
+          {wds.length === 0 ? <p className="muted small">None yet.</p> : wds.map((w) => (
             <div key={w.id} className="tx">
               <span>{w.amount_coins} coins · KES {w.estimated_kes}<br /><small className="muted">{w.mpesa_number}</small></span>
               <span className={`badge ${w.status}`}>{w.status}</span>

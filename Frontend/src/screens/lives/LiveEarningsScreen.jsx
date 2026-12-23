@@ -75,7 +75,7 @@ export default function LiveEarningsScreen({ navigation }) {
                   <Text style={s.weekValue}>{money(w.amount, data.currency)}</Text>
                   <Text style={[s.weekStatus, { color: STATUS_COLOR[w.status] }]}>{STATUS[w.status]}</Text>
                 </View>
-              )) : <Text style={s.muted}>No earnings yet. Go live to start earning.</Text>}
+              )) : <Text style={s.muted}>No earnings yet.</Text>}
             </>
           )}
         </ScrollView>

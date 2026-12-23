@@ -110,7 +110,6 @@ export default function PagesSheet({ dropId, onClose }: { dropId: string; onClos
           <label className="pp-cap">
             <b>Caption</b>
             <textarea value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={2000} rows={4} disabled={running || done} />
-            <small className="muted">Posted as written, with anonixx.com at the end.</small>
           </label>
           <div className="pp-pages" role="group" aria-label="Pages">
             {st.pages.filter((p) => p.ready || p.id === "instagram" || p.id === "facebook").map((p) => {
