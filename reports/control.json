@@ -39,6 +39,10 @@
     },
     "affiliate-manager": {
       "paused": true
+    },
+    "analyst": {
+      "paused": true,
+      "at": "2026-12-23T05:09:03+00:00"
     }
   }
 }
