@@ -2,13 +2,20 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Feed from "@/components/Feed";
 import RestrictedDrop from "@/components/RestrictedDrop";
-import { fetchPublicDrop, isThinDrop, SITE_URL, teaser } from "@/lib/api";
+import { fetchPublicDrop, isThinDrop, SITE_URL, teaser, type Post } from "@/lib/api";
 
 export const revalidate = 3600;
 // None at build time; each is built on its first visit, then cached (without this, every visit renders).
 export async function generateStaticParams() { return []; }
 
 type Params = { params: Promise<{ id: string }> };
+
+/** What a drop with no text is called in search results: says whether it's a photo, video or voice note. */
+function untitledName(post: Post) {
+  const kind = post.media_type === "video" ? "video " : post.media_type === "voice" ? "voice "
+    : post.media_type === "image" || post.images?.length ? "photo " : "";
+  return `Anonymous ${kind}confession`;
+}
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id } = await params;
@@ -20,9 +27,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   }
 
   const { post } = drop;
-  const description = teaser(post.content) || "An anonymous confession on Anonixx.";
+  const untitled = untitledName(post);
+  const description = teaser(post.content) || `${untitled} on Anonixx.`;
   const quote = teaser(post.content, 60);
-  const title = quote ? `“${quote}”` : "An anonymous confession";
+  const title = quote ? `“${quote}”` : untitled;
   // Link previews never show the drop: the same title everywhere, a blurred card, no description.
   const share = {
     title: "This stays between us | Anonixx",
@@ -57,12 +65,13 @@ export default async function DropPage({ params }: Params) {
   if (drop.restricted) return <RestrictedDrop id={id} />;
 
   const { post } = drop;
+  const untitled = untitledName(post);
   const org = { "@type": "Organization", name: "Anonixx", url: SITE_URL, logo: `${SITE_URL}/icon.png` };
 
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "SocialMediaPosting",
-    headline: teaser(post.content, 110),
+    headline: teaser(post.content, 110) || untitled,
     articleBody: post.content,
     datePublished: post.created_at,
     url: `${SITE_URL}/drop/${post.id}`,
@@ -79,7 +88,7 @@ export default async function DropPage({ params }: Params) {
   const videoLd = post.media_type === "video" && post.video_url && thumb ? {
     "@context": "https://schema.org",
     "@type": "VideoObject",
-    name: teaser(post.content, 100) || "An anonymous confession on Anonixx",
+    name: teaser(post.content, 100) || `${untitled} on Anonixx`,
     description: teaser(post.content) || "An anonymous video confession on Anonixx.",
     thumbnailUrl: [thumb],
     uploadDate: post.created_at,
@@ -93,7 +102,7 @@ export default async function DropPage({ params }: Params) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       {videoLd ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(videoLd) }} /> : null}
       {/* The drop's own text is the page's h1 (Slide headline); a drop with no text still needs one. */}
-      {post.content?.trim() ? null : <h1 className="sr-only">An anonymous confession on Anonixx</h1>}
+      {post.content?.trim() ? null : <h1 className="sr-only">{untitled} on Anonixx</h1>}
       {/* Only this drop is server-rendered; the rest of the feed loads in the browser. */}
       <Feed initialPosts={[post]} initialCursor={null} startId={post.id} fillAfterStart />
     </>

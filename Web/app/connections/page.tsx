@@ -48,7 +48,7 @@ export default function ConnectionsPage() {
         <nav className="land-crumbs" aria-label="Breadcrumb"><Link href="/">Anonixx</Link><span>/</span><span>Connections</span></nav>
         <header className="land-hero">
           <h1>Meet people without giving yourself away.</h1>
-          <p>Anonixx is where curiosity turns into conversation. Read someone&apos;s drop, Knock on their Room, and link up only when you both want to.</p>
+          <p>Read someone&apos;s drop, Knock on their Room, and link up only when you both want to.</p>
           <Link href="/signup?next=/" className="land-cta">Explore connections</Link>
         </header>
 
@@ -65,7 +65,7 @@ export default function ConnectionsPage() {
           <h2>Private chat, on your terms</h2>
           <p>
             Once you link up, you get a one-to-one chat in your Rooms. Send messages, photos and voice notes, or start a
-            call when you&apos;re both ready. Chats stay between the two of you and never appear on the feed or in search.
+            call when you&apos;re both ready. Chats never appear on the feed or in search.
           </p>
         </section>
 

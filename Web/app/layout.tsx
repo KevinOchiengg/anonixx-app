@@ -33,7 +33,7 @@ export const metadata: Metadata = {
     template: "%s | Anonixx",
   },
   description:
-    "Read anonymous confessions, share your own, meet people and join Lives on Anonixx. Stay hidden and link up only when you both say yes. 18+.",
+    "Say what you can't say out loud. Read anonymous confessions, share your own and meet people without giving yourself away. 18+.",
   applicationName: "Anonixx",
   openGraph: {
     siteName: "Anonixx", type: "website", locale: "en_US",

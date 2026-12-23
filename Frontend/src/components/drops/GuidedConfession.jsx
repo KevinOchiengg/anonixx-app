@@ -302,7 +302,7 @@ export default function GuidedConfession({ navigation, onBack }) {
           </View>
         </Section>
 
-        <Section n={5} title="Your confession" sub="Introduce yourself and say what you're looking for, in your own words. Your identity stays private." done={!!text.trim()}>
+        <Section n={5} title="Your confession" sub="Introduce yourself and say what you're looking for, in your own words." done={!!text.trim()}>
           <View style={s.card}>
             <LinearGradient pointerEvents="none" colors={[alpha(T.primary, 0.14), 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 0.8 }} style={StyleSheet.absoluteFill} />
             <TextInput
