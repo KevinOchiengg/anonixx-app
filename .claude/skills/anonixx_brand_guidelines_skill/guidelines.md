@@ -173,7 +173,7 @@ A serif italic carries feeling (the confession), and a clean sans carries everyt
 
 | Role | App | Web | Use |
 | --- | --- | --- | --- |
-| Feeling (display serif) | Fraunces SemiBold Italic; Playfair Display in older screens | Fraunces Italic 400/600 (`--font-serif`) | Caption hooks, text-only confessions, compose |
+| Feeling (display serif) | Fraunces SemiBold Italic; Playfair Display in older screens | Fraunces Italic 400/600 (`--font-serif`) | Caption hooks, text-only confessions (headline 600, body 400), compose, and the titles of the website's public pages (December 2026) |
 | Interface (sans) | DM Sans 400/500/600/700 | System sans (-apple-system, Segoe UI, Roboto) | Buttons, labels, body, meta |
 
 **Caption system (drops over media)**

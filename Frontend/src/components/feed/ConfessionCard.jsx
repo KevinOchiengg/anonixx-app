@@ -258,12 +258,12 @@ const c = StyleSheet.create({
   labelText: { fontFamily: 'DMSans-Bold', fontSize: rf(12), letterSpacing: 1.2, textTransform: 'uppercase' },
   copy: { borderLeftWidth: 2, paddingLeft: rp(14), gap: rp(10) },
   head: {
-    fontFamily: 'DMSans-Bold', fontSize: rf(21), lineHeight: rf(28), color: T.text, letterSpacing: -0.2,
+    fontFamily: 'Fraunces-SemiBoldItalic', fontSize: rf(21), lineHeight: rf(28), color: T.text,
   },
   headBig: { fontSize: rf(24), lineHeight: rf(32) },
   headAuto: { marginBottom: -rp(8) },
   body: {
-    fontFamily: 'DMSans-Regular', fontSize: rf(17), lineHeight: rf(26), color: alpha(T.text, 0.82),
+    fontFamily: 'PlayfairDisplay-Italic', fontSize: rf(17), lineHeight: rf(26), color: alpha(T.text, 0.82),
   },
   bodyLead: { fontSize: rf(18), lineHeight: rf(27), color: T.text },
   openPad: { paddingBottom: rp(6) },

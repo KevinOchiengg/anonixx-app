@@ -27,19 +27,19 @@
   border-left: 2px solid color-mix(in srgb, var(--cc-tint) 55%, transparent);
 }
 .cc-head {
-  margin: 0; font-size: clamp(20px, 5.4vw, 22px); font-weight: 700; line-height: 1.32; letter-spacing: -0.01em;
+  margin: 0; font-family: var(--font-serif), Georgia, serif; font-style: italic; font-size: clamp(20px, 5.4vw, 22px); font-weight: 600; line-height: 1.32;
   color: var(--fg); text-wrap: pretty;
   display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
 }
 .cc-head.solo { font-size: clamp(22px, 6.2vw, 26px); -webkit-line-clamp: 7; }
 .cc-body {
-  margin: 0; font-size: 17px; font-weight: 400; line-height: 1.55; color: color-mix(in srgb, var(--fg) 82%, transparent);
+  margin: 0; font-family: var(--font-serif), Georgia, serif; font-style: italic; font-size: 17px; font-weight: 400; line-height: 1.55; color: color-mix(in srgb, var(--fg) 82%, transparent);
   text-wrap: pretty; white-space: pre-line;
   display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden;
 }
 .cc-body.lead { font-size: 18px; color: var(--fg); }
 /* No Enter: the first line on screen is the headline. Same as the app. */
-.cc-body.lead.plain::first-line { font-size: clamp(20px, 5.4vw, 22px); font-weight: 700; letter-spacing: -0.01em; }
+.cc-body.lead.plain::first-line { font-size: clamp(20px, 5.4vw, 22px); font-weight: 600; }
 /* "Read the rest" opens the text in place; long ones scroll inside the card. */
 .cc-copy.open {
   max-height: calc(100dvh - 340px); min-height: 0; overflow-y: auto; overscroll-behavior: contain;
