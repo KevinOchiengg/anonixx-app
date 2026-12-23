@@ -101,6 +101,7 @@ function ConfessionCard({
   const { height: winH } = useWindowDimensions();
   const cat = categoryOf(post);
   const meta = CATEGORIES[cat];
+  const isHookup = cat === 'linkup';
   // Admin text with *bold* / _italic_: the whole text as written, no automatic headline.
   const segs = useMemo(() => (post.is_admin_drop && hasMarks(post.content) ? parseMarks(post.content) : null), [post.is_admin_drop, post.content]);
   const split = useMemo(() => (segs ? { head: null, body: plainOf(segs) } : splitConfession(post.content)), [post.content, segs]);
@@ -133,7 +134,7 @@ function ConfessionCard({
   };
 
   const copy = (
-    <View style={[c.copy, { borderLeftColor: alpha(meta.tint, 0.55) }]}>
+    <View style={c.copy}>
       {needLine && line === undefined ? <FirstLineProbe text={split.body} style={[c.head, headlineFont]} onLine={setLine} /> : null}
       {head ? (
         <Text
@@ -160,10 +161,13 @@ function ConfessionCard({
       />
       <View style={c.block} pointerEvents="box-none">
         <View>
-          <View pointerEvents="none" style={[c.label, { borderColor: alpha(meta.tint, 0.35), backgroundColor: alpha(meta.tint, 0.1) }]}>
-            <Icon size={rs(12)} color={meta.tint} strokeWidth={2} />
-            <Text style={[c.labelText, { color: meta.tint }]}>{meta.label}</Text>
-          </View>
+          {/* Plain confessions need no label; a Hookup says so, since it can be Knocked on. */}
+          {isHookup ? (
+            <View pointerEvents="none" style={[c.label, { borderColor: alpha(meta.tint, 0.35), backgroundColor: alpha(meta.tint, 0.1) }]}>
+              <Icon size={rs(12)} color={meta.tint} strokeWidth={2} />
+              <Text style={[c.labelText, { color: meta.tint }]}>{meta.label}</Text>
+            </View>
+          ) : null}
 
           {/* Closed, taps pass through to the double-tap layer; open, the text scrolls on its own. */}
           {open ? (
@@ -232,7 +236,7 @@ export const ConfessionPreview = React.memo(({ category, text, facts = [], name,
         </View>
         {right}
       </View>
-      <View style={[c.copy, { borderLeftColor: alpha(meta.tint, 0.55) }]}>
+      <View style={c.copy}>
         {head ? <Text style={[c.head, p.head]}>{head}</Text> : null}
         {body ? <Text style={[c.body, p.body]}>{body}</Text> : null}
         {!head && !body ? <Text style={[c.body, p.body, { color: T.textMute }]}>{placeholder || 'Your confession shows here as you write.'}</Text> : null}
@@ -256,7 +260,7 @@ const c = StyleSheet.create({
     marginBottom: rp(14),
   },
   labelText: { fontFamily: 'DMSans-Bold', fontSize: rf(12), letterSpacing: 1.2, textTransform: 'uppercase' },
-  copy: { borderLeftWidth: 2, paddingLeft: rp(14), gap: rp(10) },
+  copy: { gap: rp(10) },
   head: {
     fontFamily: 'Fraunces-SemiBoldItalic', fontSize: rf(21), lineHeight: rf(28), color: T.text,
   },

@@ -23,8 +23,7 @@
 .cc-label svg { width: 13px; height: 13px; flex: none; }
 
 .cc-copy {
-  display: grid; gap: 10px; width: 100%; padding-left: 14px; margin-top: 2px;
-  border-left: 2px solid color-mix(in srgb, var(--cc-tint) 55%, transparent);
+  display: grid; gap: 10px; width: 100%; margin-top: 2px;
 }
 .cc-head {
   margin: 0; font-family: var(--font-serif), Georgia, serif; font-style: italic; font-size: clamp(20px, 5.4vw, 22px); font-weight: 600; line-height: 1.32;

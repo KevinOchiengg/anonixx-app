@@ -81,7 +81,8 @@ function ConfessionCard({ post, headline, fontStyle, onKnock, extend }: Props) {
 
   return (
     <div className={`cc cc-${cat}`} style={{ "--cc-tint": meta.tint } as React.CSSProperties}>
-      <CategoryLabel c={cat} />
+      {/* Plain confessions need no label; a Hookup says so, since it can be Knocked on. */}
+      {cat === "linkup" ? <CategoryLabel c={cat} /> : null}
       <div className={`cc-copy${open ? " open" : ""}`} ref={copyRef} id={`cc-${post.id}`}>
         {head ? <Head className={`cc-head${body ? "" : " solo"}`} style={fontStyle}>{head}</Head> : null}
         {body ? (headline && !head ? <h1 className={`cc-body lead${segs ? "" : " plain"}`}>{segs ? <Marks segs={segs} /> : body}</h1> : <p className={`cc-body${head ? "" : " lead"}${segs ? "" : " plain"}`}>{segs ? <Marks segs={segs} /> : body}</p>) : null}

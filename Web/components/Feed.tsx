@@ -524,9 +524,9 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
   // A guest's first visit: one line saying what Anonixx is, until they close it or swipe on.
   const [welcome, setWelcome] = useState(false);
   useEffect(() => {
-    if (!ready || user) { setWelcome(false); return; }
+    if (!ready || user || startId) { setWelcome(false); return; }
     try { setWelcome(!localStorage.getItem("anonixx.welcome.v1")); } catch { /* private mode */ }
-  }, [ready, user]);
+  }, [ready, user, startId]);
   const closeWelcome = useCallback(() => {
     setWelcome(false);
     try { localStorage.setItem("anonixx.welcome.v1", "1"); } catch { /* ignore */ }

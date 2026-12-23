@@ -2215,7 +2215,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
         </View>
       </View>
 
-      <WelcomeLine guest={!isAuthenticated} swiped={activeIndex > 0} top={insets.top + rp(28) + rs(34)} />
+      <WelcomeLine guest={!isAuthenticated && !linkedDropId} swiped={activeIndex > 0} top={insets.top + rp(28) + rs(34)} />
       <SwipeHint ready={data.length > 1} swiped={activeIndex > 0} top={insets.top + rp(92) + rs(34)} />
       <HeadsUp
         visible={headsUp && !isAuthenticated}
