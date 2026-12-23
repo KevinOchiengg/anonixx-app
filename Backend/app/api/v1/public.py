@@ -13,7 +13,7 @@ from app.api.v1.drops import (
     batch_format_drops, live_filter, _viewer_key, _none_list, _none_value, _seen_drop_ids, _fetch_for_you, _recycled_page, RECYCLE_PREFIX,
 )
 from app.utils import ranker, taste
-from app.utils.content_mode import SAFE_FILTER, classify_sensitivity
+from app.utils.content_mode import SAFE_FILTER, showcase_ok
 from app.utils.search_safety import fold
 from app.utils.feed_mix import not_promoted, first_page_extras, apply_first_page_extras
 from app.tasks import scheduled_publisher
@@ -207,23 +207,6 @@ def _place_query(name: str) -> dict:
     ]}]}
 
 
-# Showcase lists (Confessions, places) are what Google and new visitors see first, so they hold a
-# higher bar than the feed: no explicit words the 18+ filter missed, no shouting adverts, no
-# members advertising "Anonixx" itself, no repeats.
-_SOLICITING = re.compile(r"\b(?:wanna have (?:some )?fun|hmu|dm me|inbox me)\b")
-
-
-def _showcase_ok(drop: dict) -> bool:
-    text = drop.get("confession") or ""
-    folded = fold(text)
-    if classify_sensitivity(text) == "mature" or _SOLICITING.search(folded):
-        return False
-    letters = [c for c in text if c.isalpha()]
-    if len(letters) >= 20 and sum(c.isupper() for c in letters) > len(letters) / 2:
-        return False
-    return drop.get("is_admin_drop") or "anonixx" not in folded
-
-
 async def _best(db, query: dict, scan: int, keep: int) -> list:
     from app.utils.search_engine import engagement
     docs = await db["drops"].find(query).sort("created_at", -1).limit(scan).to_list(scan)
@@ -231,7 +214,7 @@ async def _best(db, query: dict, scan: int, keep: int) -> list:
     picked, seen = [], set()
     for d in docs:
         key = fold(d.get("confession") or "")[:120] or str(d["_id"])
-        if key in seen or not _showcase_ok(d):
+        if key in seen or not showcase_ok(d):
             continue
         seen.add(key)
         picked.append(d)

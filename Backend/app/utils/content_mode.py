@@ -85,3 +85,20 @@ def hold_for_review(drop: dict) -> dict:
 
 def held(drop: dict) -> bool:
     return drop.get("media_review") in (REVIEW_PENDING, REVIEW_ADULT)
+
+
+# Showcase lists (Confessions, places) and a new visitor's first drop hold a higher bar than the
+# feed: no explicit words the 18+ filter missed, no shouting adverts, no "hmu / DM me" asks and
+# no members advertising Anonixx itself.
+_SOLICITING = re.compile(r"\b(?:wanna have (?:some )?fun|hmu|dm me|inbox me)\b")
+
+
+def showcase_ok(drop: dict) -> bool:
+    text = drop.get("confession") or ""
+    folded = fold(text)
+    if classify_sensitivity(text) == "mature" or _SOLICITING.search(folded):
+        return False
+    letters = [c for c in text if c.isalpha()]
+    if len(letters) >= 20 and sum(c.isupper() for c in letters) > len(letters) / 2:
+        return False
+    return bool(drop.get("is_admin_drop")) or "anonixx" not in folded

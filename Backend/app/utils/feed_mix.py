@@ -12,12 +12,16 @@ A missing key = not started, "END" = exhausted.
 import asyncio
 import logging
 import random
+import re
 import time
 from datetime import datetime, timedelta
 from typing import Optional
 
 from bson import ObjectId
 from fastapi import HTTPException
+
+from app.utils.content_mode import showcase_ok
+from app.utils.search_safety import fold
 
 logger = logging.getLogger(__name__)
 
@@ -260,6 +264,8 @@ def splice_showcase(page: list, showcase: list) -> list:
 # before any video. Picked at random from the top few so it rotates.
 OPENER_DAYS = 30
 OPENER_POOL = 5
+OPENER_SCAN = 40
+_PROMPT = re.compile(r"\bconfess\b")  # "Confess the ..." prompts ask; they don't confess
 OPENER_MIN_CHARS = 60
 
 
@@ -272,8 +278,16 @@ async def fetch_opener(db, base_query: dict, now: datetime) -> Optional[dict]:
         "poll": {"$in": [None, {}]},
         "$expr": {"$gte": [{"$strLenCP": {"$trim": {"input": {"$ifNull": ["$confession", ""]}}}}, OPENER_MIN_CHARS]},
     }
-    pool = await db["drops"].find({"$and": [base_query, text_only]})         .sort([("likes_count", -1), ("created_at", -1)]).limit(OPENER_POOL).to_list(None)
+    scan = await db["drops"].find({"$and": [base_query, text_only]}) \
+        .sort([("likes_count", -1), ("created_at", -1)]).limit(OPENER_SCAN).to_list(None)
+    pool = [d for d in scan if _opener_ok(d)][:OPENER_POOL]
     return random.choice(pool) if pool else None
+
+
+def _opener_ok(drop: dict) -> bool:
+    """A real confession: not an official "Confess ..." prompt and not a post about Anonixx."""
+    folded = fold(drop.get("confession") or "")
+    return showcase_ok(drop) and not _PROMPT.search(folded) and "anonixx" not in folded
 
 
 def lead_with(page: list, drop: Optional[dict]) -> list:
