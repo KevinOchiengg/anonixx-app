@@ -58,3 +58,15 @@
   .home-rail a { color: var(--muted); font-size: 14px; font-weight: 700; }
   .home-rail a:hover { color: var(--rose); }
 }
+
+/* SiteHeader: the logo and Sign in / Join on every public page. */
+.site-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px;
+  max-width: 720px; margin: 0 auto; padding-top: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.site-header .wordmark { display: inline-flex; padding: 6px 0; }
+.site-header nav { display: flex; gap: 8px; }
+.site-header .pill { min-height: 36px; display: inline-flex; align-items: center; }
+.site-header + .land { padding-top: 12px; }
+.site-header + .page { padding-top: 28px; }

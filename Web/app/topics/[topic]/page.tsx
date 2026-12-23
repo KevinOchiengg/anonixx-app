@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { fetchPublicTopic, SITE_URL, teaser } from "@/lib/api";
 import SiteFooter from "@/components/SiteFooter";
+import SiteHeader from "@/components/SiteHeader";
 
 export const revalidate = 3600;
 // None at build time; each is built on its first visit, then cached (without this, every visit renders).
@@ -41,6 +42,7 @@ export default async function TopicPage({ params }: Params) {
   };
   return (
     <>
+    <SiteHeader />
     <main className="topic-page">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(crumbs) }} />
       <header>

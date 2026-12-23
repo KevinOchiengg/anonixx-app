@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { SITE_URL } from "@/lib/api";
 import { GUIDES, guideBySlug, relatedGuides } from "@/lib/guides";
 import SiteFooter from "@/components/SiteFooter";
+import SiteHeader from "@/components/SiteHeader";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -45,6 +46,7 @@ export default async function GuidePage({ params }: Params) {
 
   return (
     <>
+      <SiteHeader />
       <main className="land">
         {g.draft ? null : <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />}
         <nav className="land-crumbs" aria-label="Breadcrumb"><Link href="/">Anonixx</Link><span>/</span><Link href="/guides">Guides</Link></nav>

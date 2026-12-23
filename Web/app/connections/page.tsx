@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SITE_URL } from "@/lib/api";
 import SiteFooter from "@/components/SiteFooter";
+import SiteHeader from "@/components/SiteHeader";
 
 const TITLE = "Dating & Connections: Meet People Anonymously";
 const DESCRIPTION =
@@ -43,6 +44,7 @@ export default function ConnectionsPage() {
 
   return (
     <>
+      <SiteHeader />
       <main className="land">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
         <nav className="land-crumbs" aria-label="Breadcrumb"><Link href="/">Anonixx</Link><span>/</span><span>Connections</span></nav>

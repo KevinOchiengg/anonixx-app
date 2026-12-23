@@ -12,7 +12,7 @@ Unless marked, each feature is on both web and app. Prices are in coins.
 | Lives | Lives | Live sessions |
 | Activity | Activity | Notifications (sign-in needed) |
 
-The website has the same parts, plus public pages for Google: guides, topics, city confession pages (`/confessions/<place>`) and share images. The confession lists on those pages hold a higher bar than the feed: no 18+ drops or Link ups, no explicit words the 18+ filter missed, no all-caps adverts, no open "hmu / DM me" asks, no members advertising Anonixx itself, and no repeats.
+The website has the same parts, plus public pages for Google: guides, topics, city confession pages (`/confessions/<place>`) and share images. The confession lists on those pages hold a higher bar than the feed: no 18+ drops or Link ups, no explicit words the 18+ filter missed, no all-caps adverts, no open "hmu / DM me" asks, no members advertising Anonixx itself, and no repeats. Every public page opens with the same header: the logo (home) and, for guests, Sign in and Join (`Web/components/SiteHeader.tsx`).
 
 ## Drops
 

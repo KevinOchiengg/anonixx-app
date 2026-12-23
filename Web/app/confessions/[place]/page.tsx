@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { fetchPublicPlace, SITE_URL, teaser } from "@/lib/api";
 import SiteFooter from "@/components/SiteFooter";
+import SiteHeader from "@/components/SiteHeader";
 
 export const revalidate = 3600;
 export async function generateStaticParams() { return []; }
@@ -46,6 +47,7 @@ export default async function PlacePage({ params }: Params) {
 
   return (
     <>
+      <SiteHeader />
       <main className="land">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
         <nav className="land-crumbs" aria-label="Breadcrumb">

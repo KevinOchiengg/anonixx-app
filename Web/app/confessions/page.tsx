@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { fetchPublicConfessions, SITE_URL, teaser } from "@/lib/api";
 import SiteFooter from "@/components/SiteFooter";
+import SiteHeader from "@/components/SiteHeader";
 
 export const revalidate = 3600;
 
@@ -41,6 +42,7 @@ export default async function ConfessionsPage() {
 
   return (
     <>
+      <SiteHeader />
       <main className="land">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
         <nav className="land-crumbs" aria-label="Breadcrumb"><Link href="/">Anonixx</Link><span>/</span><span>Confessions</span></nav>

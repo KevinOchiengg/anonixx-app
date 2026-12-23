@@ -3,6 +3,7 @@ import Link from "next/link";
 import { SITE_URL } from "@/lib/api";
 import { publishedGuides } from "@/lib/guides";
 import SiteFooter from "@/components/SiteFooter";
+import SiteHeader from "@/components/SiteHeader";
 
 const TITLE = "Guides: Confessions, Connections and Meeting People";
 const DESCRIPTION = "Short, honest guides to confessing anonymously, meeting people online and keeping it safe.";
@@ -21,6 +22,7 @@ export default function GuidesPage() {
   const guides = publishedGuides();
   return (
     <>
+      <SiteHeader />
       <main className="land">
         <nav className="land-crumbs" aria-label="Breadcrumb"><Link href="/">Anonixx</Link><span>/</span><span>Guides</span></nav>
         <header className="land-hero">
