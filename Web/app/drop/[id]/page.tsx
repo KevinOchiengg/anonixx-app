@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { post } = drop;
   const untitled = untitledName(post);
   const description = teaser(post.content) || `${untitled} on Anonixx.`;
-  const quote = teaser(post.content, 60);
+  const quote = teaser(post.content, 48);
   const title = quote ? `“${quote}”` : untitled;
   // Link previews never show the drop: the same title everywhere, a blurred card, no description.
   const share = {

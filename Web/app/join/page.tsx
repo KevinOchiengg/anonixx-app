@@ -89,6 +89,19 @@ export default async function Join({ searchParams }: { searchParams: Promise<{ r
       </section>
 
       <section>
+        <h2>Safe by design</h2>
+        <p>
+          Adults only, 18 and over. Every drop is moderated, phone numbers and contact details are blocked, and anyone
+          can be blocked or reported in one tap. Private chats never appear on the feed or in search. Delete a drop, or
+          your whole account, whenever you want.
+        </p>
+        <p>
+          Questions or a report? Write to <a href="mailto:support@anonixx.com">support@anonixx.com</a> or visit{" "}
+          <Link href="/support">Support</Link>.
+        </p>
+      </section>
+
+      <section>
         <h2>Questions</h2>
         {FAQ.map((f) => (
           <div key={f.q}>

@@ -17,7 +17,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const g = guideBySlug((await params).slug);
   if (!g) return { title: "Not found", robots: { index: false } };
   return {
-    title: g.title,
+    // Long titles drop the "| Anonixx" ending so Google doesn't cut them off.
+    title: g.title.length > 50 ? { absolute: g.title } : g.title,
     description: g.description,
     alternates: { canonical: `/guides/${g.slug}` },
     ...(g.draft ? { robots: { index: false, follow: false } } : {}),

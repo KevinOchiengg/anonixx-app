@@ -7,11 +7,10 @@ export const API_URL =(process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000
 // tell Google the site lives on localhost.
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://anonixx.com").replace(/\/$/, "");
 
-// Short text drops with no likes or replies stay out of search. Same as THIN_DROP_CHARS in public.py.
+// Drops with less text than this stay out of search. Same as THIN_DROP_CHARS in public.py.
 export const THIN_DROP_CHARS = 80;
-export const isThinDrop = (p: Pick<Post, "content" | "likes_count" | "thread_count" | "media_type" | "images">) =>
-  p.media_type !== "image" && p.media_type !== "video" && !p.images?.length &&
-  (p.content || "").trim().length < THIN_DROP_CHARS && (p.likes_count || 0) + (p.thread_count || 0) === 0;
+/** Too little for search: under 80 characters of text, whatever media it has. Twin of `_NOT_THIN`. */
+export const isThinDrop = (p: Pick<Post, "content">) => (p.content || "").trim().length < THIN_DROP_CHARS;
 
 export type Poll = {
   question: string;

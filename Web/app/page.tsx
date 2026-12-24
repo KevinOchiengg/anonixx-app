@@ -10,7 +10,7 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const PLAY = process.env.NEXT_PUBLIC_PLAY_STORE_URL;
 const DESCRIPTION =
-  "Say what you can't say out loud. Read anonymous confessions, share your own and meet people without giving yourself away. 18+.";
+  "Say what you can't say out loud. Read real anonymous confessions, meet people who get it, join Lives, and talk only when you both say yes. 18+.";
 
 export default async function Home() {
   const page = await fetchPublicFeed();

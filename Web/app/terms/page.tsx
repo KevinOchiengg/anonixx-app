@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { Legal, type LegalDoc } from "@/components/Legal";
 
-export const metadata: Metadata = { title: "Terms of Service", alternates: { canonical: "/terms" } };
+export const metadata: Metadata = {
+  title: "Terms of Service",
+  description: "The rules for using Anonixx: adults only, what you can post, how coins and Link Ups work, and what happens if the rules are broken.",
+  alternates: { canonical: "/terms" },
+};
 
 const doc: LegalDoc = {
   title: "Terms of Service",

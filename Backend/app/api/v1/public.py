@@ -25,12 +25,9 @@ SITEMAP_PAGE_SIZE = 5000
 # Short text-only drops with no likes or replies are thin pages: left out of the sitemap (the web page
 # marks them noindex too). Mirrors THIN_DROP_CHARS in Web/lib/api.ts.
 THIN_DROP_CHARS = 80
-_NOT_THIN = {"$or": [
-    {"$expr": {"$gte": [{"$strLenCP": {"$trim": {"input": {"$ifNull": ["$confession", ""]}}}}, THIN_DROP_CHARS]}},
-    {"media_type": {"$in": ["image", "video", "gif"]}},   # the photo or video is the content
-    {"likes_count": {"$gte": 1}},
-    {"thread_count": {"$gte": 1}},
-]}
+# A search page needs words: 80+ characters. Photos, videos and voice notes alone don't count;
+# Google can't read them, and short captions read as noise in results.
+_NOT_THIN = {"$expr": {"$gte": [{"$strLenCP": {"$trim": {"input": {"$ifNull": ["$confession", ""]}}}}, THIN_DROP_CHARS]}}
 _LIVE = {"is_active": True, "moderation_status": "visible"}
 
 # A brand-new guest's first feed page, kept briefly so a rush of new visitors doesn't each wait on

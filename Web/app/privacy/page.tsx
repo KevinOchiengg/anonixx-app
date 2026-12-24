@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { Legal, type LegalDoc } from "@/components/Legal";
 
-export const metadata: Metadata = { title: "Privacy Policy", alternates: { canonical: "/privacy" } };
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description: "What Anonixx collects, why, who sees it and how to delete it. Your hidden name is all other members ever see.",
+  alternates: { canonical: "/privacy" },
+};
 
 const doc: LegalDoc = {
   title: "Privacy Policy",

@@ -29,11 +29,11 @@ import KeyboardViewport from "@/components/KeyboardViewport";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Anonixx – Anonymous Confessions, Dating & Connections",
+    default: "Anonixx: Anonymous Confessions, Dating & Live Chats",
     template: "%s | Anonixx",
   },
   description:
-    "Say what you can't say out loud. Read anonymous confessions, share your own and meet people without giving yourself away. 18+.",
+    "Say what you can't say out loud. Read real anonymous confessions, meet people who get it, join Lives, and talk only when you both say yes. 18+.",
   applicationName: "Anonixx",
   openGraph: {
     siteName: "Anonixx", type: "website", locale: "en_US",
