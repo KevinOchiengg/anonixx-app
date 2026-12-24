@@ -283,7 +283,7 @@ export default function StudioScreen({ navigation, route }) {
         confession: st.text.trim() || (st.format === 'poll' ? st.question.trim() : undefined),
         font_style: 'classic',
         sensitivity: st.mature ? 'mature' : 'general',
-        publisher_opt_in: st.share && !st.mature,
+        publisher_opt_in: st.share,
         ...(st.format === 'video' && st.guestPreview && !paid ? { guest_preview: true } : {}),
         ...(st.sensitive ? { sensitive: true } : {}),
         ...(st.sound ? {

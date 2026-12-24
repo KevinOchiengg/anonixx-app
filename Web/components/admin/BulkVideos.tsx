@@ -229,7 +229,7 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
   }
 
   function go() {
-    settings.current = { share: share && !mature, mature };
+    settings.current = { share, mature };
     setStartedAt(Date.now());
     doneSince.current = 0;
     if (dir) {
@@ -339,15 +339,15 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
             <div className="bk-audience" role="group" aria-label="Who are these videos for?">
               <b>Who are these videos for?</b>
               <div className="st-seg wide">
-                <button type="button" className={audience === "adult" ? "on" : ""} aria-pressed={audience === "adult"} onClick={() => { setAudience("adult"); setAskAudience(false); }}>18+ only</button>
+                <button type="button" className={audience === "adult" ? "on" : ""} aria-pressed={audience === "adult"} onClick={() => { setAudience("adult"); setShare(false); setAskAudience(false); }}>18+ only</button>
                 <button type="button" className={audience === "all" ? "on" : ""} aria-pressed={audience === "all"} onClick={() => { setAudience("all"); setAskAudience(false); }}>Safe for everyone</button>
               </div>
               {askAudience ? <p className="st-err" role="alert">Pick one before posting. Anything explicit is 18+.</p>
-                : audience === "adult" ? <small>Hidden from Google, never sent to socials.</small> : null}
+                : audience === "adult" ? <small>Hidden from Google.</small> : null}
             </div>
-            <label className={`ps-switch${mature ? " off" : ""}`}>
-              <span><b>Share to Anonixx socials</b><small>{mature ? "18+ stays on Anonixx." : "Instagram, Facebook and X, a few at a time."}</small></span>
-              <input type="checkbox" checked={share && !mature} disabled={mature} onChange={(e) => setShare(e.target.checked)} />
+            <label className="ps-switch">
+              <span><b>Share to Anonixx socials</b><small>{mature ? "18+: share only what the pages allow." : "Instagram, Facebook and X, a few at a time."}</small></span>
+              <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
             </label>
           </>
         ) : null}

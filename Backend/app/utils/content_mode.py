@@ -65,6 +65,11 @@ def socials_safe(drop: dict) -> bool:
     return drop.get("kind") != "hookup" and drop.get("sensitivity") != "mature"
 
 
+def socials_allowed(drop: dict) -> bool:
+    """socials_safe, except an admin's own 18+ drop may go out when the admin switched it on."""
+    return socials_safe(drop) or (bool(drop.get("is_admin_drop")) and drop.get("kind") != "hookup")
+
+
 # Member photos and videos are held as mature (hidden from guests, the app stores and Google) until an
 # admin checks them: captions alone can't tell an explicit video from a clean one. media_review is
 # "pending" until checked, then "safe" or "adult". Official drops are trusted and skip it.

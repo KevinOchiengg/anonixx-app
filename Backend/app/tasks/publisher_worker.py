@@ -39,7 +39,7 @@ class InstagramSpaced(PlatformSkipped):
         self.retry_at = retry_at
 
 
-FOLLOW_UP_FIELDS = ("drop_id", "sender_id", "theme", "media_type", "confession", "media_url", "teaser_image_url")
+FOLLOW_UP_FIELDS = ("drop_id", "sender_id", "theme", "media_type", "confession", "media_url", "teaser_image_url", "adult_ok")
 
 
 def _now() -> datetime:
@@ -140,7 +140,7 @@ class PublisherWorker:
         if locked.modified_count == 0:
             return   # another task already claimed this entry
 
-        # Never post link-up drops; 18+ only when the super admin posts it by hand.
+        # Never post link-up drops; 18+ only when an admin switched it on or the super admin posts it by hand.
         try:
             drop = await db["drops"].find_one(
                 {"_id": ObjectId(entry.get("drop_id"))},
@@ -148,7 +148,7 @@ class PublisherWorker:
             )
         except Exception:
             drop = None
-        if not drop or drop.get("kind") == "hookup" or not (socials_safe(drop) or entry.get("manual")):
+        if not drop or drop.get("kind") == "hookup" or not (socials_safe(drop) or entry.get("manual") or entry.get("adult_ok")):
             await db["publisher_queue"].update_one(
                 {"_id": eid}, {"$set": {"status": "skipped", "error": "link up / 18+ or deleted: stays on Anonixx", "processed_at": _now()}},
             )
@@ -242,7 +242,7 @@ class PublisherWorker:
         meta_type, meta_url, meta_card = media_type, media_url, None
         if (entry.get("media_type") or "").lower() in ("video", "image") and drop_id:
             from app.services.share_file import ensure_share_files
-            made = await ensure_share_files(db, drop_id, mature_ok=bool(entry.get("manual")))
+            made = await ensure_share_files(db, drop_id, mature_ok=bool(entry.get("manual") or entry.get("adult_ok")))
             if made:
                 meta_url = made[1][0]
             else:

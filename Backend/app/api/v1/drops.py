@@ -25,7 +25,7 @@ from app.utils.moderation import violates_policy, MODERATION_ERROR
 from app.services.confession_writer import MONEY as CLARITY_MONEY
 from app.services.share_file import shareable as share_file_ok
 from app.utils.ad_targeting import drop_interests
-from app.utils.content_mode import classify_sensitivity, mature_allowed, apply_content_mode, socials_safe, hold_for_review, held
+from app.utils.content_mode import classify_sensitivity, mature_allowed, apply_content_mode, socials_safe, socials_allowed, hold_for_review, held
 from app.utils.fingerprint import fingerprint_hash
 from app.utils.feed_mix import (
     fetch_mixed, keep_rhythm, reslot, not_promoted, first_page_extras, apply_first_page_extras,
@@ -989,10 +989,10 @@ async def create_drop(
     await db["drops"].insert_one(drop)
     drop_id_str = str(drop["_id"])
 
-    # ── Queue for Anonixx socials: opted in, public, visible, and never link-up or mature.
+    # ── Queue for Anonixx socials: opted in, public, visible, never link-up; 18+ only from an admin.
     if (
         publisher_opt_in
-        and socials_safe(drop)
+        and socials_allowed(drop)
         and not data.target_user_id
         and drop["moderation_status"] == "visible"
     ):
@@ -1069,6 +1069,7 @@ async def _queue_for_socials(db, drop: dict, sender_id: str) -> None:
         "submitted_at":      drop["published_at"],
         "status":            "queued",
         "retry_count":       0,
+        "adult_ok":          not socials_safe(drop),
     })
 
 

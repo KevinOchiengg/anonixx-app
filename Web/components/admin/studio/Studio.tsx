@@ -363,7 +363,7 @@ export default function Studio() {
         font_style: "classic",
         ...(topicNote ? { tags: [topicNote] } : {}),
         sensitivity: s.mature ? "mature" : "general",
-        publisher_opt_in: s.share && !s.mature,
+        publisher_opt_in: s.share,
         ...(s.format === "video" && s.guestPreview ? { guest_preview: true } : {}),
         ...(s.sensitive ? { sensitive: true } : {}),
         ...(s.sound && s.format !== "voice" ? {

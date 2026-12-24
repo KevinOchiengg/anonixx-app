@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Slider from '@react-native-community/slider';
 import * as VideoThumbnails from 'expo-video-thumbnails';
-import { Check, ChevronRight, Circle, Lock, Share2, X } from 'lucide-react-native';
+import { Check, ChevronRight, Circle, Share2, X } from 'lucide-react-native';
 import AdPreview from '../../../components/admin/AdPreview';
 import { Overlay } from '../../../components/common/VideoOverlays';
 import { fmtTime, showsAt } from '../../../utils/videoEdit';
@@ -219,20 +219,20 @@ export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPai
               <Chip label="Safe for everyone" wide on={st.audience === 'all'} onPress={() => set((x) => ({ ...x, audience: 'all', mature: false }))} />
             </View>
             {issue?.field === 'audience' ? <Err issue={issue} field="audience" />
-              : st.audience === 'adult' ? <Text style={s.hint}>Hidden from Google, never sent to socials.</Text> : null}
+              : st.audience === 'adult' ? <Text style={s.hint}>Hidden from Google.</Text> : null}
           </View>
         ) : null}
 
         {!offer ? (
           <View style={s.shareCard}>
-            <View style={[s.shareIc, st.mature && { backgroundColor: T.surfaceAlt }]}>
-              {st.mature ? <Lock size={rs(18)} color={T.textSecondary} strokeWidth={2} /> : <Share2 size={rs(18)} color={T.primary} strokeWidth={2} />}
+            <View style={s.shareIc}>
+              <Share2 size={rs(18)} color={T.primary} strokeWidth={2} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={s.toggleLabel}>Share to Anonixx socials</Text>
-              <Text style={s.hint}>{st.mature ? '18+ stays on Anonixx.' : 'Instagram, Facebook and X, a few at a time.'}</Text>
+              <Text style={s.hint}>{st.mature ? '18+: share only what the pages allow.' : 'Instagram, Facebook and X, a few at a time.'}</Text>
             </View>
-            <Switch value={st.share && !st.mature} disabled={st.mature} onValueChange={(v) => put('share', v)} trackColor={{ true: T.primary, false: T.surfaceAlt }} thumbColor="#fff" />
+            <Switch value={st.share} onValueChange={(v) => put('share', v)} trackColor={{ true: T.primary, false: T.surfaceAlt }} thumbColor="#fff" />
           </View>
         ) : null}
 
@@ -295,7 +295,7 @@ export default function StudioPost({ s: st, set, isSuper, offerMeta, paid, onPai
             {!offer ? (
               <View style={s.card}>
                 <Row label="Sensitive" hint="Blurred for everyone until tapped. For graphic or upsetting posts." on={!!st.sensitive} set={(v) => put('sensitive', v)} />
-                {st.format === 'video' || st.format === 'photo' ? null : <Row label="Mature (18+)" hint="Hidden from Google. Never goes to socials." on={st.mature}
+                {st.format === 'video' || st.format === 'photo' ? null : <Row label="Mature (18+)" hint="Hidden from Google." on={st.mature}
                   set={(v) => set((x) => ({ ...x, mature: v, share: v ? false : x.share }))} />}
                 {st.format === 'video' && !paid ? <Row label="Guests see 9 seconds" hint="Then they sign up to watch the rest." on={st.guestPreview} set={(v) => put('guestPreview', v)} /> : null}
               </View>

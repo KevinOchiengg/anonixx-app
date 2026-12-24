@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, Circle, Lock, Share2, X } from "lucide-react";
+import { Check, ChevronRight, Circle, Share2, X } from "lucide-react";
 import { hasMarks, Marks, parseMarks } from "@/lib/captionMarks";
 import { showsAt, fmtTime } from "@/lib/videoEdit";
 import VideoOverlays from "../../VideoOverlays";
@@ -176,18 +176,18 @@ export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoic
               onClick={() => set((x) => ({ ...x, audience: "all", mature: false }))}>Safe for everyone</button>
           </div>
           {issue?.field === "audience" ? <p className="st-err" role="alert">{issue.msg}</p>
-            : s.audience === "adult" ? <small className="st-hint">Hidden from Google, never sent to socials.</small> : null}
+            : s.audience === "adult" ? <small className="st-hint">Hidden from Google.</small> : null}
         </div>
       ) : null}
 
       {!offer ? (
-        <label className={`st-card-toggle${s.mature ? " off" : ""}`}>
-          <span className="ic" aria-hidden>{s.mature ? <Lock size={18} strokeWidth={2} /> : <Share2 size={18} strokeWidth={2} />}</span>
+        <label className="st-card-toggle">
+          <span className="ic" aria-hidden><Share2 size={18} strokeWidth={2} /></span>
           <span className="txt">
             <b>Share to Anonixx socials</b>
-            <small>{s.mature ? "18+ stays on Anonixx." : "Instagram, Facebook and X, a few at a time."}</small>
+            <small>{s.mature ? "18+: share only what the pages allow." : "Instagram, Facebook and X, a few at a time."}</small>
           </span>
-          <input type="checkbox" role="switch" checked={s.share && !s.mature} disabled={s.mature} onChange={(e) => put("share", e.target.checked)} />
+          <input type="checkbox" role="switch" checked={s.share} onChange={(e) => put("share", e.target.checked)} />
         </label>
       ) : null}
 
@@ -263,7 +263,7 @@ export default function PostStep({ s, set, isSuper, offerMeta, voiceFile, onVoic
             </div>
 
             <div className="st-toggles">
-              {!offer && s.format !== "video" && s.format !== "photo" ? <Toggle label="Mature (18+)" hint="Hidden from Google. Never goes to socials." on={s.mature} set={(v) => set((x) => ({ ...x, mature: v, share: v ? false : x.share }))} /> : null}
+              {!offer && s.format !== "video" && s.format !== "photo" ? <Toggle label="Mature (18+)" hint="Hidden from Google." on={s.mature} set={(v) => set((x) => ({ ...x, mature: v, share: v ? false : x.share }))} /> : null}
               {!offer ? <Toggle label="Sensitive" hint="Blurred for everyone until tapped. For graphic or upsetting posts." on={!!s.sensitive} set={(v) => put("sensitive", v)} /> : null}
               {s.format === "video" && !offer ? <Toggle label="Guests see 9 seconds" hint="Then they sign up to watch the rest." on={s.guestPreview} set={(v) => put("guestPreview", v)} /> : null}
               {s.format === "video" ? <Toggle label="Bake text into the video" hint="Best for TikTok and Instagram. Takes longer to post." on={render} set={onRender} /> : null}
