@@ -8,13 +8,13 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "rea
 import type { Post } from "@/lib/api";
 import { CATEGORIES, categoryOf, linkUpFacts, splitConfession, type Category, type Fact } from "@/lib/confession";
 import { hasMarks, Marks, parseMarks, plainOf } from "@/lib/captionMarks";
-import { Sparkles, VenusAndMars } from "lucide-react";
+import { VenetianMask, VenusAndMars } from "lucide-react";
 import KnockLabel from "./KnockLabel";
 
 function CategoryIcon({ c }: { c: Category }) {
   const p = { strokeWidth: 2, "aria-hidden": true } as const;
   if (c === "linkup") return <VenusAndMars {...p} />;
-  return <Sparkles {...p} />;
+  return <VenetianMask {...p} />;
 }
 
 export function CategoryLabel({ c }: { c: Category }) {
@@ -81,8 +81,7 @@ function ConfessionCard({ post, headline, fontStyle, onKnock, extend }: Props) {
 
   return (
     <div className={`cc cc-${cat}`} style={{ "--cc-tint": meta.tint } as React.CSSProperties}>
-      {/* Plain confessions need no label; a Hookup says so, since it can be Knocked on. */}
-      {cat === "linkup" ? <CategoryLabel c={cat} /> : null}
+      <CategoryLabel c={cat} />
       <div className={`cc-copy${open ? " open" : ""}`} ref={copyRef} id={`cc-${post.id}`}>
         {head ? <Head className={`cc-head${body ? "" : " solo"}`} style={fontStyle}>{head}</Head> : null}
         {body ? (headline && !head ? <h1 className={`cc-body lead${segs ? "" : " plain"}`}>{segs ? <Marks segs={segs} /> : body}</h1> : <p className={`cc-body${head ? "" : " lead"}${segs ? "" : " plain"}`}>{segs ? <Marks segs={segs} /> : body}</p>) : null}

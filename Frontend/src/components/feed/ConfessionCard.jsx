@@ -9,7 +9,7 @@ import Marks from '../common/Marks';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Sparkles, VenusAndMars } from 'lucide-react-native';
+import { VenetianMask, VenusAndMars } from 'lucide-react-native';
 
 import { T } from '../../utils/theme';
 import { rf, rp, rs, RADIUS, HIT_SLOP } from '../../utils/responsive';
@@ -19,7 +19,7 @@ import KnockLabel from './KnockLabel';
 import { FirstLineProbe, splitFirstLine } from '../common/FirstLine';
 
 export const CATEGORIES = {
-  curiosity: { label: 'Confession', tint: T.primary, Icon: Sparkles },
+  curiosity: { label: 'Confession', tint: T.primary, Icon: VenetianMask },
   linkup: { label: 'Hookup', tint: T.primary, Icon: VenusAndMars },
 };
 
@@ -101,7 +101,6 @@ function ConfessionCard({
   const { height: winH } = useWindowDimensions();
   const cat = categoryOf(post);
   const meta = CATEGORIES[cat];
-  const isHookup = cat === 'linkup';
   // Admin text with *bold* / _italic_: the whole text as written, no automatic headline.
   const segs = useMemo(() => (post.is_admin_drop && hasMarks(post.content) ? parseMarks(post.content) : null), [post.is_admin_drop, post.content]);
   const split = useMemo(() => (segs ? { head: null, body: plainOf(segs) } : splitConfession(post.content)), [post.content, segs]);
@@ -161,13 +160,10 @@ function ConfessionCard({
       />
       <View style={c.block} pointerEvents="box-none">
         <View>
-          {/* Plain confessions need no label; a Hookup says so, since it can be Knocked on. */}
-          {isHookup ? (
-            <View pointerEvents="none" style={[c.label, { borderColor: alpha(meta.tint, 0.35), backgroundColor: alpha(meta.tint, 0.1) }]}>
-              <Icon size={rs(12)} color={meta.tint} strokeWidth={2} />
-              <Text style={[c.labelText, { color: meta.tint }]}>{meta.label}</Text>
-            </View>
-          ) : null}
+          <View pointerEvents="none" style={[c.label, { borderColor: alpha(meta.tint, 0.35), backgroundColor: alpha(meta.tint, 0.1) }]}>
+            <Icon size={rs(12)} color={meta.tint} strokeWidth={2} />
+            <Text style={[c.labelText, { color: meta.tint }]}>{meta.label}</Text>
+          </View>
 
           {/* Closed, taps pass through to the double-tap layer; open, the text scrolls on its own. */}
           {open ? (
