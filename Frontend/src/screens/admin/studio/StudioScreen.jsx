@@ -20,7 +20,7 @@ import T from '../../../utils/theme';
 import StudioEdit from './StudioEdit';
 import StudioPhotos from './StudioPhotos';
 import StudioPost from './StudioPost';
-import { deleteDraft, listDrafts, openDraft, saveDraft, uploadMedia } from './drafts';
+import { deleteDraft, listDrafts, openDraft, saveDraft, startVideoUpload, uploadMedia } from './drafts';
 import { MAX_PHOTOS, PAID_PREVIEW_SECONDS, authed, blank, clipLength, mediaOf, offerCta, uid } from './model';
 
 const TILES = [['photo', 'Photos', Images], ['text', 'Text', FileText], ['voice', 'Audio', Mic], ['poll', 'Poll', BarChart3]];
@@ -44,6 +44,7 @@ export default function StudioScreen({ navigation, route }) {
   const [showIssues, setShowIssues] = useState(false);
   const [removed, setRemoved] = useState(null);
   const undoTimer = useRef(null);
+  const early = useRef(new Map());
   const pendingDelete = useRef(null);
 
   useEffect(() => {
@@ -71,6 +72,10 @@ export default function StudioScreen({ navigation, route }) {
     if (kind === 'image' && items.length > room) setError('Only 9 photos fit. Extras were skipped.');
     const media = items.slice(0, Math.max(0, room)).map((a) => ({ id: uid(), kind, url: a.uri, duration: a.duration || 0, w: a.width || 0, h: a.height || 0, size: a.size || 0 }));
     if (!media.length) return;
+    if (kind === 'video') {
+      const v = media[0];
+      early.current.set(v.id, startVideoUpload(v, canStream && (!v.size || v.size <= STREAM_DIRECT_MAX_BYTES)));
+    }
     set((x) => ({
       ...x,
       media: kind === 'video' ? media : [...x.media, ...media],
@@ -246,7 +251,15 @@ export default function StudioScreen({ navigation, route }) {
         } catch { /* the feed falls back to the video */ }
         const edit = { start: clip.start, end: clip.end, overlays: layers, volume: st.volume };
         // Stream (within its one-request upload limit) cuts and watermarks it; otherwise R2 with the trim played live.
-        if (canStream && !source.remote && (!source.size || source.size <= STREAM_DIRECT_MAX_BYTES)) {
+        const pre = source.remote ? null : early.current.get(source.id);
+        if (pre) setBusy('Finishing the upload…');
+        const done = pre ? await pre.catch(() => null) : null;
+        if (done?.streamUid) {
+          stream = { uid: done.streamUid, start: clip.start, end: clip.end };
+          media = { media_type: 'video', video_edit: edit, ...(cover_url ? { cover_url } : {}) };
+        } else if (done?.url) {
+          media = { media_type: 'video', media_url: done.url, video_edit: edit, ...(cover_url ? { cover_url } : {}) };
+        } else if (canStream && !source.remote && (!source.size || source.size <= STREAM_DIRECT_MAX_BYTES)) {
           setBusy('Uploading the video…');
           stream = { uid: await uploadToStream(source.url), start: clip.start, end: clip.end };
           media = { media_type: 'video', video_edit: edit, ...(cover_url ? { cover_url } : {}) };

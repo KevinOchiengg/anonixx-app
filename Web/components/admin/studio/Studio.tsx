@@ -11,6 +11,7 @@ import { captureCover } from "@/lib/coverFrame";
 import { queueStreamDrop, waitForStreamDrop } from "@/lib/streamVideo";
 import { BgUpload } from "@/lib/bgUpload";
 import { uploadFile } from "@/lib/upload";
+
 import { keepReadable } from "@/lib/localCopy";
 import { showsAt, MAX_CLIP_SECONDS, type VideoEdit } from "@/lib/videoEdit";
 import type { VoiceDraft } from "../../compose/VoiceRecorder";
@@ -24,6 +25,8 @@ import { blank, clipLength, mediaOf, offerCta, uid, MAX_PHOTOS, MAX_PHOTO_MB, MA
 import type { OfferMeta } from "./OfferPanel";
 import "../../../app/videooverlay.css";
 import "../../../app/studio.css";
+
+type EarlyUpload = { pct: number; done: Promise<string>; watch?: (pct: number) => void };
 
 type Done = { id?: string; scheduledFor?: string; finishing?: boolean; offer?: boolean };
 export type Issue = { field: string; msg: string };
@@ -76,6 +79,7 @@ export default function Studio() {
   const [canWatch, setCanWatch] = useState(false);
   const [offerMeta, setOfferMeta] = useState<OfferMeta | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const early = useRef(new Map<string, EarlyUpload>());
   const folderRef = useRef<HTMLInputElement>(null);
   const folderOpen = useRef(false);
 
@@ -208,8 +212,25 @@ export default function Studio() {
     : s.offer.until && new Date(s.offer.until).getTime() <= (s.laterAt ? new Date(s.laterAt).getTime() : Date.now()) ? "The end has to come after the start."
     : "";
 
+  // Posting the picked video as an edit: it uploads while the trim and caption are done. App twin: startVideoUpload.
+  useEffect(() => {
+    if (render || s.format !== "video" || !s.clip) return;
+    const m = s.media.find((x) => x.id === s.clip!.media);
+    if (!m?.file || m.remote || early.current.has(m.id)) return;
+    const job: EarlyUpload = { pct: 0, done: Promise.resolve("") };
+    job.done = uploadFile(m.file, "video", (p) => { job.pct = p; job.watch?.(p); });
+    job.done.catch(() => {});
+    early.current.set(m.id, job);
+  }, [render, s.format, s.clip, s.media]);
+
   async function remoteOf(m: Media, label: string) {
     if (m.remote) return m.remote;
+    const job = early.current.get(m.id);
+    if (job) {
+      job.watch = (p) => setBusy(`${label} ${p}%`);
+      setBusy(`${label} ${job.pct}%`);
+      try { return await job.done; } catch { early.current.delete(m.id); } finally { job.watch = undefined; }
+    }
     if (!m.file) throw new Error("A file is missing. Add it again.");
     return uploadFile(m.file, m.kind === "video" ? "video" : "image", (p) => setBusy(`${label} ${p}%`));
   }

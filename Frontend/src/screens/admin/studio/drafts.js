@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { uploadToR2 } from '../../../utils/upload';
+import { uploadToStream } from '../../../utils/streamVideo';
 import { authed, blankOffer } from './model';
 
 export const listDrafts = () => authed('/admin/studio/drafts').then((r) => r.drafts || []);
@@ -10,6 +11,15 @@ const VIDEO_TYPE = Platform.OS === 'ios' ? 'video/quicktime' : 'video/mp4';
 export async function uploadMedia(m) {
   if (m.remote) return m.remote;
   return uploadToR2(m.url, m.kind === 'video' ? 'video' : 'image', m.kind === 'video' ? VIDEO_TYPE : 'image/jpeg');
+}
+
+/** Starts shrinking and uploading a picked video right away; Post waits on it. Web twin: Web/lib/bgUpload.ts. */
+export function startVideoUpload(m, toStream) {
+  const job = toStream
+    ? uploadToStream(m.url).then((uid) => ({ streamUid: uid }))
+    : uploadMedia(m).then((url) => ({ url }));
+  job.catch(() => {});
+  return job;
 }
 
 // Loads a draft; its files play from their uploaded copies.

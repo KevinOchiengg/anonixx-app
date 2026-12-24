@@ -996,39 +996,9 @@ async def create_drop(
         and not data.target_user_id
         and drop["moderation_status"] == "visible"
     ):
-        drop["published_at"] = now_utc()
-        await db["drops"].update_one(
-            {"_id": drop["_id"]},
-            {"$set": {"published_at": drop["published_at"]}},
-        )
-
-        # Blurred teaser card for socials. If it fails, publishing goes ahead without it.
-        teaser_image_url = None
-        try:
-            from app.services.card_generator import generate_teaser_card, upload_teaser_card
-            teaser_bytes = await generate_teaser_card(drop)
-            teaser_image_url = upload_teaser_card(teaser_bytes, str(drop["_id"]))
-            if teaser_image_url:
-                await db["drops"].update_one(
-                    {"_id": drop["_id"]},
-                    {"$set": {"card_image_url": teaser_image_url}},
-                )
-        except Exception as e:
-            print(f"⚠️ Teaser card generation failed for drop {drop['_id']}: {e}")
-
-        await db["publisher_queue"].insert_one({
-            "_id":               ObjectId(),
-            "drop_id":           str(drop["_id"]),
-            "sender_id":         current_user_id,
-            "theme":             drop.get("theme"),
-            "media_type":        drop.get("media_type"),
-            "confession":        drop.get("social_caption") or drop.get("confession"),
-            "media_url":         drop.get("media_download_url") or drop.get("media_url"),   # socials need a plain file
-            "teaser_image_url":  teaser_image_url,
-            "submitted_at":      drop["published_at"],
-            "status":            "queued",
-            "retry_count":       0,
-        })
+        job = asyncio.create_task(_queue_for_socials(db, drop, current_user_id))
+        _social_jobs.add(job)
+        job.add_done_callback(_social_job_done)
 
     # Notify target user privately — they see no sender identity
     if data.target_user_id:
@@ -1053,6 +1023,53 @@ async def create_drop(
         "coins_spent": post_cost,
         "message": "Your card is live. Share it anywhere. 🔥",
     }
+
+
+
+_social_jobs: set[asyncio.Task] = set()   # held so a running job isn't garbage-collected
+
+
+def _social_job_done(job: asyncio.Task) -> None:
+    _social_jobs.discard(job)
+    if not job.cancelled() and job.exception():
+        log.error("Queueing a drop for the socials failed", exc_info=job.exception())
+
+
+async def _queue_for_socials(db, drop: dict, sender_id: str) -> None:
+    """Runs after the poster gets their answer: the blurred teaser card, then the socials queue."""
+    drop["published_at"] = now_utc()
+    await db["drops"].update_one(
+        {"_id": drop["_id"]},
+        {"$set": {"published_at": drop["published_at"]}},
+    )
+
+    # Blurred teaser card for socials. If it fails, publishing goes ahead without it.
+    teaser_image_url = None
+    try:
+        from app.services.card_generator import generate_teaser_card, upload_teaser_card
+        teaser_bytes = await generate_teaser_card(drop)
+        teaser_image_url = await asyncio.to_thread(upload_teaser_card, teaser_bytes, str(drop["_id"]))
+        if teaser_image_url:
+            await db["drops"].update_one(
+                {"_id": drop["_id"]},
+                {"$set": {"card_image_url": teaser_image_url}},
+            )
+    except Exception as e:
+        print(f"⚠️ Teaser card generation failed for drop {drop['_id']}: {e}")
+
+    await db["publisher_queue"].insert_one({
+        "_id":               ObjectId(),
+        "drop_id":           str(drop["_id"]),
+        "sender_id":         sender_id,
+        "theme":             drop.get("theme"),
+        "media_type":        drop.get("media_type"),
+        "confession":        drop.get("social_caption") or drop.get("confession"),
+        "media_url":         drop.get("media_download_url") or drop.get("media_url"),   # socials need a plain file
+        "teaser_image_url":  teaser_image_url,
+        "submitted_at":      drop["published_at"],
+        "status":            "queued",
+        "retry_count":       0,
+    })
 
 
 async def _update_confession_streak(user_id: str, db):

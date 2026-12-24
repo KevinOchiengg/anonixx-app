@@ -1,7 +1,8 @@
 """Publishes queued drops to TikTok, Facebook, Instagram and X at the same time.
 Videos go to Facebook and Instagram as Reels (the watermarked share file), voice drops as
 their audiogram; text drops post the teaser card. X posts the card, TikTok the real media.
-Instagram gets at most one post per INSTAGRAM_POST_GAP_MINUTES. A super admin's manual post
+Instagram gets at most one post per INSTAGRAM_POST_GAP_MINUTES; a drop that lands inside the gap is
+held as an Instagram-only follow-up for when it ends (only the newest one waits). A super admin's manual post
 ("manual": True) keeps its caption, goes only to the pages in "only", skips the spacing and isn't retried.
 Queue status: posted | partial | failed (retried) | failed_permanent."""
 
@@ -9,6 +10,8 @@ import asyncio
 import logging
 from contextlib import nullcontext
 from datetime import datetime, timezone, timedelta
+
+from bson import ObjectId
 
 from app.config import settings
 from app.database import get_database
@@ -26,6 +29,17 @@ POLL_INTERVAL_SECONDS = 30
 BATCH_SIZE            = 5
 MAX_RETRIES           = 3
 RETRY_DELAYS          = [300, 900, 3600]   # 5 min → 15 min → 1 h
+
+
+class InstagramSpaced(PlatformSkipped):
+    """Instagram posted inside the gap; the drop can go out at retry_at."""
+
+    def __init__(self, retry_at: datetime):
+        super().__init__("Instagram posted recently")
+        self.retry_at = retry_at
+
+
+FOLLOW_UP_FIELDS = ("drop_id", "sender_id", "theme", "media_type", "confession", "media_url", "teaser_image_url")
 
 
 def _now() -> datetime:
@@ -78,7 +92,7 @@ class PublisherWorker:
 
         if limit == 1:
             recent = await db["publisher_queue"].find_one(
-                {"processing_started_at": {"$gte": now - timedelta(minutes=gap)}},
+                {"processing_started_at": {"$gte": now - timedelta(minutes=gap)}, "follow_up": {"$exists": False}},
                 {"_id": 1},
             )
             if recent:
@@ -88,7 +102,8 @@ class PublisherWorker:
             db["publisher_queue"]
             .find({
                 "$or": [
-                    {"status": "queued"},
+                    {"status": "queued", "not_before": None},
+                    {"status": "queued", "not_before": {"$lte": now}},
                     {
                         "status":        "failed",
                         "retry_count":   {"$lt": MAX_RETRIES},
@@ -126,7 +141,6 @@ class PublisherWorker:
             return   # another task already claimed this entry
 
         # Never post link-up drops; 18+ only when the super admin posts it by hand.
-        from bson import ObjectId
         try:
             drop = await db["drops"].find_one(
                 {"_id": ObjectId(entry.get("drop_id"))},
@@ -173,6 +187,9 @@ class PublisherWorker:
                     "error":        None,
                 }},
             )
+            held = platform_results.get("instagram", {}).get("retry_at")
+            if held:
+                await self._hold_for_instagram(db, entry, held)
             log.info(
                 "PublisherWorker: drop %s → %s  (platforms: %s)",
                 entry.get("drop_id"),
@@ -269,7 +286,9 @@ class PublisherWorker:
         platform_errors:  dict = {}
 
         for platform, result in zip(coros.keys(), results):
-            if isinstance(result, PlatformSkipped):
+            if isinstance(result, InstagramSpaced):
+                platform_results[platform] = {"status": "held", "reason": str(result), "retry_at": result.retry_at}
+            elif isinstance(result, PlatformSkipped):
                 platform_results[platform] = {
                     "status": "skipped",
                     "reason": str(result),
@@ -360,25 +379,46 @@ class PublisherWorker:
     async def _call_instagram_spaced(
         self, db, media_type: str, confession: str, media_url: str | None, card_url: str | None
     ):
-        """One Instagram post per INSTAGRAM_POST_GAP_MINUTES; later drops skip Instagram."""
+        """One Instagram post per INSTAGRAM_POST_GAP_MINUTES; a drop inside the gap is held for its end."""
         gap = timedelta(minutes=max(0, settings.INSTAGRAM_POST_GAP_MINUTES))
         now = _now()
         previous = self._ig_claimed_at
         if previous and now - previous < gap:
-            raise PlatformSkipped("Instagram posted recently")
+            raise InstagramSpaced(previous + gap)
         self._ig_claimed_at = now
         recent = await db["publisher_queue"].find_one(
             {"platforms.instagram.status": "posted", "processed_at": {"$gte": now - gap}},
-            {"_id": 1},
+            {"processed_at": 1},
+            sort=[("processed_at", -1)],
         )
         if recent:
             self._ig_claimed_at = previous
-            raise PlatformSkipped("Instagram posted recently")
+            last = recent["processed_at"]
+            if last.tzinfo is None:
+                last = last.replace(tzinfo=timezone.utc)
+            raise InstagramSpaced(last + gap)
         try:
             return await self._call_instagram(media_type, confession, media_url, card_url)
         except Exception:
             self._ig_claimed_at = previous
             raise
+
+    async def _hold_for_instagram(self, db, entry: dict, retry_at: datetime):
+        """Queues an Instagram-only copy for when the gap ends; an older held copy gives way."""
+        await db["publisher_queue"].update_many(
+            {"follow_up": "instagram", "status": "queued"},
+            {"$set": {"status": "skipped", "error": "A newer drop took the Instagram slot", "processed_at": _now()}},
+        )
+        await db["publisher_queue"].insert_one({
+            **{k: entry.get(k) for k in FOLLOW_UP_FIELDS},
+            "_id":          ObjectId(),
+            "only":         ["instagram"],
+            "follow_up":    "instagram",
+            "not_before":   retry_at,
+            "submitted_at": _now(),
+            "status":       "queued",
+            "retry_count":  0,
+        })
 
     async def _call_x(
         self, media_type: str, confession: str, media_url: str | None, teaser_url: str | None, drop_id: str | None
