@@ -25,11 +25,10 @@ type Props = {
   onFiles: (files: File[]) => void;
   onDraft: (id: string) => void;
   onFolder: () => void;
-  folderNote: React.ReactNode;
   schedRefresh: number;
 };
 
-export default function PickStep({ onPick, onFiles, onDraft, onFolder, folderNote, schedRefresh }: Props) {
+export default function PickStep({ onPick, onFiles, onDraft, onFolder, schedRefresh }: Props) {
   const [drag, setDrag] = useState(false);
   const [tab, setTab] = useState<"drafts" | "soon">("drafts");
   const [drafts, setDrafts] = useState<DraftSummary[] | null>(null);
@@ -91,7 +90,6 @@ export default function PickStep({ onPick, onFiles, onDraft, onFolder, folderNot
 
       <div className="st-folder">
         <button type="button" className="st-link" onClick={onFolder}><FolderOpen size={14} strokeWidth={2} /> Post a whole folder of videos</button>
-        {folderNote}
       </div>
 
       <div className="st-seg wide" role="tablist" aria-label="Your posts">

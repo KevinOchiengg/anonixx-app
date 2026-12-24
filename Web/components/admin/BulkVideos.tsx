@@ -8,7 +8,6 @@ import { uploadFile } from "@/lib/upload";
 import { defaultEdit, isMeaningful } from "@/lib/videoEdit";
 import { askConfirm } from "@/lib/confirm";
 import { videoLength } from "../compose/MediaPicker";
-import { listFiles, type DirHandle } from "@/lib/folderWatch";
 import "../../app/poststudio.css";
 import "../../app/bulk.css";
 
@@ -16,7 +15,6 @@ const PARALLEL = 3;
 const MAX_VID_MB = 500;
 const VIDEO_EXT = /\.(mp4|mov|m4v|webm|mkv|avi|3gp)$/i;
 const DONE_KEY = "anx:bulk:done";
-const WATCH_EVERY_MS = 3 * 60 * 1000;
 
 type Status = "waiting" | "uploading" | "posting" | "done" | "failed";
 type Item = { key: string; file: File; status: Status; pct: number; error: string; tries: number; up?: BgUpload };
@@ -59,10 +57,10 @@ function fmtDuration(sec: number) {
   return h ? `${h}h ${m}m` : `${Math.max(1, m)}m`;
 }
 
-export default function BulkVideos({ initial, dir, onClose }: { initial: File[]; dir?: DirHandle; onClose: () => void }) {
+export default function BulkVideos({ initial, onClose }: { initial: File[]; onClose: () => void }) {
   const [items, setItems] = useState<Item[]>([]);
   const [, bump] = useReducer((n: number) => n + 1, 0);
-  const [share, setShare] = useState(true);
+  const [share, setShare] = useState(false);
   const [audience, setAudience] = useState<"" | "all" | "adult">("adult");
   const [askAudience, setAskAudience] = useState(false);
   const mature = audience === "adult";
@@ -71,10 +69,6 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
   const [startedAt, setStartedAt] = useState(0);
   const [checking, setChecking] = useState(true);
   const [phase, setPhase] = useState("Reading the folder…");
-  const [scanning, setScanning] = useState(false);
-  const [lastCheck, setLastCheck] = useState(0);
-  const [watching, setWatching] = useState(false);
-  const watchingRef = useRef(false);
   const skippedKeys = useRef(new Set<string>());
   const queue = useRef<Item[]>([]);
   const runningRef = useRef(false);
@@ -107,46 +101,26 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
     if (seeded.current) return;
     seeded.current = true;
     void (async () => {
-      let files = initial.filter(isVideoFile);
-      if (dir) {
-        try { files = await listFiles(dir, isVideoFile); } catch { files = []; }
-      }
+      const files = initial.filter(isVideoFile);
       setPhase(files.length ? `Found ${files.length} video${files.length === 1 ? "" : "s"}. Checking which are already posted…` : "Reading the folder…");
       const { posted, big } = await addFiles(files);
-      setLastCheck(Date.now());
       const parts = [];
       if (posted) parts.push(`${posted} already posted`);
       if (big) parts.push(`${big} over ${MAX_VID_MB}MB`);
       setSkipped(parts.length ? `Skipped ${parts.join(" and ")}.` : "");
       setChecking(false);
     })();
-  }, [initial, dir]);
+  }, [initial]);
 
   useEffect(() => {
-    if (!watching || !dir) return;
-    const t = setInterval(async () => {
-      setScanning(true);
-      try {
-        const { added } = await addFiles(await listFiles(dir, isVideoFile));
-        if (added && watchingRef.current && !runningRef.current) resume();
-      } catch { /* folder moved or access lost; try again next round */ } finally {
-        setScanning(false);
-        setLastCheck(Date.now());
-      }
-    }, WATCH_EVERY_MS);
-    return () => clearInterval(t);
-  }, [watching, dir]);
-
-  const live = running || watching;
-  useEffect(() => {
-    if (!live) return;
+    if (!running) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
     window.addEventListener("beforeunload", warn);
     let lock: { release(): Promise<void> } | null = null;
     const nav = navigator as Navigator & { wakeLock?: { request(t: "screen"): Promise<{ release(): Promise<void> }> } };
     nav.wakeLock?.request("screen").then((l) => { lock = l; }).catch(() => {});
     return () => { window.removeEventListener("beforeunload", warn); lock?.release().catch(() => {}); };
-  }, [live]);
+  }, [running]);
 
   function pump() {
     while (runningRef.current && active.current < PARALLEL) {
@@ -232,27 +206,15 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
     settings.current = { share, mature };
     setStartedAt(Date.now());
     doneSince.current = 0;
-    if (dir) {
-      queue.current.forEach((x) => { if (x.status === "failed") { x.status = "waiting"; x.tries = 0; } });
-      watchingRef.current = true;
-      setWatching(true);
-    }
     resume();
-  }
-
-  function stopWatching() {
-    watchingRef.current = false;
-    setWatching(false);
   }
 
   async function start() {
     if (!audience) { setAskAudience(true); return; }
     const n = queue.current.filter((x) => x.status === "waiting").length;
     const ok = await askConfirm({
-      title: dir ? `Watch ${dir.name}?` : `Post ${n} videos?`,
-      message: dir
-        ? "Videos in it go live as they upload, and new ones post on their own. Keep this tab open."
-        : "Each one goes live as soon as it uploads. Keep this tab open until they finish.",
+      title: `Post ${n} videos?`,
+      message: "Each one goes live as soon as it uploads. Keep this tab open until they finish.",
       confirmLabel: "Post them",
       icon: "info",
     });
@@ -267,7 +229,6 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
       icon: "warning",
     });
     if (!ok) return;
-    stopWatching();
     runningRef.current = false;
     setRunning(false);
     queue.current.forEach((x) => x.up?.cancel());
@@ -284,7 +245,7 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
   async function back() {
     const left = queue.current.filter((i) => i.status === "waiting" || i.status === "failed").length;
     const posted = queue.current.some((i) => i.status === "done");
-    if (watching || (left && posted)) {
+    if (left && posted) {
       const ok = await askConfirm({ title: "Leave folder posting?", message: `${left} videos aren't posted yet. Posted ones stay up.`, confirmLabel: "Leave", icon: "leave" });
       if (!ok) return;
     }
@@ -307,9 +268,9 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
       <div className="ps-head bk-head">
         <div>
           <h2>Post a drop</h2>
-          <p>{dir ? `New videos added to ${dir.name} post on their own while this tab is open.` : "Every video in the folder posts as its own drop, one after another."}</p>
+          <p>Every video in the folder posts as its own drop, one after another.</p>
         </div>
-        {!live ? <button type="button" className="ps-btn" onClick={back}>Back</button> : null}
+        {!running ? <button type="button" className="ps-btn" onClick={back}>Back</button> : null}
       </div>
 
       <section className="ps-sec bk-card">
@@ -319,7 +280,6 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
               <b>{started ? `${doneCount} of ${total} posted` : `${total} videos ready`}</b>
               <span>
                 {running ? (eta ? `about ${fmtDuration(eta)} left` : "working…")
-                  : watching ? (scanning ? "Checking for new videos…" : "Watching")
                   : failed.length && !waiting.length ? `${failed.length} failed`
                   : doneCount === total ? "All posted"
                   : started ? "Paused" : fmtMB(size)}
@@ -328,13 +288,13 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
             {started ? <div className="bk-bar"><i style={{ width: `${pct}%` }} /></div> : null}
           </>
         ) : (
-          checking || scanning ? (
-            <div className="bk-checking" role="status"><span className="bk-spin" aria-hidden /><b>{checking ? phase : "Checking for new videos…"}</b></div>
-          ) : <b>{watching ? "Watching for new videos." : "No new videos in that folder."}</b>
+          checking ? (
+            <div className="bk-checking" role="status"><span className="bk-spin" aria-hidden /><b>{phase}</b></div>
+          ) : <b>No new videos in that folder.</b>
         )}
         {skipped ? <p className="bk-note">{skipped}</p> : null}
 
-        {!started && !watching && (total || dir) ? (
+        {!started && total ? (
           <>
             <div className="bk-audience" role="group" aria-label="Who are these videos for?">
               <b>Who are these videos for?</b>
@@ -377,26 +337,21 @@ export default function BulkVideos({ initial, dir, onClose }: { initial: File[];
           </details>
         ) : null}
 
-        {started && !dir ? <p className="bk-note">If this tab closes, choose the same folder again and it carries on where it stopped.</p> : null}
+        {started ? <p className="bk-note">If this tab closes, choose the same folder again and it carries on where it stopped.</p> : null}
       </section>
 
       <div className="ps-bar">
         <div className="ps-bar-msg">
           {running ? <span>Posting {busy.length} at a time. Keep this tab open.</span>
-            : watching ? <span>Checks for new videos every 3 minutes{lastCheck ? `, last at ${new Date(lastCheck).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : ""}. Keep this tab open.</span>
             : checking ? <span className="mute">Checking the folder…</span>
-            : <span className="mute">{waiting.length || dir ? "Ready when you are." : ""}</span>}
+            : <span className="mute">{waiting.length ? "Ready when you are." : ""}</span>}
         </div>
         {running ? (
           <button type="button" className="ps-btn big" onClick={pause}>Pause</button>
-        ) : watching ? (
-          <button type="button" className="ps-btn big" onClick={stopWatching}>Stop watching</button>
-        ) : checking ? null : failed.length && !waiting.length && !dir ? (
+        ) : checking ? null : failed.length && !waiting.length ? (
           <button type="button" className="ps-btn primary big" onClick={retryFailed}>Retry {failed.length} failed</button>
         ) : waiting.length ? (
-          <button type="button" className="ps-btn primary big" onClick={start}>{started ? "Resume" : dir ? "Start watching" : `Post ${waiting.length} videos`}</button>
-        ) : dir ? (
-          <button type="button" className="ps-btn primary big" onClick={start}>Start watching</button>
+          <button type="button" className="ps-btn primary big" onClick={start}>{started ? "Resume" : `Post ${waiting.length} videos`}</button>
         ) : (
           <button type="button" className="ps-btn primary big" onClick={onClose}>Done</button>
         )}

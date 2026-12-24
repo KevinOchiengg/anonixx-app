@@ -6,7 +6,6 @@ import { api } from "@/lib/api";
 import Sheet from "../../Sheet";
 import { useAdminRole } from "../AdminShell";
 import BulkVideos, { isVideoFile } from "../BulkVideos";
-import { allowRead, canWatchFolder, loadFolder, pickFolder, saveFolder, type DirHandle } from "@/lib/folderWatch";
 import { captureCover } from "@/lib/coverFrame";
 import { queueStreamDrop, waitForStreamDrop } from "@/lib/streamVideo";
 import { BgUpload } from "@/lib/bgUpload";
@@ -77,9 +76,6 @@ export default function Studio() {
   const [topicNote, setTopicNote] = useState("");
   const [bestTimes, setBestTimes] = useState<{ at_utc: string }[]>([]);
   const [bulk, setBulk] = useState<File[] | null>(null);
-  const [watchDir, setWatchDir] = useState<DirHandle | null>(null);
-  const [savedDir, setSavedDir] = useState<DirHandle | null>(null);
-  const [canWatch, setCanWatch] = useState(false);
   const [offerMeta, setOfferMeta] = useState<OfferMeta | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const early = useRef(new Map<string, EarlyUpload>());
@@ -95,7 +91,6 @@ export default function Studio() {
     api<{ suggestions: { at_utc: string }[]; enough_data: boolean }>(`/admin/insights/best-times?days=28&tz=${tz}`)
       .then((r) => setBestTimes(r.enough_data ? r.suggestions.slice(0, 3) : []))
       .catch(() => {});
-    if (canWatchFolder()) { setCanWatch(true); loadFolder().then((d) => { if (d) setSavedDir(d); }); }
   }, []);
   useEffect(() => {
     if (isSuper) api<OfferMeta>("/ads/admin/interests").then(setOfferMeta).catch(() => {});
@@ -438,7 +433,7 @@ export default function Studio() {
     const onCancel = () => { folderOpen.current = false; setBusy(""); };
     el.addEventListener("cancel", onCancel);
     return () => el.removeEventListener("cancel", onCancel);
-  }, [step, bulk, watchDir, published]);
+  }, [step, bulk, published]);
 
   function openFolder() {
     folderOpen.current = true;
@@ -447,20 +442,7 @@ export default function Studio() {
     folderRef.current?.click();
   }
 
-  async function watchNew() {
-    const d = await pickFolder();
-    if (!d) return;
-    await saveFolder(d);
-    setSavedDir(d);
-    setWatchDir(d);
-  }
-  async function watchSaved() {
-    if (savedDir && (await allowRead(savedDir))) setWatchDir(savedDir);
-    else setError("Couldn't open that folder. Choose it again.");
-  }
-
   if (bulk) return <BulkVideos initial={bulk} onClose={() => setBulk(null)} />;
-  if (watchDir) return <BulkVideos initial={[]} dir={watchDir} onClose={() => setWatchDir(null)} />;
 
   if (published) {
     const link = published.id ? `${window.location.origin}/drop/${published.id}` : "";
@@ -560,11 +542,6 @@ export default function Studio() {
           onFiles={dropFiles}
           onDraft={loadDraft}
           onFolder={openFolder}
-          folderNote={canWatch ? (
-            savedDir ? (
-              <><button type="button" className="st-link" onClick={watchSaved}>Keep watching {savedDir.name}</button><button type="button" className="st-link" onClick={watchNew}>Watch another folder</button></>
-            ) : <button type="button" className="st-link" onClick={watchNew}>Watch a folder and post new videos on their own</button>
-          ) : null}
           schedRefresh={schedRefresh}
         />
       ) : step === "edit" ? (
