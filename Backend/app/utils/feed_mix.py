@@ -12,7 +12,6 @@ A missing key = not started, "END" = exhausted.
 import asyncio
 import logging
 import random
-import re
 import time
 from datetime import datetime, timedelta
 from typing import Optional
@@ -265,7 +264,6 @@ def splice_showcase(page: list, showcase: list) -> list:
 OPENER_DAYS = 30
 OPENER_POOL = 5
 OPENER_SCAN = 40
-_PROMPT = re.compile(r"\bconfess\b")  # "Confess the ..." prompts ask; they don't confess
 OPENER_MIN_CHARS = 60
 
 
@@ -287,7 +285,7 @@ async def fetch_opener(db, base_query: dict, now: datetime) -> Optional[dict]:
 def _opener_ok(drop: dict) -> bool:
     """A real confession: not an official "Confess ..." prompt and not a post about Anonixx."""
     folded = fold(drop.get("confession") or "")
-    return showcase_ok(drop) and not _PROMPT.search(folded) and "anonixx" not in folded
+    return showcase_ok(drop) and "anonixx" not in folded
 
 
 def lead_with(page: list, drop: Optional[dict]) -> list:

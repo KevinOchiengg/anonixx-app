@@ -91,12 +91,13 @@ def held(drop: dict) -> bool:
 # feed: no explicit words the 18+ filter missed, no shouting adverts, no "hmu / DM me" asks and
 # no members advertising Anonixx itself.
 _SOLICITING = re.compile(r"\b(?:wanna have (?:some )?fun|hmu|dm me|inbox me)\b")
+_PROMPT = re.compile(r"\bconfess\b")  # "Confess the ..." prompts ask; they don't confess
 
 
 def showcase_ok(drop: dict) -> bool:
     text = drop.get("confession") or ""
     folded = fold(text)
-    if classify_sensitivity(text) == "mature" or _SOLICITING.search(folded):
+    if classify_sensitivity(text) == "mature" or _SOLICITING.search(folded) or _PROMPT.search(folded):
         return False
     letters = [c for c in text if c.isalpha()]
     if len(letters) >= 20 and sum(c.isupper() for c in letters) > len(letters) / 2:
