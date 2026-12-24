@@ -15,12 +15,6 @@ export const metadata: Metadata = {
   openGraph: { title: TITLE, description: DESCRIPTION, url: `${SITE_URL}/connections`, images: [{ url: "/og", width: 1200, height: 630 }] },
 };
 
-const STEPS = [
-  { h: "Find someone", p: "A drop, a Live or a Room catches your eye. Everyone shows up under a hidden name." },
-  { h: "Knock", p: "Send a Knock with a short note. The owner sees it on their list and decides." },
-  { h: "Link Up", p: "If they Let you In, a private chat opens for the two of you. If not, nothing opens." },
-];
-
 const FAQ = [
   { q: "Is it free to connect?", a: "Reading, posting and reacting are free. A Link Up costs coins, held when you Knock and kept only if you're let in. If you're declined, don't hear back within 7 days, or the other person never writes, the coins come back. Two people who Knock on each other link up free." },
   { q: "Can anyone message me?", a: "No. A private chat opens only after you Let someone In. Until then they can't reach you privately." },
@@ -45,60 +39,65 @@ export default function ConnectionsPage() {
   return (
     <>
       <SiteHeader />
-      <main className="land">
+      <main className="lp">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-        <nav className="land-crumbs" aria-label="Breadcrumb"><Link href="/">Anonixx</Link><span>/</span><span>Connections</span></nav>
-        <header className="land-hero">
+        <header className="lp-hero lp-pad">
           <h1>Meet people without giving yourself away.</h1>
-          <p>Read someone&apos;s drop, Knock on their Room, and link up only when you both want to.</p>
-          <Link href="/signup?next=/" className="land-cta">Explore connections</Link>
+          <p className="lp-lede">Here is how one connection happens, start to finish.</p>
         </header>
 
-        <section>
-          <h2>How connecting works</h2>
-          <div className="land-steps">
-            {STEPS.map((s, i) => (
-              <div key={s.h} className="land-step"><b>{i + 1}</b><h3>{s.h}</h3><p>{s.p}</p></div>
-            ))}
-          </div>
+        <section aria-label="How connecting works" className="lp-pad">
+          <ol className="lp-line">
+            <li>
+              <div className="lp-step">
+                <p className="lp-kicker">You read</p>
+                <div className="lp-post">
+                  <small>VelvetFox · Hookup</small>
+                  <p className="lp-serif">New in town, tired of small talk. Somebody show me where the good coffee is.</p>
+                </div>
+              </div>
+            </li>
+            <li>
+              <div className="lp-step">
+                <p className="lp-kicker">You Knock</p>
+                <div className="lp-bubble me">I know a place with terrible chairs and perfect coffee.</div>
+                <p>A short note. They see it on their list and decide. Your coins are held, not spent.</p>
+              </div>
+            </li>
+            <li>
+              <div className="lp-step">
+                <p className="lp-kicker">They let you in</p>
+                <div className="lp-choice" aria-hidden><span>Decline</span><span>Accept</span></div>
+                <p>If they say no, or don&apos;t answer within 7 days, your coins come back.</p>
+              </div>
+            </li>
+            <li>
+              <div className="lp-step">
+                <p className="lp-kicker">You talk</p>
+                <div className="lp-bubble them">Terrible chairs. Bold opening. Go on.</div>
+                <p>A private chat for the two of you, still under hidden names. Messages, photos, voice notes, and a call when you&apos;re both ready.</p>
+              </div>
+            </li>
+          </ol>
+          <Link href="/signup?next=/" className="lp-btn wide">Explore connections</Link>
         </section>
 
-        <section>
-          <h2>Private chat, on your terms</h2>
-          <p>
-            Once you link up, you get a one-to-one chat in your Rooms. Send messages, photos and voice notes, or start a
-            call when you&apos;re both ready. Chats never appear on the feed or in search.
-          </p>
-        </section>
-
-        <section>
+        <section className="lp-sec lp-pad">
           <h2>Dating, hookups or just talking</h2>
           <p>
-            People come for different things, and drops say what they&apos;re after. Some want a date, some want someone
-            to talk to at night, some want something casual. Nobody is matched for you. You choose who to Knock on, and
-            they choose whether to answer.
+            Drops say what people are after: a date, someone to talk to at night, something casual. Nobody is matched for
+            you. You choose who to Knock on, and they choose whether to answer. Contact details are blocked in drops, every
+            drop is moderated, and every account is 18+.
           </p>
+          <p>New here? Read <Link href="/confessions">anonymous confessions</Link> first, or catch someone on a <Link href="/lives">Live</Link>.</p>
         </section>
 
-        <section>
-          <h2>Mutual by design</h2>
-          <p>
-            Nothing happens unless both people say yes. Phone numbers and contact details are blocked in drops, so nobody
-            gets pushed off the app before they&apos;re ready. Every account is 18+, drops are moderated, and anyone can be
-            blocked or reported in one tap.
-          </p>
-          <p>New to meeting people online? Read <Link href="/confessions">anonymous confessions</Link> first, or catch someone on a <Link href="/lives">Live</Link>.</p>
+        <section className="lp-sec lp-pad">
+          <h2>Asked a lot</h2>
+          <div className="lp-qa">
+            {FAQ.map((f) => <div key={f.q}><h3>{f.q}</h3><p>{f.a}</p></div>)}
+          </div>
         </section>
-
-        <section className="land-faq">
-          <h2>Questions</h2>
-          {FAQ.map((f) => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}
-        </section>
-
-        <div className="land-end">
-          <h2>Someone out there is wondering about you too.</h2>
-          <Link href="/signup?next=/" className="land-cta">Explore connections</Link>
-        </div>
       </main>
       <SiteFooter />
     </>

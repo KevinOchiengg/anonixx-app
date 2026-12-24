@@ -7,11 +7,13 @@ export type Guide = {
   intro: string;
   sections: { h: string; p: string[] }[];
   cta: { href: string; label: string };
+  group: "confessing" | "meeting";
 };
 
 export const GUIDES: Guide[] = [
   {
     slug: "how-to-confess-anonymously",
+    group: "confessing",
     title: "How to confess something anonymously, and keep it anonymous",
     description: "A practical guide to sharing a secret online without it leading back to you: what to leave out, where to post, and what to expect after.",
     date: "2026-12-09",
@@ -57,6 +59,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: "why-people-confess-to-strangers",
+    group: "confessing",
     title: "Why people tell strangers what they can't tell anyone else",
     description: "Why anonymous confessions feel easier than talking to friends, and what people get from saying it out loud to someone who doesn't know them.",
     date: "2026-12-09",
@@ -99,6 +102,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: "meet-new-people-online-safely",
+    group: "meeting",
     title: "How to meet new people online safely",
     description: "Simple habits for meeting people online without oversharing: protecting your details, reading the signs, and moving at your own pace.",
     date: "2026-12-09",
@@ -142,6 +146,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: "first-message-ideas",
+    group: "meeting",
     title: "What to say first: opening messages that actually get replies",
     description: "How to start a conversation with someone new online: why \"hey\" fails, what works instead, and examples you can adapt.",
     date: "2026-12-09",
@@ -184,6 +189,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: "boundaries-meeting-someone-online",
+    group: "meeting",
     title: "Setting boundaries when you meet someone online",
     description: "How to decide your limits before you start talking to someone new, say them clearly, and notice when they aren't respected.",
     date: "2026-12-09",
@@ -224,6 +230,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: "apps-like-whisper",
+    group: "confessing",
     title: "Apps like Whisper: where to confess now Whisper is gone",
     description: "Whisper is gone. Here are the apps and sites still running where you can share a secret anonymously, and what each one is actually like.",
     date: "2026-12-11",
@@ -309,6 +316,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: "best-anonymous-confession-apps",
+    group: "confessing",
     title: "Best anonymous confession apps and websites",
     description: "Where to share a secret anonymously: confession apps and websites still running, who each suits, and how to keep it from leading back to you.",
     date: "2026-12-11",
@@ -401,6 +409,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: "best-anonymous-hookup-apps",
+    group: "meeting",
     title: "Best anonymous hookup apps for adults",
     description: "Discreet ways for adults to meet without giving their name away: anonymous hookup and dating apps compared on privacy, consent and who each one suits. 18+.",
     date: "2026-12-11",
@@ -471,6 +480,12 @@ export const GUIDES: Guide[] = [
 ];
 
 export const publishedGuides = () => GUIDES.filter((g) => !g.draft);
+export const GUIDE_GROUPS = [["confessing", "Confessing"], ["meeting", "Meeting people"]] as const;
+/** Minutes to read at about 220 words a minute. */
+export const readMinutes = (g: Guide) => {
+  const words = [g.intro, ...g.sections.flatMap((x) => [x.h, ...x.p])].join(" ").split(/\s+/).length;
+  return Math.max(1, Math.round(words / 220));
+};
 /** Up to `n` other published guides, newest first, for the "Related guides" box. */
 export const relatedGuides = (slug: string, n = 3) =>
   publishedGuides().filter((g) => g.slug !== slug).sort((x, y) => y.date.localeCompare(x.date)).slice(0, n);

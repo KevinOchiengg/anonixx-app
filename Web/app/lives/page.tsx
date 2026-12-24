@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import LivesPage from "@/components/lives/LivesPage";
-import { SITE_URL } from "@/lib/api";
+import LivesPage, { LiveTile } from "@/components/lives/LivesPage";
+import { fetchLiveNow, SITE_URL } from "@/lib/api";
 
 const TITLE = "Live Conversations: Anonymous Lives";
 const DESCRIPTION =
@@ -14,29 +14,57 @@ export const metadata: Metadata = {
   openGraph: { title: TITLE, description: DESCRIPTION, url: `${SITE_URL}/lives`, images: [{ url: "/og", width: 1200, height: 630 }] },
 };
 
-function Intro() {
+async function Intro() {
+  const lives = (await fetchLiveNow())?.lives ?? [];
+  const on = lives.length > 0;
   return (
-    <div className="land" style={{ paddingTop: 8 }}>
-      <header className="land-hero">
-        <h2 style={{ fontSize: 28, margin: 0 }}>Anonymous, live, right now.</h2>
-        <p>Hosts go live under a hidden name. Drop in for a free 30-second preview, stay with coins, and talk in real time.</p>
-        <Link href="/login?next=/lives" className="land-cta">Explore Live</Link>
-      </header>
-      <section>
-        <h3>How Lives work</h3>
-        <p>Pick a Live that&apos;s on now or set a reminder for one coming up. The preview is free. If you want to stay, you join with the coins the host has set, then chat with the host and send gifts.</p>
+    <div className="lp">
+      <section className="lp-room">
+        <p className={`lp-on${on ? " live" : ""}`}>ON NOW</p>
+        {on ? (
+          <>
+            <h2>{lives.length === 1 ? "One person is live." : `${lives.length} people are live.`}</h2>
+            <div className="lv-grid">{lives.slice(0, 4).map((l) => <LiveTile key={l.id} live={l} />)}</div>
+            <p className="lp-lede">Watch free for 30 seconds, then stay with coins.</p>
+            <Link href="/login?next=/lives" className="lp-btn wide">Explore Live</Link>
+          </>
+        ) : (
+          <>
+            <h2>Nobody&apos;s live right now.</h2>
+            <p className="lp-lede">The room is yours. Go live under a hidden name, set your price, and keep most of what people pay to stay.</p>
+            <Link href="/login?next=/lives/new" className="lp-btn wide">Go live</Link>
+            <Link href="/" className="lp-more">Read confessions while you wait</Link>
+          </>
+        )}
       </section>
-      <section>
-        <h3>Go live yourself</h3>
-        <p>Confirm you&apos;re 18+, add your payout details, then pick a title, a cover and your price. Go live now or schedule it, earn from entries and gifts, and keep your name hidden the whole time.</p>
+      {on ? null : <p className="lp-note lp-pad">When someone is live, their cover shows here with a free 30-second preview.</p>}
+
+      <section className="lp-sec lp-pad">
+        <h2>Two ways in</h2>
+        <div className="lp-two">
+          <div><h3>Watch</h3><p>Preview free for 30 seconds. Stay with the coins the host set, chat and send gifts.</p></div>
+          <div><h3>Host</h3><p>Confirm you&apos;re 18+, add payout details, then pick a title, a cover and your price. Go live now or schedule it.</p></div>
+        </div>
       </section>
-      <section>
-        <h3>More on Anonixx</h3>
-        <p>Read <Link href="/confessions">anonymous confessions</Link> or see how <Link href="/connections">connections</Link> work.</p>
+
+      <section className="lp-sec lp-pad">
+        <h2>What hosts keep</h2>
+        <p className="lp-big lp-serif">80%</p>
+        <p>of every entry, and all of your gifts. Your name stays hidden the whole time.</p>
+      </section>
+
+      <section className="lp-sec lp-pad">
+        <h2>More on Anonixx</h2>
+        <ul className="lp-arrows">
+          <li><Link href="/confessions">Anonymous confessions</Link></li>
+          <li><Link href="/connections">How connections work</Link></li>
+        </ul>
       </section>
     </div>
   );
 }
+
+export const revalidate = 60;
 
 export default function Page() {
   return <LivesPage intro={<Intro />} />;

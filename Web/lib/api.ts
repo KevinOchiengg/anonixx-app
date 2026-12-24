@@ -113,6 +113,8 @@ export const fetchPublicTopic = (id: string) =>
 export type PublicPlace = { id: string; label: string };
 export const fetchPublicConfessions = () =>
   get<{ posts: Post[]; topics: PublicTopic[]; places: PublicPlace[] }>("/public/confessions", 3600);
+export const fetchLiveNow = () =>
+  get<{ lives: import("@/lib/lives").LiveCard[] }>("/lives?tab=live&platform=web", 60);
 export const fetchPublicPlaces = () => get<{ places: PublicPlace[] }>("/public/places", 3600);
 export const fetchPublicPlace = (id: string) =>
   get<{ place: string; label: string; posts: Post[] }>(`/public/places/${encodeURIComponent(id)}`, 3600);
