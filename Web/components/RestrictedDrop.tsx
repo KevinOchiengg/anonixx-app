@@ -36,7 +36,6 @@ export default function RestrictedDrop({ id }: { id: string }) {
             {gone ? (
               <>
                 <h2>This drop isn&apos;t available.</h2>
-                <p>It was deleted, or it expired.</p>
                 <Link href="/" className="pill">Back to Anonixx</Link>
               </>
             ) : (
