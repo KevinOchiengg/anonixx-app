@@ -202,6 +202,7 @@ The interface steps back so the confession can speak: full-screen drops, few con
 
 - Lucide only (`lucide-react` on web, `lucide-react-native` in the app, same version), stroke 2.
 - Exception: platform logos. WhatsApp's own logo, in WhatsApp green, on the temporary quick-share button in the feed rail (added December 2026 while traffic grows; it goes when the button does). Share rows (WhatsApp, Telegram, X) show each platform's own logo, white on a tile in the platform's colour (`Web/components/BrandLogos.tsx`, from Simple Icons).
+- Exception: the two text-confession labels use our own drawn icons (`Web/components/KindIcons.tsx`, app `components/feed/KindIcons.jsx`): Confession is a coral masquerade mask with a side handle; Hookup is joined Venus (pink #FF6FAE) and Mars (blue #5AA9FF) signs. Founder's choice, December 2026.
 - Menu and settings rows: a coral icon in a soft rounded coral tile.
 - Feed rail (December 2026, founder's choice): each action sits in a dark see-through circle with its own colour. Like is light coral `#ff9d8c` and turns solid `#FF634A` when liked. Comments are soft blue `#cdd5ff`. Save is gold `#ffd27a` and turns solid `#ffb81f` when saved. Share is teal `#8fe8de`. WhatsApp is its green circle. Each circle's ring is the same colour, faint. Zero counts stay hidden.
 - The current tab gets a soft coral fill. Liked and saved icons are solid.

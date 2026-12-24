@@ -20,7 +20,7 @@
   background: color-mix(in srgb, var(--cc-tint) 10%, transparent);
   border: 1px solid color-mix(in srgb, var(--cc-tint) 35%, transparent);
 }
-.cc-label svg { width: 13px; height: 13px; flex: none; }
+.cc-label svg { width: 16px; height: 16px; flex: none; }
 
 .cc-copy {
   display: grid; gap: 10px; width: 100%; margin-top: 2px;

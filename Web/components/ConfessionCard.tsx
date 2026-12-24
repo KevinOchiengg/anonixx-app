@@ -8,13 +8,11 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "rea
 import type { Post } from "@/lib/api";
 import { CATEGORIES, categoryOf, linkUpFacts, splitConfession, type Category, type Fact } from "@/lib/confession";
 import { hasMarks, Marks, parseMarks, plainOf } from "@/lib/captionMarks";
-import { VenetianMask, VenusAndMars } from "lucide-react";
+import { CoupleIcon, MaskIcon } from "./KindIcons";
 import KnockLabel from "./KnockLabel";
 
 function CategoryIcon({ c }: { c: Category }) {
-  const p = { strokeWidth: 2, "aria-hidden": true } as const;
-  if (c === "linkup") return <VenusAndMars {...p} />;
-  return <VenetianMask {...p} />;
+  return c === "linkup" ? <CoupleIcon /> : <MaskIcon />;
 }
 
 export function CategoryLabel({ c }: { c: Category }) {

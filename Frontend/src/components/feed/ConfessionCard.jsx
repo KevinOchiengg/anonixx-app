@@ -9,7 +9,7 @@ import Marks from '../common/Marks';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { VenetianMask, VenusAndMars } from 'lucide-react-native';
+import { CoupleIcon, MaskIcon } from './KindIcons';
 
 import { T } from '../../utils/theme';
 import { rf, rp, rs, RADIUS, HIT_SLOP } from '../../utils/responsive';
@@ -19,8 +19,8 @@ import KnockLabel from './KnockLabel';
 import { FirstLineProbe, splitFirstLine } from '../common/FirstLine';
 
 export const CATEGORIES = {
-  curiosity: { label: 'Confession', tint: T.primary, Icon: VenetianMask },
-  linkup: { label: 'Hookup', tint: T.primary, Icon: VenusAndMars },
+  curiosity: { label: 'Confession', tint: T.primary, Icon: MaskIcon },
+  linkup: { label: 'Hookup', tint: T.primary, Icon: CoupleIcon },
 };
 
 export const categoryOf = (post) => {
@@ -161,7 +161,7 @@ function ConfessionCard({
       <View style={c.block} pointerEvents="box-none">
         <View>
           <View pointerEvents="none" style={[c.label, { borderColor: alpha(meta.tint, 0.35), backgroundColor: alpha(meta.tint, 0.1) }]}>
-            <Icon size={rs(12)} color={meta.tint} strokeWidth={2} />
+            <Icon size={rs(15)} />
             <Text style={[c.labelText, { color: meta.tint }]}>{meta.label}</Text>
           </View>
 
@@ -227,7 +227,7 @@ export const ConfessionPreview = React.memo(({ category, text, facts = [], name,
       />
       <View style={p.top}>
         <View style={[c.label, { marginBottom: 0, borderColor: alpha(meta.tint, 0.35), backgroundColor: alpha(meta.tint, 0.1) }]}>
-          <Icon size={rs(11)} color={meta.tint} strokeWidth={2} />
+          <Icon size={rs(14)} />
           <Text style={[c.labelText, p.labelText, { color: meta.tint }]}>{meta.label}</Text>
         </View>
         {right}
