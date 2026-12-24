@@ -2,7 +2,7 @@
 .act { display: flex; flex-direction: column; padding-bottom: 24px; }
 
 .act-chips {
-  position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
   padding: 10px 16px 12px; background: var(--bg);
 }
 .act-chips::-webkit-scrollbar { display: none; }
@@ -17,7 +17,7 @@
   color: var(--muted);
 }
 
-.act-row { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 16px; min-height: 68px; }
+.act-row { position: relative; isolation: isolate; display: flex; align-items: center; gap: 12px; padding: 10px 16px; min-height: 68px; }
 .act-open { position: absolute; inset: 0; }
 .act-person { position: relative; z-index: 2; pointer-events: auto; }
 .act-person:hover b { text-decoration: underline; }
