@@ -1,13 +1,15 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Lock } from "lucide-react";
 import { api, type Post } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import Feed from "./Feed";
+import BottomNav from "./BottomNav";
+import { SideNav } from "./FeedSide";
+import { Wordmark } from "./Wordmark";
 
 /** A linked 18+ drop, loaded in the browser so Google only ever gets this page, marked noindex.
- * Says so plainly when it's gone. */
+ * While it loads, it looks like the feed it opens into. */
 export default function RestrictedDrop({ id }: { id: string }) {
   const { ready } = useAuth();
   const [post, setPost] = useState<Post | null>(null);
@@ -23,17 +25,27 @@ export default function RestrictedDrop({ id }: { id: string }) {
   if (post) return <Feed initialPosts={[post]} initialCursor={null} startId={id} />;
 
   return (
-    <main className="page adult-lock">
-      <div className="adult-card">
-        <span className="adult-icon"><Lock size={26} strokeWidth={2} aria-hidden /></span>
-        <h1>{gone ? "It's gone." : "Behind closed doors."}</h1>
-        {gone ? (
-          <>
-            <p>Deleted, or its time ran out.</p>
-            <div className="cta"><Link href="/" className="pill">Back to the feed</Link></div>
-          </>
-        ) : <p className="muted">Opening…</p>}
+    <div className="stage feed-stage">
+      <SideNav />
+      <div className="phone hasnav">
+        <header className="topbar">
+          <Link href="/" className="wordmark" aria-label="Anonixx home"><Wordmark height={22} /></Link>
+        </header>
+        <div className="scroller">
+          <section className="slide limit-slide net-slide">
+            {gone ? (
+              <>
+                <h2>It&apos;s gone.</h2>
+                <p>Deleted, or its time ran out.</p>
+                <Link href="/" className="pill">Back to the feed</Link>
+              </>
+            ) : (
+              <span className="vp-buffer" role="status" aria-label="Loading" />
+            )}
+          </section>
+        </div>
+        <BottomNav />
       </div>
-    </main>
+    </div>
   );
 }
