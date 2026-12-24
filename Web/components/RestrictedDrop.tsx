@@ -32,12 +32,12 @@ export default function RestrictedDrop({ id }: { id: string }) {
           <Link href="/" className="wordmark" aria-label="Anonixx home"><Wordmark height={22} /></Link>
         </header>
         <div className="scroller">
-          <section className="slide limit-slide net-slide">
+          <section className={`slide limit-slide net-slide${gone ? " gone-slide" : ""}`}>
             {gone ? (
               <>
-                <h2>It&apos;s gone.</h2>
-                <p>Deleted, or its time ran out.</p>
-                <Link href="/" className="pill">Back to the feed</Link>
+                <h2>This drop isn&apos;t available.</h2>
+                <p>It was deleted, or it expired.</p>
+                <Link href="/" className="pill">Back to Anonixx</Link>
               </>
             ) : (
               <span className="vp-buffer" role="status" aria-label="Loading" />

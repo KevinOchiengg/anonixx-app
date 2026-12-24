@@ -946,3 +946,6 @@
 .spin { animation: pp-spin 0.9s linear infinite; }
 @keyframes pp-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+/* ---------- linked 18+ drop that is gone ---------- */
+.gone-slide h2 { font-family: var(--font-serif); font-style: italic; font-weight: 600; }
