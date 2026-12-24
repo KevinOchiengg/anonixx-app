@@ -8,7 +8,6 @@ Queue status: posted | partial | failed (retried) | failed_permanent."""
 
 import asyncio
 import logging
-from contextlib import nullcontext
 from datetime import datetime, timezone, timedelta
 
 from bson import ObjectId
@@ -20,7 +19,6 @@ from app.services.facebook_publisher  import facebook_publisher
 from app.services.instagram_publisher import instagram_publisher, PlatformSkipped
 from app.services.x_publisher         import x_publisher
 from app.utils.content_mode import socials_safe
-from app.services.caption_engine import plain_captions
 
 log = logging.getLogger(__name__)
 
@@ -259,7 +257,7 @@ class PublisherWorker:
 
         if "facebook" in only and facebook_publisher.is_configured():
             coros["facebook"] = self._call_facebook(
-                meta_type, confession, meta_url, meta_card, drop_id=drop_id,
+                meta_type, confession, meta_url, meta_card,
             )
 
         if "instagram" in only and instagram_publisher.is_configured():
@@ -278,9 +276,8 @@ class PublisherWorker:
                 "X_API_KEY in your .env file."
             )
 
-        # Run all platforms concurrently; a manual post's caption goes out as written.
-        with plain_captions() if entry.get("manual") else nullcontext():
-            results = await asyncio.gather(*coros.values(), return_exceptions=True)
+        # Run all platforms concurrently.
+        results = await asyncio.gather(*coros.values(), return_exceptions=True)
 
         platform_results: dict = {}
         platform_errors:  dict = {}
@@ -327,14 +324,9 @@ class PublisherWorker:
 
     async def _call_facebook(
         self, media_type: str, confession: str, media_url: str | None, teaser_url: str | None,
-        drop_id: str | None = None,
     ):
         if teaser_url:
-            drop_link = f"{settings.BASE_URL}/drop/{drop_id}" if drop_id else None
-            return await facebook_publisher.post_image(
-                image_url=teaser_url, confession=confession,
-                drop_link=drop_link, drop_id=drop_id,
-            )
+            return await facebook_publisher.post_image(image_url=teaser_url, confession=confession)
         if media_type == "video":
             if not media_url:
                 raise ValueError("Video drop missing media_url.")

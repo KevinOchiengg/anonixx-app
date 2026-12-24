@@ -2,12 +2,11 @@
 Needs FACEBOOK_PAGE_ID and a long-lived FACEBOOK_PAGE_ACCESS_TOKEN."""
 
 import logging
-from typing import Optional
 
 import httpx
 
 from app.config import settings
-from app.services.caption_engine import build_caption, build_teaser_caption, captions_plain
+from app.services.caption_engine import build_caption
 
 log = logging.getLogger(__name__)
 
@@ -61,17 +60,11 @@ class FacebookPublisher:
         self,
         image_url:  str,
         confession: str = "",
-        drop_link:  Optional[str] = None,
-        drop_id:    Optional[str] = None,
     ) -> dict:
-        """Post an image. With `drop_link` it's a teaser card: no confession text, links to the drop."""
+        """Post an image (a photo, or the teaser card of a text drop)."""
         self._require_configured()
 
-        caption = (
-            build_teaser_caption(drop_link, seed=drop_id or image_url)
-            if drop_link and not captions_plain()
-            else build_caption(confession, platform="facebook")
-        )
+        caption = build_caption(confession, platform="facebook")
 
         async with httpx.AsyncClient(timeout=self._timeout) as client:
             res = await client.post(
