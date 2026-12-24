@@ -263,3 +263,10 @@
 .st-toggles:empty { display: none; }
 .st-compose .st-check { margin: 0; }
 .st-panel:empty { display: none; }
+
+/* Leaving a half-made drop: Discard or Save draft */
+.st-leave { display: flex; flex-direction: column; }
+.st-leave-row { display: flex; align-items: center; gap: 14px; padding: 16px 4px; font-size: 17px; font-weight: 600; color: var(--fg); background: none; border: 0; text-align: left; }
+.st-leave-row + .st-leave-row { border-top: 1px solid var(--line); }
+.st-leave-row.danger { color: var(--danger, #ef4444); }
+.st-leave-row:disabled { opacity: 0.6; }

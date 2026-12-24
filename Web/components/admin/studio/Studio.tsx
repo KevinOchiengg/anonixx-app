@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft, Check, FileText, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
-import { askConfirm } from "@/lib/confirm";
+import Sheet from "../../Sheet";
 import { useAdminRole } from "../AdminShell";
 import BulkVideos, { isVideoFile } from "../BulkVideos";
 import { allowRead, canWatchFolder, loadFolder, pickFolder, saveFolder, type DirHandle } from "@/lib/folderWatch";
@@ -67,6 +67,9 @@ export default function Studio() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [note, setNote] = useState("");
+  const clean = useRef<StudioState | null>(null);
   const [published, setPublished] = useState<Done | null>(null);
   const [showIssues, setShowIssues] = useState(false);
   const [schedRefresh, setSchedRefresh] = useState(0);
@@ -172,6 +175,7 @@ export default function Studio() {
     try {
       const d = await openDraft(id);
       setS(d);
+      clean.current = d;
       setDraftId(id);
       setStep(d.format === "video" || d.format === "photo" ? "edit" : "post");
     } catch (e) { setError((e as Error).message); } finally { setBusy(""); }
@@ -183,8 +187,16 @@ export default function Studio() {
       const r = await saveDraft(s, draftId, setBusy);
       setDraftId(r.id);
       setS(r.state);
+      clean.current = r.state;
       setSaved(true);
-    } catch (e) { setError((e as Error).message); } finally { setBusy(""); }
+      return true;
+    } catch (e) { setError((e as Error).message); return false; } finally { setBusy(""); }
+  }
+
+  async function saveAndLeave() {
+    const ok = await keep();
+    setLeaving(false);
+    if (ok) { reset(); setNote("Saved to drafts."); }
   }
 
   const opts = s.options.map((o) => o.trim()).filter(Boolean);
@@ -403,23 +415,22 @@ export default function Studio() {
   function reset() {
     s.media.forEach((m) => { if (m.url.startsWith("blob:")) URL.revokeObjectURL(m.url); });
     setS(blank(s.format));
+    clean.current = null;
     setStep("pick"); setDraftId(null); setVoiceFile(null); setPublished(null); setError(""); setCopied(false); setShowIssues(false);
   }
 
   function back() {
     setError("");
     if (step === "post" && (s.format === "video" || s.format === "photo")) setStep("edit");
-    else if (step !== "pick") confirmLeave().then((ok) => { if (ok) reset(); });
+    else if (step !== "pick") { if (!hasWork || s === clean.current) reset(); else setLeaving(true); }
   }
   const hasWork = s.clip || s.photos.length || s.text.trim() || s.question.trim() || voiceFile;
-  const confirmLeave = async () => !hasWork || askConfirm({
-    title: "Leave this drop?",
-    message: "Unsaved changes are lost. Save a draft to keep them.",
-    confirmLabel: "Leave",
-    cancelLabel: "Stay",
-    tone: "danger",
-    icon: "leave",
-  });
+
+  useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(""), 3000);
+    return () => clearTimeout(t);
+  }, [note]);
 
   useEffect(() => {
     const el = folderRef.current;
@@ -517,7 +528,7 @@ export default function Studio() {
         ) : null}
       </header>
 
-      {error || busy ? <div className={`st-msg${error ? " bad" : ""}`} role={error ? "alert" : "status"}>{error || busy}</div> : null}
+      {error || busy || note ? <div className={`st-msg${error ? " bad" : ""}`} role={error ? "alert" : "status"}>{error || busy || note}</div> : null}
 
       <input
         ref={fileRef}
@@ -570,6 +581,18 @@ export default function Studio() {
         </>
       )}
 
+      {leaving ? (
+        <Sheet onClose={() => { if (!busy) setLeaving(false); }}>
+          <div className="st-leave">
+            <button type="button" className="st-leave-row danger" disabled={!!busy} onClick={() => { setLeaving(false); reset(); }}>
+              <Trash2 size={22} strokeWidth={2} aria-hidden />Discard
+            </button>
+            <button type="button" className="st-leave-row" disabled={!!busy} onClick={saveAndLeave}>
+              <FileText size={22} strokeWidth={2} aria-hidden />{busy ? "Saving…" : "Save draft"}
+            </button>
+          </div>
+        </Sheet>
+      ) : null}
     </div>
   );
 }

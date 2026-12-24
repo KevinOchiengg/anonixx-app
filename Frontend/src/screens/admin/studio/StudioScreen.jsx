@@ -1,7 +1,7 @@
 /** Post Studio for admins: pick or record → edit → post, like TikTok. Same flow, tools and drafts as
  * the website's /admin/post (components/admin/studio). */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as VideoThumbnails from 'expo-video-thumbnails';
@@ -9,7 +9,6 @@ import {
   ArrowLeft, BarChart3, FileText, Images, Mic, Trash2, Video,
 } from 'lucide-react-native';
 import { useToast } from '../../../components/ui/Toast';
-import { Alert } from '../../../utils/confirm';
 import { backToMain } from '../../../utils/backToMain';
 import { countryHeader } from '../../../utils/country';
 import { uploadToR2 } from '../../../utils/upload';
@@ -20,6 +19,7 @@ import T from '../../../utils/theme';
 import StudioEdit from './StudioEdit';
 import StudioPhotos from './StudioPhotos';
 import StudioPost from './StudioPost';
+import StudioLeaveSheet from './StudioLeaveSheet';
 import { deleteDraft, listDrafts, openDraft, saveDraft, startVideoUpload, uploadMedia } from './drafts';
 import { MAX_PHOTOS, PAID_PREVIEW_SECONDS, authed, blank, clipLength, mediaOf, offerCta, uid } from './model';
 
@@ -36,6 +36,9 @@ export default function StudioScreen({ navigation, route }) {
   const [drafts, setDrafts] = useState([]);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [leaving, setLeaving] = useState(false);
+  const clean = useRef(null);
+  const allowLeave = useRef(false);
   const [isSuper, setIsSuper] = useState(false);
   const [canStream, setCanStream] = useState(false);
   const [paid, setPaid] = useState(0);
@@ -135,19 +138,22 @@ export default function StudioScreen({ navigation, route }) {
     try {
       const d = await openDraft(id);
       setSt(d);
+      clean.current = d;
       setDraftId(id);
       setStep(d.format === 'video' || d.format === 'photo' ? 'edit' : 'post');
     } catch (e) { setError(e.message); } finally { setBusy(''); }
   };
 
-  const keep = async () => {
+  const keep = async (quiet = false) => {
     setError('');
     try {
       const r = await saveDraft(st, draftId, setBusy);
       setDraftId(r.id);
       setSt(r.state);
-      showToast({ type: 'success', title: 'Draft saved.' });
-    } catch (e) { setError(e.message); } finally { setBusy(''); }
+      clean.current = r.state;
+      if (!quiet) showToast({ type: 'success', title: 'Draft saved.' });
+      return true;
+    } catch (e) { setError(e.message); return false; } finally { setBusy(''); }
   };
 
   const opts = st.options.map((o) => o.trim()).filter(Boolean);
@@ -231,6 +237,7 @@ export default function StudioScreen({ navigation, route }) {
         await publishOffer(at);
         if (draftId) deleteDraft(draftId).catch(() => {});
         showToast({ type: 'success', title: at ? 'Offer queued.' : 'Offer running.', message: 'It shows as Sponsored, after drops it fits.' });
+        allowLeave.current = true;
         navigation.goBack();
       } catch (e) { setError(e.message); } finally { setBusy(''); }
       return;
@@ -307,6 +314,7 @@ export default function StudioScreen({ navigation, route }) {
         title: at ? 'Queued.' : stream ? 'Almost out there.' : "It's live.",
         message: at ? `Goes live ${new Date(at).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.` : stream ? 'Polishing your video. It posts in a minute or two.' : 'Posted as Anonixx.',
       });
+      allowLeave.current = true;
       backToMain(navigation, { refreshFeed: true });
     } catch (e) {
       setError(e.message);
@@ -320,12 +328,34 @@ export default function StudioScreen({ navigation, route }) {
     setError('');
     if (step === 'post' && (st.format === 'video' || st.format === 'photo')) { setStep('edit'); return; }
     if (step === 'pick') { navigation.goBack(); return; }
-    if (!hasWork) { setSt(blank(st.format)); setStep('pick'); return; }
-    Alert.alert('Leave this drop?', 'Unsaved changes are lost. Save a draft to keep them.', [
-      { text: 'Stay', style: 'cancel' },
-      { text: 'Leave', style: 'destructive', onPress: () => { setSt(blank(st.format)); setDraftId(null); setStep('pick'); setShowIssues(false); } },
-    ]);
+    if (!hasWork || st === clean.current) { discard(); return; }
+    setLeaving(true);
   };
+  const discard = () => {
+    setLeaving(false);
+    clean.current = null;
+    setSt(blank(st.format)); setDraftId(null); setStep('pick'); setShowIssues(false);
+  };
+  const saveAndLeave = async () => {
+    const ok = await keep(true);
+    setLeaving(false);
+    if (ok) { discard(); showToast({ type: 'success', title: 'Saved to drafts.' }); }
+  };
+
+  // The phone's back button and swipe-back act like the Back arrow while a drop is being made.
+  const backRef = useRef(back);
+  backRef.current = back;
+  const inFlow = step !== 'pick';
+  useEffect(() => {
+    if (!inFlow) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { backRef.current(); return true; });
+    return () => sub.remove();
+  }, [inFlow]);
+  useEffect(() => navigation.addListener('beforeRemove', (e) => {
+    if (allowLeave.current || !inFlow) return;
+    e.preventDefault();
+    backRef.current();
+  }), [navigation, inFlow]);
 
   const next = () => {
     if (blocker) setError(blocker);
@@ -418,6 +448,7 @@ export default function StudioScreen({ navigation, route }) {
         </View>
       )}
 
+      <StudioLeaveSheet visible={leaving} saving={!!busy} onClose={() => setLeaving(false)} onDiscard={discard} onSave={saveAndLeave} />
     </SafeAreaView>
   );
 }
