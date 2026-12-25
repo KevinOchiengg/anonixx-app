@@ -4,7 +4,7 @@ import { API_URL } from "@/lib/api";
  * Backend/app/services/social_links.py). /s/ig is the Instagram bio link. */
 
 const BIO: Record<string, { path: string; source: string }> = {
-  ig: { path: "/confessions", source: "instagram" },
+  ig: { path: "/", source: "instagram" },
 };
 const LOOKUP_MS = 15_000;
 
