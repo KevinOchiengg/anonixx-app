@@ -7,6 +7,7 @@ import httpx
 
 from app.config import settings
 from app.services.caption_engine import build_caption
+from app.services.social_post import OnSend, send_once
 
 log = logging.getLogger(__name__)
 
@@ -43,7 +44,7 @@ class TikTokPublisher:
             )
 
     # ── Text Post ─────────────────────────────────────────────────
-    async def post_text(self, confession: str) -> dict:
+    async def post_text(self, confession: str, on_send: OnSend = None) -> dict:
         """Post a text confession as a TikTok text post."""
         self._require_configured()
 
@@ -60,8 +61,8 @@ class TikTokPublisher:
         }
 
         async with httpx.AsyncClient(timeout=self._timeout) as client:
-            res = await client.post(
-                f"{TIKTOK_API_BASE}/v2/post/publish/content/init/",
+            res = await send_once(
+                client, f"{TIKTOK_API_BASE}/v2/post/publish/content/init/", on_send=on_send,
                 headers=self._headers,
                 json=payload,
             )
@@ -73,6 +74,7 @@ class TikTokPublisher:
         self,
         video_url:  str,
         confession: str = "",
+        on_send:    OnSend = None,
     ) -> dict:
         """Post a video (pulled from its URL)."""
         self._require_configured()
@@ -92,8 +94,8 @@ class TikTokPublisher:
         }
 
         async with httpx.AsyncClient(timeout=self._timeout) as client:
-            res = await client.post(
-                f"{TIKTOK_API_BASE}/v2/post/publish/video/init/",
+            res = await send_once(
+                client, f"{TIKTOK_API_BASE}/v2/post/publish/video/init/", on_send=on_send,
                 headers=self._headers,
                 json=payload,
             )
@@ -105,6 +107,7 @@ class TikTokPublisher:
         self,
         image_url:  str,
         confession: str = "",
+        on_send:    OnSend = None,
     ) -> dict:
         """Post an image as a photo post."""
         self._require_configured()
@@ -129,8 +132,8 @@ class TikTokPublisher:
         }
 
         async with httpx.AsyncClient(timeout=self._timeout) as client:
-            res = await client.post(
-                f"{TIKTOK_API_BASE}/v2/post/publish/content/init/",
+            res = await send_once(
+                client, f"{TIKTOK_API_BASE}/v2/post/publish/content/init/", on_send=on_send,
                 headers=self._headers,
                 json=payload,
             )

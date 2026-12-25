@@ -1,0 +1,365 @@
+"""Social publishing: no double posts, stuck posts recover, only failed platforms are retried.
+Meta and the database are faked; nothing here touches the network."""
+
+import asyncio
+import copy
+from datetime import datetime, timedelta, timezone
+
+import httpx
+import pytest
+from bson import ObjectId
+
+from app.config import settings
+from app.services import facebook_publisher as fb_module
+from app.services import instagram_publisher as ig_module
+from app.services.social_post import PublishUnconfirmed
+from app.tasks import publisher_worker as worker_module
+from app.tasks.publisher_worker import MAX_RETRIES, STUCK_AFTER, PublisherWorker
+
+NOW = datetime.now(timezone.utc)
+META_TIME = "%Y-%m-%dT%H:%M:%S+0000"
+
+
+# ── A small in-memory stand-in for Motor ─────────────────────────
+
+def _get(doc, path):
+    for key in path.split("."):
+        doc = doc.get(key) if isinstance(doc, dict) else None
+    return doc
+
+
+def _matches(doc, query):
+    for key, want in query.items():
+        if key == "$or":
+            if not any(_matches(doc, q) for q in want):
+                return False
+            continue
+        have = _get(doc, key)
+        if not (isinstance(want, dict) and any(k.startswith("$") for k in want)):
+            if have != want:
+                return False
+            continue
+        for op, value in want.items():
+            ok = {
+                "$in": lambda: have in value,
+                "$lt": lambda: have is not None and have < value,
+                "$lte": lambda: have is not None and have <= value,
+                "$gte": lambda: have is not None and have >= value,
+                "$exists": lambda: (have is not None) == value,
+            }[op]()
+            if not ok:
+                return False
+    return True
+
+
+class Cursor:
+    def __init__(self, docs):
+        self.docs = docs
+
+    def sort(self, key, direction=1):
+        self.docs.sort(key=lambda d: d[key], reverse=direction < 0)
+        return self
+
+    def limit(self, n):
+        self.docs = self.docs[:n]
+        return self
+
+    async def to_list(self, length=None):
+        return copy.deepcopy(self.docs[:length])
+
+
+class Result:
+    def __init__(self, n):
+        self.matched_count = self.modified_count = n
+
+
+class Collection:
+    def __init__(self, docs=()):
+        self.docs = list(docs)
+
+    def find(self, query, *_):
+        return Cursor([d for d in self.docs if _matches(d, query)])
+
+    async def find_one(self, query, *_, **__):
+        return next((copy.deepcopy(d) for d in self.docs if _matches(d, query)), None)
+
+    async def insert_one(self, doc):
+        self.docs.append(doc)
+
+    async def update_one(self, query, update):
+        for doc in self.docs:
+            if _matches(doc, query):
+                for path, value in update["$set"].items():
+                    *parents, last = path.split(".")
+                    target = doc
+                    for key in parents:
+                        target = target.setdefault(key, {})
+                    target[last] = copy.deepcopy(value)
+                return Result(1)
+        return Result(0)
+
+    async def update_many(self, query, update):
+        return Result(0)
+
+    async def find_one_and_update(self, query, update, **_):
+        doc = next((d for d in self.docs if _matches(d, query)), None)
+        if doc:
+            await self.update_one({"_id": doc["_id"]}, update)
+        return copy.deepcopy(doc)
+
+
+class FakePage:
+    """A connected platform that answers with the given outcomes, in order."""
+
+    def __init__(self, *outcomes):
+        self.outcomes, self.calls = list(outcomes), 0
+
+    def is_configured(self):
+        return True
+
+    async def _post(self, on_send=None, **_):
+        self.calls += 1
+        await on_send()
+        outcome = self.outcomes.pop(0)
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return {"post_id": "1", "url": "https://example.com/1"}
+
+    post_text = post_image = post_video = _post
+
+
+OK = "ok"
+
+
+@pytest.fixture
+def setup(monkeypatch):
+    def build(entry=None, **pages):
+        drop_id = ObjectId()
+        doc = {
+            "_id": ObjectId(), "drop_id": str(drop_id), "media_type": "text", "confession": "hello",
+            "teaser_image_url": "https://example.com/card.jpg", "submitted_at": NOW, "status": "queued",
+            "retry_count": 0, **(entry or {}),
+        }
+        db = {
+            "publisher_queue": Collection([doc]),
+            "drops": Collection([{"_id": drop_id, "kind": "confession", "confession": "hello"}]),
+        }
+
+        async def get_db():
+            return db
+
+        monkeypatch.setattr(worker_module, "get_database", get_db)
+        monkeypatch.setattr(worker_module, "PUBLISHERS", pages)
+        for name, page in pages.items():
+            monkeypatch.setattr(worker_module, f"{name}_publisher", page)
+        return PublisherWorker(), db, doc
+    return build
+
+
+async def _tick(worker):
+    await worker.process_batch(force=True)
+    await asyncio.gather(*worker._jobs)
+
+
+def _make_due(doc):
+    doc["next_retry_at"] = NOW - timedelta(seconds=1)
+
+
+# ── The worker ───────────────────────────────────────────────────
+
+def test_only_the_failed_platform_is_retried(setup):
+    facebook, instagram = FakePage(OK), FakePage(RuntimeError("busy"), OK)
+    worker, _, doc = setup(facebook=facebook, instagram=instagram)
+
+    asyncio.run(_tick(worker))
+    assert doc["status"] == "partial" and doc["next_retry_at"]
+    _make_due(doc)
+    asyncio.run(_tick(worker))
+
+    assert doc["status"] == "posted"
+    assert (facebook.calls, instagram.calls) == (1, 2)
+
+
+def test_retries_stop_at_the_limit(setup):
+    facebook, instagram = FakePage(OK), FakePage(*[RuntimeError("busy")] * MAX_RETRIES)
+    worker, _, doc = setup(facebook=facebook, instagram=instagram)
+    for _ in range(MAX_RETRIES + 2):
+        asyncio.run(_tick(worker))
+        if doc["next_retry_at"]:
+            _make_due(doc)
+    assert doc["status"] == "partial" and doc["next_retry_at"] is None
+    assert (facebook.calls, instagram.calls) == (1, MAX_RETRIES)
+
+
+def test_unconfirmed_post_is_never_sent_again(setup):
+    facebook = FakePage(PublishUnconfirmed())
+    worker, _, doc = setup(facebook=facebook)
+    asyncio.run(_tick(worker))
+    asyncio.run(_tick(worker))
+    assert doc["status"] == "unconfirmed" and doc["next_retry_at"] is None
+    assert facebook.calls == 1
+
+
+def test_manual_post_is_not_retried(setup):
+    facebook = FakePage(RuntimeError("no"))
+    worker, _, doc = setup({"manual": True, "only": ["facebook"]}, facebook=facebook)
+    asyncio.run(_tick(worker))
+    asyncio.run(_tick(worker))
+    assert doc["status"] == "failed_permanent" and facebook.calls == 1
+
+
+def test_two_workers_post_once(setup):
+    facebook = FakePage(OK)
+    worker, _, doc = setup(facebook=facebook)
+
+    async def both():
+        entry = copy.deepcopy(doc)
+        await asyncio.gather(worker._process_entry(entry), PublisherWorker()._process_entry(copy.deepcopy(entry)))
+
+    asyncio.run(both())
+    assert facebook.calls == 1 and doc["status"] == "posted"
+
+
+def _stuck(**extra):
+    return {"status": "processing", "processing_started_at": NOW - STUCK_AFTER - timedelta(minutes=1), "claim": ObjectId(), **extra}
+
+
+def test_stuck_post_is_retried_where_nothing_was_sent(setup):
+    facebook, instagram = FakePage(OK), FakePage(OK)
+    worker, _, doc = setup(_stuck(platforms={"facebook": {"status": "posted"}}), facebook=facebook, instagram=instagram)
+    asyncio.run(_tick(worker))
+    assert doc["status"] == "partial" and doc["next_retry_at"]
+    _make_due(doc)
+    asyncio.run(_tick(worker))
+    assert doc["status"] == "posted"
+    assert (facebook.calls, instagram.calls) == (0, 1)
+
+
+@pytest.mark.parametrize("extra", [
+    {"platforms": {"facebook": {"status": "sending"}}},   # stopped during the send
+    {"claim": None},                                       # stuck since before claims existed
+])
+def test_stuck_post_that_may_be_live_waits_for_a_person(setup, extra):
+    facebook = FakePage(OK)
+    worker, _, doc = setup(_stuck(**extra), facebook=facebook)
+    asyncio.run(_tick(worker))
+    asyncio.run(_tick(worker))
+    assert doc["status"] == "unconfirmed" and facebook.calls == 0
+
+
+def test_post_still_in_progress_is_left_alone(setup):
+    worker, _, doc = setup(_stuck(processing_started_at=NOW), facebook=FakePage())
+    asyncio.run(_tick(worker))
+    assert doc["status"] == "processing"
+
+
+def test_old_partial_posts_are_not_picked_up(setup):
+    facebook = FakePage(OK)
+    worker, _, doc = setup({"status": "partial", "platforms": {"facebook": {"status": "failed"}}}, facebook=facebook)
+    asyncio.run(_tick(worker))
+    assert facebook.calls == 0
+
+
+def test_worker_that_lost_its_claim_does_not_post(setup):
+    sent = []
+
+    class TakenOver(FakePage):
+        async def post_image(self, on_send=None, **_):
+            doc["claim"] = ObjectId()
+            await on_send()
+            sent.append(1)
+
+    worker, _, doc = setup(facebook=TakenOver())
+    asyncio.run(_tick(worker))
+    assert not sent and doc["status"] == "processing"
+
+
+# ── The Meta clients, when the reply is lost ─────────────────────
+
+@pytest.fixture
+def meta(monkeypatch):
+    monkeypatch.setattr(settings, "FACEBOOK_PAGE_ID", "page")
+    monkeypatch.setattr(settings, "FACEBOOK_PAGE_ACCESS_TOKEN", "token")
+    monkeypatch.setattr(settings, "INSTAGRAM_ACCOUNT_ID", "ig")
+    monkeypatch.setattr(fb_module, "CHECK_DELAYS", (0,))
+    monkeypatch.setattr(ig_module, "CHECK_DELAYS", (0,))
+    real = httpx.AsyncClient
+
+    def use(handler):
+        monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    return use
+
+
+@pytest.mark.parametrize("lost", ["timeout", "server_error"])
+def test_facebook_finds_the_post_after_a_lost_reply(meta, lost):
+    posts = []
+
+    def handler(request):
+        if request.method == "POST":
+            posts.append(request)
+            if lost == "timeout":
+                raise httpx.ReadTimeout("slow")
+            return httpx.Response(500, json={"error": {"code": 2}})
+        made = datetime.now(timezone.utc).strftime(META_TIME)
+        return httpx.Response(200, json={"data": [
+            {"id": "page_9", "message": "hello\n\nanonixx.com", "created_time": made, "permalink_url": "https://www.facebook.com/9"},
+        ]})
+
+    meta(handler)
+    result = asyncio.run(fb_module.facebook_publisher.post_image("https://example.com/a.jpg", "hello"))
+    assert result == {"post_id": "page_9", "url": "https://www.facebook.com/9", "status": "posted"}
+    assert len(posts) == 1
+
+
+def test_facebook_ignores_an_older_post_with_the_same_caption(meta):
+    old = (NOW - timedelta(days=1)).strftime(META_TIME)
+
+    def handler(request):
+        if request.method == "POST":
+            raise httpx.ReadTimeout("slow")
+        return httpx.Response(200, json={"data": [{"id": "1", "message": "hello\n\nanonixx.com", "created_time": old}]})
+
+    meta(handler)
+    with pytest.raises(PublishUnconfirmed):
+        asyncio.run(fb_module.facebook_publisher.post_text("hello"))
+
+
+def test_connection_that_never_opened_is_a_plain_failure(meta):
+    def handler(request):
+        raise httpx.ConnectError("down")
+
+    meta(handler)
+    with pytest.raises(httpx.ConnectError):
+        asyncio.run(fb_module.facebook_publisher.post_text("hello"))
+
+
+def test_rejected_post_is_a_plain_failure(meta):
+    meta(lambda request: httpx.Response(400, json={"error": {"code": 100, "message": "bad"}}))
+    with pytest.raises(RuntimeError):
+        asyncio.run(fb_module.facebook_publisher.post_text("hello"))
+
+
+@pytest.mark.parametrize("status,live", [("PUBLISHED", True), ("FINISHED", False)])
+def test_instagram_checks_the_container_after_a_lost_reply(meta, status, live):
+    publishes = []
+
+    def handler(request):
+        path = request.url.path
+        if path.endswith("/media_publish"):
+            publishes.append(request)
+            raise httpx.ReadTimeout("slow")
+        if request.method == "POST":
+            return httpx.Response(200, json={"id": "container"})
+        if path.endswith("/container"):
+            return httpx.Response(200, json={"status_code": status})
+        made = datetime.now(timezone.utc).strftime(META_TIME)
+        return httpx.Response(200, json={"data": [{"id": "7", "permalink": "https://instagram.com/p/7", "timestamp": made}]})
+
+    meta(handler)
+    post = ig_module.instagram_publisher.post_image("https://example.com/a.jpg", "hello")
+    if live:
+        assert asyncio.run(post)["url"] == "https://instagram.com/p/7"
+    else:
+        with pytest.raises(PublishUnconfirmed):
+            asyncio.run(post)
+    assert len(publishes) == 1

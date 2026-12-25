@@ -4,11 +4,13 @@ processing, then publish. Needs INSTAGRAM_ACCOUNT_ID and the Facebook Page token
 
 import asyncio
 import logging
+from datetime import datetime, timedelta, timezone
 
 import httpx
 
 from app.config import settings
 from app.services.caption_engine import build_caption
+from app.services.social_post import CHECK_DELAYS, OnSend, PublishUnconfirmed, send_once
 
 log = logging.getLogger(__name__)
 
@@ -62,25 +64,27 @@ class InstagramPublisher:
         self,
         image_url:  str,
         confession: str = "",
+        on_send:    OnSend = None,
     ) -> dict:
         """Post an image drop as an Instagram photo."""
         self._require_configured()
 
         creation_id = await self._create_image_container(image_url, confession)
-        return await self._publish_container(creation_id)
+        return await self._publish_container(creation_id, on_send)
 
     # ── Video / Reel Post ─────────────────────────────────────────
     async def post_video(
         self,
         video_url:  str,
         confession: str = "",
+        on_send:    OnSend = None,
     ) -> dict:
         """Post a video as a Reel, once processing finishes."""
         self._require_configured()
 
         creation_id = await self._create_video_container(video_url, confession)
         await self._wait_for_video_ready(creation_id)
-        return await self._publish_container(creation_id)
+        return await self._publish_container(creation_id, on_send)
 
     # ── Step 1a: create image container ──────────────────────────
     async def _create_image_container(
@@ -169,13 +173,18 @@ class InstagramPublisher:
         )
 
     # ── Step 3: publish container ─────────────────────────────────
-    async def _publish_container(self, creation_id: str) -> dict:
+    async def _publish_container(self, creation_id: str, on_send: OnSend = None) -> dict:
+        since = datetime.now(timezone.utc) - timedelta(minutes=1)
         async with httpx.AsyncClient(timeout=self._timeout) as client:
-            res = await client.post(
-                f"{GRAPH_API_BASE}/{self._ig_id}/media_publish",
-                params={"access_token": self._token},
-                json={"creation_id": creation_id},
-            )
+            try:
+                res = await send_once(
+                    client, f"{GRAPH_API_BASE}/{self._ig_id}/media_publish", on_send=on_send,
+                    params={"access_token": self._token}, json={"creation_id": creation_id},
+                )
+            except PublishUnconfirmed:
+                if await self._is_published(client, creation_id):
+                    return {**await self._newest_post(client, since), "status": "posted"}
+                raise
 
         data = res.json()
         if res.status_code not in (200, 201) or "error" in data:
@@ -186,6 +195,35 @@ class InstagramPublisher:
             )
         media_id = data.get("id")
         return {"post_id": media_id, "url": await self._permalink(media_id), "status": "posted"}
+
+    async def _is_published(self, client: httpx.AsyncClient, creation_id: str) -> bool:
+        """Whether a container went live, for when the publish reply was lost."""
+        for delay in CHECK_DELAYS:
+            await asyncio.sleep(delay)
+            try:
+                res = await client.get(
+                    f"{GRAPH_API_BASE}/{creation_id}",
+                    params={"fields": "status_code", "access_token": self._token},
+                )
+                if res.json().get("status_code") == "PUBLISHED":
+                    return True
+            except (httpx.HTTPError, ValueError):
+                log.warning("Instagram: couldn't check container %s", creation_id)
+        return False
+
+    async def _newest_post(self, client: httpx.AsyncClient, since: datetime) -> dict:
+        """Id and link of the account's newest post, if it was made after `since`."""
+        try:
+            res = await client.get(
+                f"{GRAPH_API_BASE}/{self._ig_id}/media",
+                params={"fields": "id,permalink,timestamp", "limit": 1, "access_token": self._token},
+            )
+            row = res.json()["data"][0]
+            if datetime.strptime(row["timestamp"], "%Y-%m-%dT%H:%M:%S%z") >= since:
+                return {"post_id": row["id"], "url": row.get("permalink")}
+        except (httpx.HTTPError, ValueError, KeyError, IndexError):
+            log.warning("Instagram: post is live but its link couldn't be read")
+        return {"post_id": None, "url": None}
 
     async def _permalink(self, media_id: str | None) -> str | None:
         if not media_id:

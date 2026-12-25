@@ -63,10 +63,18 @@ async def check_alerts(db) -> None:
         await raise_alert(db, "payments_failing", "bad", "Payments are failing",
                           f"{failed} failed in 2 hours, {stuck} stuck pending over 30 minutes.", "/admin/money")
 
-    pub_failed = await db["publisher_queue"].count_documents({"status": "failed", "_id": {"$gte": _oid_at(now - timedelta(hours=6))}})
+    pub_failed = await db["publisher_queue"].count_documents({"status": {"$in": ["failed", "failed_permanent"]}, "_id": {"$gte": _oid_at(now - timedelta(hours=6))}})
     if pub_failed >= 3:
         await raise_alert(db, "publisher_failing", "warn", "Social auto-posting is failing",
                           f"{pub_failed} posts to TikTok/Instagram/Facebook/X failed in 6 hours.", "/admin/alerts?tab=health")
+
+    unsure = await db["publisher_queue"].count_documents({
+        "processed_at": {"$gte": now - timedelta(hours=6)},
+        "$or": [{f"platforms.{p}.status": "unconfirmed"} for p in ("facebook", "instagram", "tiktok", "x")],
+    })
+    if unsure:
+        await raise_alert(db, "publisher_unconfirmed", "warn", "Check a post on our pages",
+                          f"{unsure} may or may not be live. Look at the page before posting again.", "/admin/alerts?tab=health")
 
     sched_failed = await db["scheduled_drops"].count_documents({"status": "failed", "updated_at": {"$gte": now - timedelta(hours=6)}}) \
         or await db["scheduled_drops"].count_documents({"status": "failed", "created_at": {"$gte": now - timedelta(hours=6)}})

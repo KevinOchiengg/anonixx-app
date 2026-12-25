@@ -356,7 +356,7 @@ async def health(
     queue = {r["_id"] or "unknown": r["n"] async for r in db["publisher_queue"].aggregate([{"$group": {"_id": "$status", "n": {"$sum": 1}}}])}
     failed_posts = [
         {"id": str(q["_id"]), "platform": q.get("platform"), "error": (q.get("error") or q.get("last_error") or "")[:200], "at": _iso(q.get("updated_at") or q.get("submitted_at"))}
-        async for q in db["publisher_queue"].find({"status": "failed"}).sort([("_id", -1)]).limit(5)
+        async for q in db["publisher_queue"].find({"status": {"$in": ["failed", "failed_permanent", "unconfirmed"]}}).sort([("_id", -1)]).limit(5)
     ]
     sched_failed = await db["scheduled_drops"].count_documents({"status": "failed", "created_at": {"$gte": now - timedelta(days=7)}})
     sched_overdue = await db["scheduled_drops"].count_documents({"status": "pending", "publish_at": {"$lt": now - timedelta(minutes=10)}})

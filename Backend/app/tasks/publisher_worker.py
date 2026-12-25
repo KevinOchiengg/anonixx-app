@@ -4,13 +4,17 @@ their audiogram; text drops post the teaser card. X posts the card, TikTok the r
 Instagram gets at most one post per INSTAGRAM_POST_GAP_MINUTES; a drop that lands inside the gap is
 held as an Instagram-only follow-up for when it ends (only the newest one waits). A super admin's manual post
 ("manual": True) keeps its caption, goes only to the pages in "only", skips the spacing and isn't retried.
-Queue status: posted | partial | failed (retried) | failed_permanent."""
+Each platform's result is saved as it happens; retries go only to the platforms that failed. A post that may
+already be live is "unconfirmed" and never sent again by the worker.
+Queue status: queued | processing | posted | partial | failed | failed_permanent | unconfirmed | skipped.
+partial and failed are retried while next_retry_at is set."""
 
 import asyncio
 import logging
 from datetime import datetime, timezone, timedelta
 
 from bson import ObjectId
+from pymongo import ReturnDocument
 
 from app.config import settings
 from app.database import get_database
@@ -18,6 +22,7 @@ from app.services.tiktok_publisher    import tiktok_publisher
 from app.services.facebook_publisher  import facebook_publisher
 from app.services.instagram_publisher import instagram_publisher, PlatformSkipped
 from app.services.x_publisher         import x_publisher
+from app.services.social_post         import UNCONFIRMED, PublishUnconfirmed
 from app.utils.content_mode import socials_safe
 
 log = logging.getLogger(__name__)
@@ -27,6 +32,13 @@ POLL_INTERVAL_SECONDS = 30
 BATCH_SIZE            = 5
 MAX_RETRIES           = 3
 RETRY_DELAYS          = [300, 900, 3600]   # 5 min → 15 min → 1 h
+STUCK_AFTER           = timedelta(minutes=30)   # longer than any real post takes
+
+PUBLISHERS = {
+    "tiktok": tiktok_publisher, "facebook": facebook_publisher,
+    "instagram": instagram_publisher, "x": x_publisher,
+}
+SETTLED = {"posted", "skipped", "held", "unconfirmed"}   # never sent again
 
 
 class InstagramSpaced(PlatformSkipped):
@@ -37,11 +49,24 @@ class InstagramSpaced(PlatformSkipped):
         self.retry_at = retry_at
 
 
+class ClaimLost(Exception):
+    """Another worker took this entry over; stop without posting."""
+
+
 FOLLOW_UP_FIELDS = ("drop_id", "sender_id", "theme", "media_type", "confession", "media_url", "teaser_image_url", "adult_ok")
 
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _open_platforms(entry: dict, results: dict) -> list[str]:
+    """Connected platforms this entry still has to reach."""
+    only = entry.get("only") or PUBLISHERS
+    return [
+        p for p, publisher in PUBLISHERS.items()
+        if p in only and publisher.is_configured() and (results.get(p) or {}).get("status") not in SETTLED
+    ]
 
 
 # ── Worker class ─────────────────────────────────────────────────
@@ -51,6 +76,7 @@ class PublisherWorker:
         self._task:    asyncio.Task | None = None
         self._running: bool                = False
         self._ig_claimed_at: datetime | None = None
+        self._jobs:    set[asyncio.Task]   = set()
 
     # ── Lifecycle ─────────────────────────────────────────────────
     async def start(self):
@@ -85,6 +111,7 @@ class PublisherWorker:
         batch upload doesn't flood the official accounts."""
         db  = await get_database()
         now = _now()
+        await self._recover_stuck(db, now)
         gap = max(0, settings.SOCIAL_POST_GAP_MINUTES)
         limit = BATCH_SIZE if force or gap == 0 else 1
 
@@ -103,7 +130,7 @@ class PublisherWorker:
                     {"status": "queued", "not_before": None},
                     {"status": "queued", "not_before": {"$lte": now}},
                     {
-                        "status":        "failed",
+                        "status":        {"$in": ["failed", "partial"]},
                         "retry_count":   {"$lt": MAX_RETRIES},
                         "next_retry_at": {"$lte": now},
                     },
@@ -120,22 +147,22 @@ class PublisherWorker:
         log.info("PublisherWorker: dispatching %d entries", len(entries))
 
         for entry in entries:
-            asyncio.create_task(
-                self._process_entry(entry),
-                name=f"pub_{entry['_id']}",
-            )
+            job = asyncio.create_task(self._process_entry(entry), name=f"pub_{entry['_id']}")
+            self._jobs.add(job)
+            job.add_done_callback(self._jobs.discard)
 
     # ── Single entry ──────────────────────────────────────────────
     async def _process_entry(self, entry: dict):
         db  = await get_database()
         eid = entry["_id"]
 
-        # Atomic lock — prevents double-processing across concurrent tasks.
-        locked = await db["publisher_queue"].update_one(
-            {"_id": eid, "status": {"$in": ["queued", "failed"]}},
-            {"$set": {"status": "processing", "processing_started_at": _now()}},
+        # Atomic claim: only the worker holding it may post or save the result.
+        entry = await db["publisher_queue"].find_one_and_update(
+            {"_id": eid, "status": entry["status"], "retry_count": entry.get("retry_count", 0)},
+            {"$set": {"status": "processing", "processing_started_at": _now(), "claim": ObjectId()}},
+            return_document=ReturnDocument.AFTER,
         )
-        if locked.modified_count == 0:
+        if not entry:
             return   # another task already claimed this entry
 
         # Never post link-up drops; 18+ only when an admin switched it on or the super admin posts it by hand.
@@ -159,76 +186,81 @@ class PublisherWorker:
         if drop.get("confession") and not entry.get("manual"):
             entry["confession"] = drop["confession"]
 
+        results, error = dict(entry.get("platforms") or {}), None
         try:
-            platform_results, platform_errors = await self._dispatch_all(entry)
-
-            # Determine overall status.
-            if platform_results and not platform_errors:
-                overall = "posted"
-            elif platform_results and platform_errors:
-                overall = "partial"   # some succeeded — content is live, don't retry
-            else:
-                # Every platform errored — raise so the retry logic below fires.
-                raise RuntimeError(
-                    "; ".join(f"{p}: {e}" for p, e in platform_errors.items())
-                )
-
-            await db["publisher_queue"].update_one(
-                {"_id": eid},
-                {"$set": {
-                    "status":       overall,
-                    "platforms":    {**platform_results, **{
-                        p: {"status": "failed", "error": e}
-                        for p, e in platform_errors.items()
-                    }},
-                    "processed_at": _now(),
-                    "error":        None,
-                }},
-            )
-            held = platform_results.get("instagram", {}).get("retry_at")
-            if held:
-                await self._hold_for_instagram(db, entry, held)
-            log.info(
-                "PublisherWorker: drop %s → %s  (platforms: %s)",
-                entry.get("drop_id"),
-                overall,
-                list(platform_results.keys()),
-            )
-
+            new = await self._dispatch_all(db, entry)
+            results.update(new)
         except Exception as exc:
-            retry_count  = entry.get("retry_count", 0) + 1
-            exhausted    = entry.get("manual") or retry_count >= MAX_RETRIES
-            delay        = RETRY_DELAYS[min(retry_count - 1, len(RETRY_DELAYS) - 1)]
-            next_retry   = None if exhausted else _now() + timedelta(seconds=delay)
-            final_status = "failed_permanent" if exhausted else "failed"
+            log.exception("PublisherWorker: drop %s couldn't be prepared", entry.get("drop_id"))
+            new, error = {}, str(exc) or type(exc).__name__
 
-            await db["publisher_queue"].update_one(
-                {"_id": eid},
-                {"$set": {
-                    "status":        final_status,
-                    "error":         str(exc),
-                    "retry_count":   retry_count,
-                    "next_retry_at": next_retry,
-                    "processed_at":  _now(),
-                }},
-            )
-            log.warning(
-                "PublisherWorker: drop %s failed (attempt %d/%d): %s",
-                entry.get("drop_id"), retry_count, MAX_RETRIES, exc,
-            )
+        if not await self._finish(db, entry, results, error):
+            return
+        held = new.get("instagram", {}).get("retry_at")
+        if held:
+            await self._hold_for_instagram(db, entry, held)
+
+    # ── Saving the outcome ────────────────────────────────────────
+    async def _finish(self, db, entry: dict, results: dict, error: str | None = None) -> bool:
+        """Save the result and plan a retry for platforms that failed. False if the claim was lost."""
+        unsure = any(r.get("status") == "unconfirmed" for r in results.values())
+        reached = unsure or any(r.get("status") == "posted" for r in results.values())
+        retry_count = entry.get("retry_count", 0)
+        next_retry = None
+
+        if error or _open_platforms(entry, results):
+            retry_count += 1
+            if not entry.get("manual") and retry_count < MAX_RETRIES:
+                next_retry = _now() + timedelta(seconds=RETRY_DELAYS[min(retry_count - 1, len(RETRY_DELAYS) - 1)])
+            status = "partial" if reached else "failed" if next_retry else "failed_permanent"
+            error = error or "; ".join(f"{p}: {r['error']}" for p, r in results.items() if r.get("status") == "failed")
+        elif unsure:
+            status, error = "unconfirmed", UNCONFIRMED
+        else:
+            status = "posted"
+
+        saved = await db["publisher_queue"].update_one(
+            {"_id": entry["_id"], "status": "processing", "claim": entry.get("claim")},
+            {"$set": {
+                "status":        status,
+                "platforms":     results,
+                "error":         error,
+                "retry_count":   retry_count,
+                "next_retry_at": next_retry,
+                "processed_at":  _now(),
+            }},
+        )
+        log.info("PublisherWorker: drop %s → %s %s", entry.get("drop_id"), status,
+                 {p: r.get("status") for p, r in results.items()})
+        return saved.matched_count > 0
+
+    async def _recover_stuck(self, db, now: datetime):
+        """Entries whose server stopped mid-post. Platforms not reached yet are retried; one that was being
+        sent may be live, so it waits for a person. Entries without a claim have no record of what was sent."""
+        stuck = await db["publisher_queue"].find(
+            {"status": "processing", "processing_started_at": {"$lt": now - STUCK_AFTER}},
+        ).to_list(length=50)
+        for entry in stuck:
+            results = {
+                p: {"status": "unconfirmed", "error": UNCONFIRMED} if r.get("status") == "sending" else r
+                for p, r in (entry.get("platforms") or {}).items()
+            }
+            if not entry.get("claim"):
+                results.update({p: {"status": "unconfirmed", "error": UNCONFIRMED} for p in _open_platforms(entry, results)})
+            unfinished = "The server restarted while posting." if _open_platforms(entry, results) else None
+            await self._finish(db, entry, results, unfinished)
 
     # ── Fan-out to all platforms ──────────────────────────────────
-    async def _dispatch_all(
-        self,
-        entry: dict,
-    ) -> tuple[dict, dict]:
-        """Post to every configured platform at once. Returns (results, errors) per platform."""
+    async def _dispatch_all(self, db, entry: dict) -> dict:
+        """Post to every platform still open, at once. Returns each one's result."""
+        targets = _open_platforms(entry, entry.get("platforms") or {})
+        if not targets:
+            raise RuntimeError("None of this post's platforms are connected.")
         media_type   = (entry.get("media_type") or "text").lower()
         confession   = entry.get("confession") or ""
         media_url    = entry.get("media_url")
         teaser_url   = entry.get("teaser_image_url")
         drop_id      = entry.get("drop_id")
-        db           = await get_database()
         # A voice drop goes out as its share video (wall, moving wave, caption) so video apps take it.
         if media_type == "voice" and drop_id:
             from app.services.audiogram import ensure_audiogram
@@ -248,128 +280,117 @@ class PublisherWorker:
         elif media_type != "video":
             meta_card = teaser_url
 
-        # Build coroutines for each configured platform (only the chosen ones for a manual post).
-        coros: dict[str, object] = {}
-        only = set(entry.get("only") or ["tiktok", "facebook", "instagram", "x"])
+        def post(platform: str, on_send):
+            if platform == "tiktok":
+                return self._call_tiktok(media_type, confession, media_url, on_send)
+            if platform == "facebook":
+                return self._call_facebook(meta_type, confession, meta_url, meta_card, on_send)
+            if platform == "x":
+                return self._call_x(media_type, confession, media_url, teaser_url, drop_id, on_send)
+            if entry.get("manual"):
+                return self._call_instagram(meta_type, confession, meta_url, meta_card, on_send)
+            return self._call_instagram_spaced(db, meta_type, confession, meta_url, meta_card, on_send)
 
-        if "tiktok" in only and tiktok_publisher.is_configured():
-            coros["tiktok"] = self._call_tiktok(media_type, confession, media_url)
+        done = await asyncio.gather(*(self._run(db, entry, p, post) for p in targets))
+        return dict(zip(targets, done))
 
-        if "facebook" in only and facebook_publisher.is_configured():
-            coros["facebook"] = self._call_facebook(
-                meta_type, confession, meta_url, meta_card,
-            )
+    async def _run(self, db, entry: dict, platform: str, post) -> dict:
+        """Post to one platform and save its result at once, so a restart can't lose it."""
+        async def on_send():
+            if not await self._save_result(db, entry, platform, {"status": "sending"}):
+                raise ClaimLost("Another worker took this post over.")
 
-        if "instagram" in only and instagram_publisher.is_configured():
-            coros["instagram"] = (
-                self._call_instagram(meta_type, confession, meta_url, meta_card) if entry.get("manual")
-                else self._call_instagram_spaced(db, meta_type, confession, meta_url, meta_card)
-            )
+        try:
+            result = {**await post(platform, on_send), "status": "posted"}
+        except InstagramSpaced as e:
+            result = {"status": "held", "reason": str(e), "retry_at": e.retry_at}
+        except PlatformSkipped as e:
+            result = {"status": "skipped", "reason": str(e)}
+        except PublishUnconfirmed as e:
+            result = {"status": "unconfirmed", "error": str(e)}
+        except Exception as e:
+            result = {"status": "failed", "error": str(e) or type(e).__name__}
+        if result["status"] in ("failed", "unconfirmed"):
+            log.warning("PublisherWorker: %s %s for drop %s: %s", platform, result["status"], entry.get("drop_id"), result["error"])
+        await self._save_result(db, entry, platform, result)
+        return result
 
-        if "x" in only and x_publisher.is_configured():
-            coros["x"] = self._call_x(media_type, confession, media_url, teaser_url, entry.get("drop_id"))
-
-        if not coros:
-            raise RuntimeError(
-                "No social platforms are configured. "
-                "Set at least one of TIKTOK_ACCESS_TOKEN / FACEBOOK_PAGE_ACCESS_TOKEN / "
-                "X_API_KEY in your .env file."
-            )
-
-        # Run all platforms concurrently.
-        results = await asyncio.gather(*coros.values(), return_exceptions=True)
-
-        platform_results: dict = {}
-        platform_errors:  dict = {}
-
-        for platform, result in zip(coros.keys(), results):
-            if isinstance(result, InstagramSpaced):
-                platform_results[platform] = {"status": "held", "reason": str(result), "retry_at": result.retry_at}
-            elif isinstance(result, PlatformSkipped):
-                platform_results[platform] = {
-                    "status": "skipped",
-                    "reason": str(result),
-                }
-            elif isinstance(result, Exception):
-                platform_errors[platform] = str(result)
-                log.warning(
-                    "PublisherWorker: %s failed for drop %s: %s",
-                    platform, entry.get("drop_id"), result,
-                )
-            else:
-                platform_results[platform] = {**result, "status": "posted"}
-
-        return platform_results, platform_errors
+    async def _save_result(self, db, entry: dict, platform: str, result: dict) -> bool:
+        saved = await db["publisher_queue"].update_one(
+            {"_id": entry["_id"], "status": "processing", "claim": entry["claim"]},
+            {"$set": {f"platforms.{platform}": result}},
+        )
+        return saved.matched_count > 0
 
     # ── Platform-specific dispatchers ────────────────────────────
     async def _call_tiktok(
-        self, media_type: str, confession: str, media_url: str | None
+        self, media_type: str, confession: str, media_url: str | None, on_send=None
     ):
         if media_type == "video":
             if not media_url:
                 raise ValueError("Video drop missing media_url.")
             return await tiktok_publisher.post_video(
-                video_url=media_url, confession=confession,
+                video_url=media_url, confession=confession, on_send=on_send,
             )
         if media_type == "image":
             if not media_url:
                 raise ValueError("Image drop missing media_url.")
             return await tiktok_publisher.post_image(
-                image_url=media_url, confession=confession,
+                image_url=media_url, confession=confession, on_send=on_send,
             )
         # text
         if not confession.strip():
             raise ValueError("Text drop has no confession content.")
-        return await tiktok_publisher.post_text(confession=confession)
+        return await tiktok_publisher.post_text(confession=confession, on_send=on_send)
 
     async def _call_facebook(
-        self, media_type: str, confession: str, media_url: str | None, teaser_url: str | None,
+        self, media_type: str, confession: str, media_url: str | None, teaser_url: str | None, on_send=None,
     ):
         if teaser_url:
-            return await facebook_publisher.post_image(image_url=teaser_url, confession=confession)
+            return await facebook_publisher.post_image(image_url=teaser_url, confession=confession, on_send=on_send)
         if media_type == "video":
             if not media_url:
                 raise ValueError("Video drop missing media_url.")
             return await facebook_publisher.post_video(
-                video_url=media_url, confession=confession,
+                video_url=media_url, confession=confession, on_send=on_send,
             )
         if media_type == "image":
             if not media_url:
                 raise ValueError("Image drop missing media_url.")
             return await facebook_publisher.post_image(
-                image_url=media_url, confession=confession,
+                image_url=media_url, confession=confession, on_send=on_send,
             )
         # text
         if not confession.strip():
             raise ValueError("Text drop has no confession content.")
-        return await facebook_publisher.post_text(confession=confession)
+        return await facebook_publisher.post_text(confession=confession, on_send=on_send)
 
     async def _call_instagram(
-        self, media_type: str, confession: str, media_url: str | None, teaser_url: str | None
+        self, media_type: str, confession: str, media_url: str | None, teaser_url: str | None, on_send=None
     ):
         if teaser_url:
             # The teaser image also solves Instagram's "no text-only posts"
             # limitation — text drops now have something to post.
             return await instagram_publisher.post_image(
-                image_url=teaser_url, confession=confession,
+                image_url=teaser_url, confession=confession, on_send=on_send,
             )
         if media_type == "video":
             if not media_url:
                 raise ValueError("Video drop missing media_url.")
             return await instagram_publisher.post_video(
-                video_url=media_url, confession=confession,
+                video_url=media_url, confession=confession, on_send=on_send,
             )
         if media_type == "image":
             if not media_url:
                 raise ValueError("Image drop missing media_url.")
             return await instagram_publisher.post_image(
-                image_url=media_url, confession=confession,
+                image_url=media_url, confession=confession, on_send=on_send,
             )
         # text — Instagram does not support text-only posts
         return await instagram_publisher.post_text(confession=confession)
 
     async def _call_instagram_spaced(
-        self, db, media_type: str, confession: str, media_url: str | None, card_url: str | None
+        self, db, media_type: str, confession: str, media_url: str | None, card_url: str | None, on_send=None
     ):
         """One Instagram post per INSTAGRAM_POST_GAP_MINUTES; a drop inside the gap is held for its end."""
         gap = timedelta(minutes=max(0, settings.INSTAGRAM_POST_GAP_MINUTES))
@@ -379,7 +400,7 @@ class PublisherWorker:
             raise InstagramSpaced(previous + gap)
         self._ig_claimed_at = now
         recent = await db["publisher_queue"].find_one(
-            {"platforms.instagram.status": "posted", "processed_at": {"$gte": now - gap}},
+            {"platforms.instagram.status": {"$in": ["posted", "unconfirmed"]}, "processed_at": {"$gte": now - gap}},
             {"processed_at": 1},
             sort=[("processed_at", -1)],
         )
@@ -390,7 +411,9 @@ class PublisherWorker:
                 last = last.replace(tzinfo=timezone.utc)
             raise InstagramSpaced(last + gap)
         try:
-            return await self._call_instagram(media_type, confession, media_url, card_url)
+            return await self._call_instagram(media_type, confession, media_url, card_url, on_send)
+        except PublishUnconfirmed:
+            raise   # it may be live, so the gap still counts
         except Exception:
             self._ig_claimed_at = previous
             raise
@@ -413,14 +436,14 @@ class PublisherWorker:
         })
 
     async def _call_x(
-        self, media_type: str, confession: str, media_url: str | None, teaser_url: str | None, drop_id: str | None
+        self, media_type: str, confession: str, media_url: str | None, teaser_url: str | None, drop_id: str | None, on_send=None
     ):
         link = f"https://anonixx.com/drop/{drop_id}" if drop_id else "https://anonixx.com"
         # The teaser card, else the image itself; a video without a card goes out as text + link.
         image = teaser_url or (media_url if media_type == "image" else None)
         if not image and not confession.strip():
             raise ValueError("Drop has no text or image for X.")
-        return await x_publisher.post(confession=confession, link=link, image_url=image)
+        return await x_publisher.post(confession=confession, link=link, image_url=image, on_send=on_send)
 
 
 # ── Singleton ────────────────────────────────────────────────────

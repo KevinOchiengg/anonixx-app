@@ -15,6 +15,7 @@ import httpx
 
 from app.config import settings
 from app.services.caption_engine import build_caption
+from app.services.social_post import OnSend, send_once
 
 log = logging.getLogger(__name__)
 
@@ -75,13 +76,13 @@ class XPublisher:
             raise RuntimeError(f"X media upload failed [{res.status_code}]: {data}")
         return str(media_id)
 
-    async def post(self, confession: str, link: str, image_url: str | None = None) -> dict:
+    async def post(self, confession: str, link: str, image_url: str | None = None, on_send: OnSend = None) -> dict:
         text = build_caption(confession, platform="x", link=link)
         async with httpx.AsyncClient(timeout=self._timeout) as client:
             body: dict = {"text": text}
             if image_url:
                 body["media"] = {"media_ids": [await self._upload_image(client, image_url)]}
-            res = await client.post(TWEETS_URL, headers=self._auth("POST", TWEETS_URL), json=body)
+            res = await send_once(client, TWEETS_URL, on_send=on_send, headers=self._auth("POST", TWEETS_URL), json=body)
         data = self._json(res)
         if res.status_code >= 300 or not (data.get("data") or {}).get("id"):
             raise RuntimeError(f"X post failed [{res.status_code}]: {data.get('detail') or data}")

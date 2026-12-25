@@ -16,7 +16,7 @@ type Status = {
   preview_url: string | null;
   caption: string;
   instagram_left: number | null;
-  pages: { id: PageId; label: string; ready: boolean; last: { at: string; url?: string } | null }[];
+  pages: { id: PageId; label: string; ready: boolean; last: { at: string; url?: string; unconfirmed?: boolean } | null }[];
   job: Job | null;
 };
 
@@ -86,15 +86,17 @@ export default function PagesSheet({ dropId, onClose }: { dropId: string; onClos
       if (running) return <span className="pp-state"><Loader2 className="spin" aria-hidden /> Posting…</span>;
       if (r?.status === "posted") return <span className="pp-state ok"><Check aria-hidden /> Live{r.url ? <a href={r.url} target="_blank" rel="noopener noreferrer">View <ExternalLink aria-hidden /></a> : null}</span>;
       if (r?.status === "skipped") return <span className="pp-state">Skipped</span>;
+      if (r?.status === "unconfirmed") return <span className="pp-state">May be live. Check the page</span>;
       return <span className="pp-state bad"><XIcon aria-hidden /> Didn&apos;t post</span>;
     }
     if (!page?.ready) return <span className="pp-state">Not connected</span>;
     if (id === "instagram" && st?.instagram_left === 0) return <span className="pp-state">No posts left today</span>;
+    if (page.last?.unconfirmed) return <span className="pp-state">May be live. Check the page</span>;
     if (page.last) return <span className="pp-state">Posted {ago(page.last.at)}{page.last.url ? <a href={page.last.url} target="_blank" rel="noopener noreferrer">View <ExternalLink aria-hidden /></a> : null}</span>;
     return null;
   }
 
-  const failed = done && job ? job.only.filter((id) => job.platforms[id]?.status !== "posted" && job.platforms[id]?.status !== "skipped") : [];
+  const failed = done && job ? job.only.filter((id) => !["posted", "skipped", "unconfirmed"].includes(job.platforms[id]?.status ?? "")) : [];
   const why = done && job ? failed.map((id) => job.platforms[id]?.error).find(Boolean) || job.error : null;
 
   return (

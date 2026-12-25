@@ -88,7 +88,7 @@ function Pages({ dropId, onClose }) {
 
   const running = !!job && RUNNING.includes(job.status);
   const done = !!job && !running;
-  const failed = done ? job.only.filter((id) => !['posted', 'skipped'].includes(job.platforms[id]?.status)) : [];
+  const failed = done ? job.only.filter((id) => !['posted', 'skipped', 'unconfirmed'].includes(job.platforms[id]?.status)) : [];
   const why = done ? failed.map((id) => job.platforms[id]?.error).find(Boolean) || job.error : null;
   const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const label = (id) => st.pages.find((p) => p.id === id)?.label;
@@ -106,10 +106,12 @@ function Pages({ dropId, onClose }) {
         );
       }
       if (r?.status === 'skipped') return <Text style={s.state}>Skipped</Text>;
+      if (r?.status === 'unconfirmed') return <Text style={s.state}>May be live. Check the page</Text>;
       return <Text style={[s.state, { color: THEME.danger }]}>Didn't post</Text>;
     }
     if (!p.ready) return <Text style={s.state}>Not connected</Text>;
     if (p.id === 'instagram' && st.instagram_left === 0) return <Text style={s.state}>No posts left today</Text>;
+    if (p.last?.unconfirmed) return <Text style={s.state}>May be live. Check the page</Text>;
     if (p.last) {
       return (
         <View style={s.stateRow}>

@@ -31,6 +31,7 @@ def _now() -> datetime:
 def _fmt(doc: dict) -> dict:
     """Serialize ObjectId → str and normalise datetimes."""
     doc["id"] = str(doc.pop("_id"))
+    doc.pop("claim", None)
     for key in ("submitted_at", "processed_at", "next_retry_at", "processing_started_at", "rejected_at"):
         val = doc.get(key)
         if isinstance(val, datetime):
@@ -43,7 +44,7 @@ def _fmt(doc: dict) -> dict:
 async def list_queue(
     status: Optional[str] = Query(
         None,
-        description="Filter by status: queued | processing | posted | failed | failed_permanent | rejected",
+        description="Filter by status: queued | processing | posted | partial | failed | failed_permanent | unconfirmed | skipped",
     ),
     limit:  int = Query(50, ge=1, le=200),
     skip:   int = Query(0,  ge=0),
@@ -88,6 +89,8 @@ async def publisher_stats(
         "queued":           counts.get("queued",           0),
         "processing":       counts.get("processing",       0),
         "posted":           counts.get("posted",           0),
+        "partial":          counts.get("partial",          0),
+        "unconfirmed":      counts.get("unconfirmed",      0),
         "failed":           counts.get("failed",           0),
         "failed_permanent": counts.get("failed_permanent", 0),
         "rejected":         counts.get("rejected",         0),
@@ -200,9 +203,10 @@ async def pages_status(drop_id: str, db=Depends(get_database), _=Depends(require
     last: dict = {}
     for row in history:
         for p, r in (row.get("platforms") or {}).items():
-            if r.get("status") == "posted" and p not in last:
+            if r.get("status") in ("posted", "unconfirmed") and p not in last:
                 when = row.get("processed_at")
-                last[p] = {"at": when.isoformat() if isinstance(when, datetime) else when, "url": r.get("url")}
+                last[p] = {"at": when.isoformat() if isinstance(when, datetime) else when, "url": r.get("url"),
+                           "unconfirmed": r["status"] == "unconfirmed"}
 
     job = await db["publisher_queue"].find_one(
         {"drop_id": drop_id, "manual": True}, sort=[("submitted_at", -1)],
