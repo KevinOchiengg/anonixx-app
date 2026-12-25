@@ -12,6 +12,8 @@ from bson import ObjectId
 from app.config import settings
 from app.services import facebook_publisher as fb_module
 from app.services import instagram_publisher as ig_module
+from app.services.caption_engine import build_caption
+from app.services.social_links import drop_link
 from app.services.social_post import PublishUnconfirmed
 from app.tasks import publisher_worker as worker_module
 from app.tasks.publisher_worker import MAX_RETRIES, STUCK_AFTER, PublisherWorker
@@ -112,13 +114,14 @@ class FakePage:
     """A connected platform that answers with the given outcomes, in order."""
 
     def __init__(self, *outcomes):
-        self.outcomes, self.calls = list(outcomes), 0
+        self.outcomes, self.calls, self.links = list(outcomes), 0, []
 
     def is_configured(self):
         return True
 
-    async def _post(self, on_send=None, **_):
+    async def _post(self, on_send=None, link=None, **_):
         self.calls += 1
+        self.links.append(link)
         await on_send()
         outcome = self.outcomes.pop(0)
         if isinstance(outcome, BaseException):
@@ -143,6 +146,7 @@ def setup(monkeypatch):
         db = {
             "publisher_queue": Collection([doc]),
             "drops": Collection([{"_id": drop_id, "kind": "confession", "confession": "hello"}]),
+            "social_links": Collection(),
         }
 
         async def get_db():
@@ -272,6 +276,29 @@ def test_worker_that_lost_its_claim_does_not_post(setup):
     worker, _, doc = setup(facebook=TakenOver())
     asyncio.run(_tick(worker))
     assert not sent and doc["status"] == "processing"
+
+
+# ── Tracked links ────────────────────────────────────────────────
+
+def test_facebook_retry_keeps_the_same_short_link(setup):
+    facebook = FakePage(RuntimeError("busy"), OK)
+    worker, db, doc = setup(facebook=facebook)
+    asyncio.run(_tick(worker))
+    _make_due(doc)
+    asyncio.run(_tick(worker))
+    links = db["social_links"].docs
+    assert len(links) == 1 and links[0]["drop_id"] == doc["drop_id"]
+    assert facebook.links == [f"anonixx.com/s/{links[0]['_id']}"] * 2
+
+
+def test_captions_are_the_drops_words_then_the_link():
+    assert build_caption("hello", "facebook", "anonixx.com/s/7kq2") == "hello\n\nanonixx.com/s/7kq2"
+    assert build_caption("hello", "instagram") == "hello\n\nanonixx.com"
+    assert build_caption("", "facebook", "anonixx.com/s/7kq2") == "anonixx.com/s/7kq2"
+
+
+def test_x_link_opens_the_drop_and_names_x():
+    assert drop_link("abc", "x") == "https://anonixx.com/drop/abc?utm_source=x&utm_medium=post&utm_campaign=abc"
 
 
 # ── The Meta clients, when the reply is lost ─────────────────────

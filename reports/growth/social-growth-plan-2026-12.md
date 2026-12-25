@@ -46,7 +46,7 @@ Our pages are one week old, and Meta has already taken down 3 posts. We're the n
 - Recover posts stuck in "processing" after a restart.
 - Retry only the platform that failed.
 - Warn admins when the Meta token stops working.
-- Instagram: one tracked bio link, measured as a whole. Facebook: a short tracked link per post, shown in place of plain anonixx.com (**changes the 24 Dec caption decision, needs the founder's OK**). X: tags on the drop link it already uses.
+- Instagram: one tracked bio link, measured as a whole. Facebook: a short tracked link per post, shown in place of plain anonixx.com (founder agreed 2026-12-25). X: tags on the drop link it already uses.
 - Visits are counted only for people who accept stats, so numbers will be lower than real life.
 
 **Done when:** tests show no double post, a stuck post recovers, one failed platform retries alone, and a test link shows up from click to signup.
@@ -98,4 +98,3 @@ Seven agents and a Growth Director, a big dashboard, automatic trend watching, A
 1. The real reason for the 3 removals.
 2. Is 144 per week, and how many are clean (no 18+)?
 3. Who approves posts each day?
-4. OK to use a short tracked link on Facebook in place of plain anonixx.com?

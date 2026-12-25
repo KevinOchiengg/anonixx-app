@@ -136,6 +136,15 @@ async def public_drop(drop_id: str, db = Depends(get_database)):
     return {"restricted": False, "post": _public_post(formatted[0])}
 
 
+@router.get("/links/{code}")
+async def public_link(code: str, db = Depends(get_database)):
+    """The drop behind a short link from our social pages (anonixx.com/s/<code>)."""
+    link = await db["social_links"].find_one({"_id": code}, {"drop_id": 1, "platform": 1})
+    if not link:
+        raise HTTPException(status_code=404, detail="Link not found")
+    return {"drop_id": link["drop_id"], "platform": link["platform"]}
+
+
 @router.get("/sitemap")
 async def public_sitemap(page: int = Query(0, ge=0), db = Depends(get_database)):
     # Hookups stay out of search: they carry a place and an age.

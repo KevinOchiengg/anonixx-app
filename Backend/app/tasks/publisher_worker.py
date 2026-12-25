@@ -23,6 +23,7 @@ from app.services.facebook_publisher  import facebook_publisher
 from app.services.instagram_publisher import instagram_publisher, PlatformSkipped
 from app.services.x_publisher         import x_publisher
 from app.services.social_post         import UNCONFIRMED, PublishUnconfirmed
+from app.services.social_links        import drop_link, short_link
 from app.utils.content_mode import socials_safe
 
 log = logging.getLogger(__name__)
@@ -280,11 +281,13 @@ class PublisherWorker:
         elif media_type != "video":
             meta_card = teaser_url
 
+        fb_link = await short_link(db, drop_id, "facebook", entry["_id"]) if "facebook" in targets else ""
+
         def post(platform: str, on_send):
             if platform == "tiktok":
                 return self._call_tiktok(media_type, confession, media_url, on_send)
             if platform == "facebook":
-                return self._call_facebook(meta_type, confession, meta_url, meta_card, on_send)
+                return self._call_facebook(meta_type, confession, meta_url, meta_card, fb_link, on_send)
             if platform == "x":
                 return self._call_x(media_type, confession, media_url, teaser_url, drop_id, on_send)
             if entry.get("manual"):
@@ -344,26 +347,26 @@ class PublisherWorker:
         return await tiktok_publisher.post_text(confession=confession, on_send=on_send)
 
     async def _call_facebook(
-        self, media_type: str, confession: str, media_url: str | None, teaser_url: str | None, on_send=None,
+        self, media_type: str, confession: str, media_url: str | None, teaser_url: str | None, link: str, on_send=None,
     ):
         if teaser_url:
-            return await facebook_publisher.post_image(image_url=teaser_url, confession=confession, on_send=on_send)
+            return await facebook_publisher.post_image(image_url=teaser_url, confession=confession, link=link, on_send=on_send)
         if media_type == "video":
             if not media_url:
                 raise ValueError("Video drop missing media_url.")
             return await facebook_publisher.post_video(
-                video_url=media_url, confession=confession, on_send=on_send,
+                video_url=media_url, confession=confession, link=link, on_send=on_send,
             )
         if media_type == "image":
             if not media_url:
                 raise ValueError("Image drop missing media_url.")
             return await facebook_publisher.post_image(
-                image_url=media_url, confession=confession, on_send=on_send,
+                image_url=media_url, confession=confession, link=link, on_send=on_send,
             )
         # text
         if not confession.strip():
             raise ValueError("Text drop has no confession content.")
-        return await facebook_publisher.post_text(confession=confession, on_send=on_send)
+        return await facebook_publisher.post_text(confession=confession, link=link, on_send=on_send)
 
     async def _call_instagram(
         self, media_type: str, confession: str, media_url: str | None, teaser_url: str | None, on_send=None
@@ -438,7 +441,7 @@ class PublisherWorker:
     async def _call_x(
         self, media_type: str, confession: str, media_url: str | None, teaser_url: str | None, drop_id: str | None, on_send=None
     ):
-        link = f"https://anonixx.com/drop/{drop_id}" if drop_id else "https://anonixx.com"
+        link = drop_link(drop_id, "x") if drop_id else "https://anonixx.com"
         # The teaser card, else the image itself; a video without a card goes out as text + link.
         image = teaser_url or (media_url if media_type == "image" else None)
         if not image and not confession.strip():

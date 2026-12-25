@@ -102,6 +102,7 @@ async def _ensure_indexes():
         await db["publisher_queue"].create_index(
             [("status", 1), ("submitted_at", 1)], background=True
         )
+        await db["social_links"].create_index([("entry_id", 1)], background=True)
         await db["deception_reports"].create_index(
             [("connection_id", 1), ("reporter_id", 1)], unique=True, background=True
         )

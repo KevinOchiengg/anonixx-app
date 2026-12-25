@@ -46,19 +46,19 @@ class FacebookPublisher:
             )
 
     # ── Posts ─────────────────────────────────────────────────────
-    async def post_text(self, confession: str, on_send: OnSend = None) -> dict:
+    async def post_text(self, confession: str, link: str = "anonixx.com", on_send: OnSend = None) -> dict:
         """Post a text confession to the Facebook Page feed."""
-        caption = build_caption(confession, platform="facebook")
+        caption = build_caption(confession, platform="facebook", link=link)
         return await self._post("feed", {"message": caption}, caption, "text post", on_send)
 
-    async def post_image(self, image_url: str, confession: str = "", on_send: OnSend = None) -> dict:
+    async def post_image(self, image_url: str, confession: str = "", link: str = "anonixx.com", on_send: OnSend = None) -> dict:
         """Post an image (a photo, or the teaser card of a text drop)."""
-        caption = build_caption(confession, platform="facebook")
+        caption = build_caption(confession, platform="facebook", link=link)
         return await self._post("photos", {"url": image_url, "caption": caption}, caption, "image post", on_send)
 
-    async def post_video(self, video_url: str, confession: str = "", on_send: OnSend = None) -> dict:
+    async def post_video(self, video_url: str, confession: str = "", link: str = "anonixx.com", on_send: OnSend = None) -> dict:
         """Post a video (Facebook fetches it from the URL)."""
-        caption = build_caption(confession, platform="facebook")
+        caption = build_caption(confession, platform="facebook", link=link)
         return await self._post("videos", {"file_url": video_url, "description": caption}, caption, "video post", on_send)
 
     async def _post(self, edge: str, body: dict, caption: str, context: str, on_send: OnSend) -> dict:
