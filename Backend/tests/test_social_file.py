@@ -151,7 +151,7 @@ def test_telegram_post_by_hand(setup, monkeypatch):  # noqa: F811
             return await self._post(on_send)
 
     async def ensure(db, drop, look):
-        assert look == "home"
+        assert look == "clean"
         return ["https://example.com/a.mp4"]
 
     monkeypatch.setattr(social_file, "ensure", ensure)

@@ -102,8 +102,8 @@ export default function PagesSheet({ dropId, onClose }: { dropId: string; onClos
       {st && !st.blocked ? (
         <div className="pp">
           <div className="pp-preview">
-            {st.preview_url ? <img src={st.preview_url} alt="" /> : <span className="pp-noimg">The drop as a card</span>}
-            <span className="pp-kind">{st.media === "video" || st.media === "voice" ? "Reel" : "Post"}</span>
+            {st.preview_url ? <img src={st.preview_url} alt="" /> : <span className="pp-noimg">The drop as a video</span>}
+            <span className="pp-kind">{st.media === "image" ? "Post" : "Reel"}</span>
           </div>
           <label className="pp-cap">
             <b>Caption</b>

@@ -1,138 +1,56 @@
-"""Teaser card for social posts: the confession cut mid-thought over a blurred image with a
-lock, so people click through. Rendered with Pillow."""
-
+"""The square card of a drop's words: X's picture, the preview, and what goes out when a video can't be made."""
+import asyncio
 import io
 import logging
 from typing import Optional
 
 import httpx
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image
 
+from app.services.social_still import words_card
 from app.utils import r2_storage
 
 log = logging.getLogger(__name__)
 
-CARD_SIZE = 1080
-
-# Ported directly from DropCardRenderer.jsx's DROP_THEMES (bgFrom, bgTo,
-# textColor) — kept in exact sync with the frontend's only remaining theme.
-_THEME_GRADIENTS: dict[str, tuple[tuple[int, int, int], tuple[int, int, int], tuple[int, int, int]]] = {
-    "desire": ((20, 6, 10), (42, 15, 24), (246, 230, 236)),
-}
-_DEFAULT_GRADIENT = _THEME_GRADIENTS["desire"]
+VERSION = 2   # raise it when the card's look changes
+FOLDER = "anonixx/drop_teasers"
 
 
-def _lerp(a: int, b: int, t: float) -> int:
-    return int(a + (b - a) * t)
-
-
-def _gradient_background(theme: str) -> Image.Image:
-    top, bottom, _ = _THEME_GRADIENTS.get(theme, _DEFAULT_GRADIENT)
-    img = Image.new("RGB", (CARD_SIZE, CARD_SIZE))
-    px = img.load()
-    for y in range(CARD_SIZE):
-        t = y / CARD_SIZE
-        row = (_lerp(top[0], bottom[0], t), _lerp(top[1], bottom[1], t), _lerp(top[2], bottom[2], t))
-        for x in range(CARD_SIZE):
-            px[x, y] = row
-    return img
-
-
-def _tease(confession: str, limit: int = 140) -> str:
-    """Cut a confession mid-thought at the nearest punctuation before `limit`."""
-    text = (confession or "").strip()
-    if len(text) <= limit:
-        return text
-    cut = text[:limit]
-    for punct in (". ", "! ", "? ", ", "):
-        idx = cut.rfind(punct)
-        if idx > limit * 0.4:
-            return cut[:idx + 1].strip() + "…"
-    return cut.strip() + "…"
-
-
-def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont, max_width: int) -> list[str]:
-    words = text.split()
-    lines: list[str] = []
-    current = ""
-    for word in words:
-        trial = f"{current} {word}".strip()
-        if draw.textlength(trial, font=font) <= max_width:
-            current = trial
-        else:
-            if current:
-                lines.append(current)
-            current = word
-    if current:
-        lines.append(current)
-    return lines
-
-
-async def _fetch_thumbnail(url: str) -> Optional[Image.Image]:
+async def _fetch_picture(url: str) -> Optional[Image.Image]:
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             res = await client.get(url)
             res.raise_for_status()
             return Image.open(io.BytesIO(res.content)).convert("RGB")
     except Exception as e:
-        log.warning("card_generator: failed to fetch media thumbnail %s: %s", url, e)
+        log.warning("Drop card: couldn't fetch %s: %s", url, e)
         return None
 
 
+def _is_card(url: Optional[str]) -> bool:
+    return FOLDER in (url or "")
+
+
 async def generate_teaser_card(drop: dict) -> bytes:
-    """Render a drop's teaser card. Returns JPEG bytes."""
-    theme = drop.get("theme") or "desire"
-    _, _, text_color = _THEME_GRADIENTS.get(theme, _DEFAULT_GRADIENT)
-
-    card = _gradient_background(theme)
-
-    # Blurred background from the drop's image or video frame, if any.
-    preview_url = drop.get("card_image_url")
-    if preview_url:
-        thumb = await _fetch_thumbnail(preview_url)
-        if thumb:
-            thumb = thumb.resize((CARD_SIZE, CARD_SIZE))
-            thumb = thumb.filter(ImageFilter.GaussianBlur(radius=22))
-            card = Image.blend(card, thumb, alpha=0.65)
-
-    draw = ImageDraw.Draw(card)
-
-    # Dark scrim so text stays legible over whatever's behind it.
-    scrim = Image.new("RGBA", card.size, (0, 0, 0, 90))
-    card = Image.alpha_composite(card.convert("RGBA"), scrim).convert("RGB")
-    draw = ImageDraw.Draw(card)
-
-    body_font = ImageFont.load_default(size=54)
-
-    teased = _tease(drop.get("confession") or "")
-    if not teased:
-        teased = "someone dropped a confession…"
-
-    lines = _wrap_text(draw, teased, body_font, CARD_SIZE - 160)
-    total_h = len(lines) * 68
-    y = (CARD_SIZE - total_h) // 2 - 60
-    for line in lines:
-        w = draw.textlength(line, font=body_font)
-        draw.text(((CARD_SIZE - w) / 2, y), line, font=body_font, fill=text_color)
-        y += 68
-
-    # Lock badge near the bottom.
-    lock_cx, lock_cy, r = CARD_SIZE / 2, CARD_SIZE - 170, 30
-    draw.ellipse([lock_cx - r, lock_cy - r, lock_cx + r, lock_cy + r], outline=text_color, width=4)
-    draw.rectangle([lock_cx - 14, lock_cy - 4, lock_cx + 14, lock_cy + 20], outline=text_color, width=4)
-
+    """The card as a JPEG, over the drop's own picture (blurred) when it has one."""
+    picture = drop.get("card_image_url")
+    backdrop = await _fetch_picture(picture) if picture and not _is_card(picture) else None
+    card = await asyncio.to_thread(words_card, drop.get("confession"), backdrop)
     buf = io.BytesIO()
-    card.save(buf, format="JPEG", quality=88)
+    card.save(buf, format="JPEG", quality=90)
     return buf.getvalue()
 
 
 def upload_teaser_card(image_bytes: bytes, drop_id: str) -> Optional[str]:
-    """Upload the teaser card to R2 under the drop id (re-publishing overwrites it)."""
     if not r2_storage.is_configured():
         return None
     try:
-        key = f"anonixx/drop_teasers/{drop_id}.jpg"
-        return r2_storage.upload_bytes_at(key, image_bytes, "image/jpeg")
+        return r2_storage.upload_bytes_at(f"{FOLDER}/{drop_id}-v{VERSION}.jpg", image_bytes, "image/jpeg")
     except Exception as e:
-        log.warning("card_generator: R2 upload failed for drop %s: %s", drop_id, e)
+        log.warning("Drop card: upload failed for drop %s: %s", drop_id, e)
         return None
+
+
+def is_current(url: Optional[str]) -> bool:
+    """False for a card in an older look. A drop's own picture always counts."""
+    return bool(url) and (not _is_card(url) or url.split("?")[0].endswith(f"-v{VERSION}.jpg"))

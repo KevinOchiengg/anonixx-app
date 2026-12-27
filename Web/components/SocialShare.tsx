@@ -15,10 +15,10 @@ type SocialFile = { status: "ready" | "making" | "failed"; kind: "video" | "phot
 type Posted = Partial<Record<App, { at: string; by_hand: boolean }>>;
 type Job = { id: string; status: string; error?: string; platforms: { telegram?: { status?: string; url?: string; error?: string } } };
 
-const APPS: Record<App, { name: string; look: "clean" | "home"; tile: string; icon: React.ReactNode }> = {
+const APPS: Record<App, { name: string; look: "clean"; tile: string; icon: React.ReactNode }> = {
   tiktok: { name: "TikTok", look: "clean", tile: "so-black", icon: <TikTokLogo /> },
   x: { name: "X", look: "clean", tile: "so-black", icon: <XLogo /> },
-  telegram: { name: "Telegram", look: "home", tile: "so-telegram", icon: <TelegramLogo /> },
+  telegram: { name: "Telegram", look: "clean", tile: "so-telegram", icon: <TelegramLogo /> },
   clapper: { name: "Clapper", look: "clean", tile: "", icon: <Clapperboard aria-hidden /> },
   save: { name: "Save", look: "clean", tile: "", icon: <Download aria-hidden /> },
 };

@@ -177,17 +177,17 @@ def _blocked_by_hand(drop: dict) -> Optional[str]:
 
 
 async def _card(db, drop: dict) -> Optional[str]:
-    if drop.get("card_image_url"):
+    from app.services.card_generator import generate_teaser_card, is_current, upload_teaser_card
+    if is_current(drop.get("card_image_url")):
         return drop["card_image_url"]
     try:
-        from app.services.card_generator import generate_teaser_card, upload_teaser_card
         url = upload_teaser_card(await generate_teaser_card(drop), str(drop["_id"]))
     except Exception:
         log.exception("Teaser card failed for drop %s", drop["_id"])
-        return None
+        return drop.get("card_image_url")
     if url:
         await db["drops"].update_one({"_id": drop["_id"]}, {"$set": {"card_image_url": url}})
-    return url
+    return url or drop.get("card_image_url")
 
 
 def _job_out(job: Optional[dict]) -> Optional[dict]:

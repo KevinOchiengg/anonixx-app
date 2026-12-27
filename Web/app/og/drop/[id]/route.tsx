@@ -38,14 +38,16 @@ async function asJpeg(res: Response): Promise<Response> {
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const drop = await fetchPublicDrop(id);
-  return oneAtATime(() => (drop && !drop.restricted ? render(drop.post) : asJpeg(ogCard(null))));
+  return oneAtATime(async () => (drop && !drop.restricted ? render(drop.post) : asJpeg(await ogCard(null))));
 }
 
 async function render(post: Post): Promise<Response> {
-  const media = post.card_image_url || post.cover_url || post.image_url || post.images?.[0];
+  // The square card shows the words in type too big to blur away, so it is never used here.
+  const card = post.card_image_url?.includes("/drop_teasers/") ? null : post.card_image_url;
+  const media = card || post.cover_url || post.image_url || post.images?.[0];
   const image = media ? await fetchImage(media) : null;
   if (image) return asJpeg(await blurredDropCard(image, BLUR.media));
 
-  const text = Buffer.from(await ogCard(teaser(post.content, 160) || null).arrayBuffer());
+  const text = Buffer.from(await (await ogCard(teaser(post.content, 160) || null)).arrayBuffer());
   return asJpeg(await blurredDropCard(text, BLUR.text));
 }

@@ -28,7 +28,7 @@ const ago = (iso) => {
 const APPS = {
   tiktok: { name: 'TikTok', look: 'clean', tile: '#000', icon: <TikTokLogo size={25} /> },
   x: { name: 'X', look: 'clean', tile: '#000', icon: <XLogo size={22} /> },
-  telegram: { name: 'Telegram', look: 'home', tile: '#26A5E4', icon: <TelegramLogo size={29} /> },
+  telegram: { name: 'Telegram', look: 'clean', tile: '#26A5E4', icon: <TelegramLogo size={29} /> },
   clapper: { name: 'Clapper', look: 'clean', icon: <Clapperboard size={26} color={THEME.primary} /> },
 };
 const POLL_MS = 3000;
@@ -353,8 +353,8 @@ function Pages({ dropId, onClose }) {
       <View style={s.top}>
         <View style={s.preview}>
           {st.preview_url ? <Image source={{ uri: st.preview_url }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-            : <Text style={s.noImg}>The drop as a card</Text>}
-          <Text style={s.kind}>{st.media === 'video' || st.media === 'voice' ? 'Reel' : 'Post'}</Text>
+            : <Text style={s.noImg}>The drop as a video</Text>}
+          <Text style={s.kind}>{st.media === 'image' ? 'Post' : 'Reel'}</Text>
         </View>
         <View style={{ flex: 1 }}>
           <Text style={s.label}>Caption</Text>

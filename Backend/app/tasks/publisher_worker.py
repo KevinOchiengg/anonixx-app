@@ -1,7 +1,7 @@
 """Publishes queued drops to TikTok, Facebook, Instagram and X at the same time.
 Telegram gets only the drops the super admin sends there by hand.
-Videos go to Facebook and Instagram as Reels (the watermarked share file), voice drops as
-their audiogram; text drops post the teaser card. X posts the card, TikTok the real media.
+Facebook and Instagram get the drop in the Anonixx look (social_file.py): videos, voices and written drops as
+Reels, photos as photos. X posts the drop's card, TikTok the real media.
 Instagram gets at most one post per INSTAGRAM_POST_GAP_MINUTES; a drop that lands inside the gap is
 held as an Instagram-only follow-up for when it ends (only the newest one waits). A super admin's manual post
 ("manual": True) keeps its caption, goes only to the pages in "only", skips the spacing and isn't retried.
@@ -267,24 +267,16 @@ class PublisherWorker:
         drop_id      = entry.get("drop_id")
         if set(targets) == {"telegram"}:
             return {"telegram": await self._run(db, entry, "telegram", lambda _, on_send: self._call_telegram(db, entry, on_send))}
-        # A voice drop goes out as its share video (wall, moving wave, caption) so video apps take it.
-        if media_type == "voice" and drop_id:
+        if media_type == "voice" and "tiktok" in targets:
             from app.services.audiogram import ensure_audiogram
             video = await ensure_audiogram(db, drop_id)
             if video:
                 media_type, media_url = "video", video
-        # Facebook and Instagram get the watermarked share file for photos and videos, the
-        # audiogram for voice, and the teaser card otherwise (text, or media that isn't cleared).
-        meta_type, meta_url, meta_card = media_type, media_url, None
-        if (entry.get("media_type") or "").lower() in ("video", "image") and drop_id:
-            from app.services.share_file import ensure_share_files
-            made = await ensure_share_files(db, drop_id, mature_ok=bool(entry.get("manual") or entry.get("adult_ok")))
+        meta_type, meta_url, meta_card = "text", None, teaser_url
+        if {"facebook", "instagram"} & set(targets):
+            made = await self._file_for_pages(db, entry)
             if made:
-                meta_url = made[1][0]
-            else:
-                meta_type, meta_card = "text", teaser_url
-        elif media_type != "video":
-            meta_card = teaser_url
+                (meta_type, meta_url), meta_card = made, None
 
         fb_link = await short_link(db, drop_id, "facebook", entry["_id"]) if "facebook" in targets else ""
 
@@ -303,6 +295,21 @@ class PublisherWorker:
 
         done = await asyncio.gather(*(self._run(db, entry, p, post) for p in targets))
         return dict(zip(targets, done))
+
+    async def _file_for_pages(self, db, entry: dict) -> tuple[str, str] | None:
+        """(type, url) of the drop's file for our pages; None if it couldn't be made, so the card goes out."""
+        from app.services import social_file
+        from app.services.share_file import shareable
+        drop = await db["drops"].find_one({"_id": ObjectId(entry["drop_id"])})
+        if not drop:
+            return None
+        if drop.get("media_type") in ("video", "image") and not shareable(drop, bool(entry.get("manual") or entry.get("adult_ok"))):
+            drop = {**drop, "media_type": None, "media_url": None, "images": None}   # media that isn't cleared: words only
+        if not drop.get("media_type") and not (drop.get("confession") or "").strip():
+            return None
+        photo = social_file.kind_of(drop) == "photo"
+        urls = await social_file.ensure(db, drop, "post" if photo else "clean")
+        return ("image" if photo else "video", urls[0]) if urls else None
 
     async def _run(self, db, entry: dict, platform: str, post) -> dict:
         """Post to one platform and save its result at once, so a restart can't lose it."""
@@ -336,7 +343,7 @@ class PublisherWorker:
     async def _call_telegram(self, db, entry: dict, on_send=None):
         from app.services import social_file
         drop = await db["drops"].find_one({"_id": ObjectId(entry["drop_id"])})
-        urls = drop and await social_file.ensure(db, drop, "home")
+        urls = drop and await social_file.ensure(db, drop, "clean")
         if not urls:
             raise RuntimeError("Couldn't make the file. Try again.")
         link = await short_link(db, entry["drop_id"], "telegram", entry["_id"])
