@@ -5,7 +5,7 @@ import { Check, Clapperboard, ExternalLink, Facebook, Instagram, Loader2, X as X
 import { XLogo } from "./BrandLogos";
 import Sheet from "./Sheet";
 import { api, ApiError } from "@/lib/api";
-import { timeAgo } from "@/lib/activity";
+import { ago } from "@/lib/activity";
 
 type PageId = "instagram" | "facebook" | "tiktok" | "x";
 type Result = { status?: string; url?: string; error?: string; reason?: string };
@@ -27,10 +27,6 @@ const ICONS: Record<PageId, React.ReactNode> = {
   x: <XLogo />,
 };
 const RUNNING = ["queued", "processing"];
-const ago = (iso: string) => {
-  const t = timeAgo(iso);
-  return t === "now" ? "just now" : /^\d+[mhd]$/.test(t) ? `${t} ago` : `on ${t}`;
-};
 
 export default function PagesSheet({ dropId, onClose }: { dropId: string; onClose: () => void }) {
   const [st, setSt] = useState<Status | null>(null);

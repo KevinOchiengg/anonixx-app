@@ -11,7 +11,7 @@ Anonixx is where people say what they can't say out loud, and link up only if bo
 | What we are | An anonymous confession and connection app: drops (confessions, hookup posts, media), Rooms, Knocks, Link Up and Lives |
 | Mission | Give people a place to be honest about desire without paying for it with their name |
 | Promise | Say it. Stay hidden. Link up only if you both want to. |
-| Tagline | Say what you can't say out loud. |
+| Motto | Where secrets meet. (Invitation line, for the confession box, sign-up and invites: Say what you can't say out loud.) |
 | Site title line | Anonixx — anonymous confessions, real desire |
 | Positioning | Neutral and international. Anonixx belongs to no single city or country. |
 | Rating | Adults only (18+) |
@@ -251,7 +251,7 @@ Marketing shows the confession, not the app. The hook is a line people wish they
 
 1. Open with one confession-style line in the serif or as on-screen text.
 2. Hold on it long enough to read; no fast cuts over the words.
-3. Close on the mark and one line: Say what you can't say out loud.
+3. Close on the mark and the motto: Where secrets meet.
 
 **Channels**
 

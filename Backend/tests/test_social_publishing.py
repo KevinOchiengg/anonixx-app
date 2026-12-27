@@ -91,7 +91,10 @@ class Collection:
     async def update_one(self, query, update):
         for doc in self.docs:
             if _matches(doc, query):
-                for path, value in update["$set"].items():
+                for path in update.get("$unset", {}):
+                    *parents, last = path.split(".")
+                    (_get(doc, ".".join(parents)) if parents else doc).pop(last, None)
+                for path, value in update.get("$set", {}).items():
                     *parents, last = path.split(".")
                     target = doc
                     for key in parents:

@@ -202,6 +202,21 @@ def _job_out(job: Optional[dict]) -> Optional[dict]:
     }
 
 
+async def _went_live(db, drop_id: str) -> dict:
+    """The last time our own publishing put this drop on each platform."""
+    history = await db["publisher_queue"].find(
+        {"drop_id": drop_id, "platforms": {"$exists": True}}, {"platforms": 1, "processed_at": 1},
+    ).sort("processed_at", -1).to_list(50)
+    last: dict = {}
+    for row in history:
+        for p, r in (row.get("platforms") or {}).items():
+            if r.get("status") in ("posted", "unconfirmed") and p not in last:
+                when = row.get("processed_at")
+                last[p] = {"at": when.isoformat() if isinstance(when, datetime) else when, "url": r.get("url"),
+                           "unconfirmed": r["status"] == "unconfirmed"}
+    return last
+
+
 @router.get("/drops/{drop_id}")
 async def pages_status(drop_id: str, db=Depends(get_database), _=Depends(require_super_admin)):
     """What posting this drop to our pages would look like, and where it already went."""
@@ -214,17 +229,7 @@ async def pages_status(drop_id: str, db=Depends(get_database), _=Depends(require
     if media not in ("video", "image") or not preview:
         preview = await _card(db, drop) if not blocked else drop.get("card_image_url")
 
-    history = await db["publisher_queue"].find(
-        {"drop_id": drop_id, "platforms": {"$exists": True}}, {"platforms": 1, "processed_at": 1},
-    ).sort("processed_at", -1).to_list(50)
-    last: dict = {}
-    for row in history:
-        for p, r in (row.get("platforms") or {}).items():
-            if r.get("status") in ("posted", "unconfirmed") and p not in last:
-                when = row.get("processed_at")
-                last[p] = {"at": when.isoformat() if isinstance(when, datetime) else when, "url": r.get("url"),
-                           "unconfirmed": r["status"] == "unconfirmed"}
-
+    last = await _went_live(db, drop_id)
     job = await db["publisher_queue"].find_one(
         {"drop_id": drop_id, "manual": True}, sort=[("submitted_at", -1)],
     )
@@ -305,6 +310,39 @@ async def make_social_file(drop_id: str, body: SocialFileBody, db=Depends(get_da
 @router.get("/drops/{drop_id}/file")
 async def social_file_status(drop_id: str, look: social_file.Look, db=Depends(get_database), _=Depends(require_super_admin)):
     return _file_out(await _drop_for_pages(db, drop_id), look)
+
+
+# ── "I posted it": other apps never tell us, so the admin does ────
+HAND_APPS = ("tiktok", "x", "telegram", "clapper")
+
+
+class HandPostBody(BaseModel):
+    app: Literal["tiktok", "x", "telegram", "clapper"]
+    posted: bool = True
+
+
+async def _posted_out(db, drop: dict) -> dict:
+    live = await _went_live(db, str(drop["_id"]))
+    posted = {a: {"at": live[a]["at"], "by_hand": False} for a in HAND_APPS if a in live and not live[a]["unconfirmed"]}
+    for app, when in (drop.get("social_posted") or {}).items():
+        posted[app] = {"at": when.isoformat(), "by_hand": True}
+    return {"posted": posted}
+
+
+@router.get("/drops/{drop_id}/posted")
+async def hand_posts(drop_id: str, db=Depends(get_database), _=Depends(require_super_admin)):
+    """Which apps this drop is already on."""
+    return await _posted_out(db, await _drop_for_pages(db, drop_id))
+
+
+@router.post("/drops/{drop_id}/posted")
+async def mark_hand_post(drop_id: str, body: HandPostBody, db=Depends(get_database), _=Depends(require_super_admin)):
+    """Marks the drop as posted on an app, or takes the mark off."""
+    drop = await _drop_for_pages(db, drop_id)
+    field = f"social_posted.{body.app}"
+    change = {"$set": {field: _now()}} if body.posted else {"$unset": {field: ""}}
+    await db["drops"].update_one({"_id": drop["_id"]}, change)
+    return await _posted_out(db, await _drop_for_pages(db, drop_id))
 
 
 @router.get("/jobs/{job_id}")

@@ -5,34 +5,36 @@ import asyncio
 
 import httpx
 import pytest
+from PIL import Image
 
 
 from app.api.v1 import publisher as api
 from app.config import settings
 from app.services import social_file
+from app.services import social_motion as motion
 from app.services import telegram_publisher as tg_module
 from app.services.social_post import PublishUnconfirmed
 from app.services.telegram_publisher import CAPTION_LIMIT, TelegramPublisher, build_text
-from tests.test_social_publishing import OK, FakePage, _tick, setup  # noqa: F401
+from tests.test_social_publishing import NOW, OK, FakePage, _tick, setup  # noqa: F401
 
 LINK = "https://anonixx.com/s/ab2c"
 
 
-# ── Words on the video ───────────────────────────────────────────
-@pytest.mark.parametrize("look", ["clean", "home"])
-@pytest.mark.parametrize("text", ["One line", "Head\nbody", "long words " * 60, "x" * 400, "🛏️", None])
-def test_title_stays_inside_the_frame(look, text):
-    spec = social_file.LAYOUT[look]
-    rows = social_file._title(text, look)
-    assert all(font.getlength(words) <= spec["width"] + 40 for words, font, _ in rows)
+# ── Words on the home screen ─────────────────────────────────────
+TEXTS = ["One line", "Head\nbody", "long words " * 60, "x" * 400, "🛏️", None]
+
+
+@pytest.mark.parametrize("text", TEXTS)
+def test_title_stays_inside_the_frame(text):
+    rows = social_file._title(text)
+    assert all(font.getlength(words) <= social_file.TITLE_WIDTH + 40 for words, font, _ in rows)
     assert sum(r[2] for r in rows) <= 480
 
 
-@pytest.mark.parametrize("look", ["clean", "home"])
-def test_long_confession_is_split_into_screens_that_fit(look):
+def test_long_confession_is_split_into_screens_that_fit():
     text = "\n".join(f"{n} is a line somebody wrote late at night and never sent." for n in range(80))
-    pages = social_file._pages(text, look)
-    top, bottom = social_file.LAYOUT[look]["text"]
+    pages = social_file._pages(text)
+    top, bottom = social_file.READ_AREA
     assert len(pages) == social_file.MAX_PAGES
     assert all(sum(r[2] for r in page) <= bottom - top - 110 for page in pages)
     assert [r[0] for r in pages[-1] if r[0]][-1].endswith("…")
@@ -40,14 +42,53 @@ def test_long_confession_is_split_into_screens_that_fit(look):
 
 def test_nothing_is_lost_between_screens():
     words = " ".join(f"word{n}" for n in range(150))
-    pages = social_file._pages(words, "clean")
+    pages = social_file._pages(words)
     assert len(pages) > 1
     assert " ".join(r[0] for page in pages for r in page if r[0]) == words
 
 
+# ── The moving look ──────────────────────────────────────────────
+def _boxes(scene):
+    """(left, top, right, bottom) of every piece that rests on screen, without the full-size ones."""
+    for layer in scene.layers:
+        with Image.open(layer.path) as img:
+            if img.size == (motion.W, motion.H) or (layer.start or 0) >= scene.end_at:
+                continue
+            clip = lambda v, low, high: min(max(v, low), high)
+            known = {"clip": clip, "pow": pow, "t": scene.end_at, "__builtins__": {}}
+            scale, y = eval(layer.scale or "1", known), eval(layer.y, known)
+            yield layer.x, y, layer.x + img.width * scale, y + img.height * scale
+
+
+@pytest.mark.parametrize("text", [t for t in TEXTS if t] + ["One. Two is longer than that. " * 30, "First line\n" + "Another short line.\n" * 40])
+def test_everything_stays_clear_of_the_other_apps_buttons(text, tmp_path):
+    for name, scene in (("story", motion.story_scene(text, str(tmp_path))), ("video", motion.media_scene(text, 12.0, str(tmp_path)))):
+        for left, top, right, bottom in _boxes(scene):
+            assert left >= 0 and top >= 222, (name, text[:20])
+            assert right <= 660 and bottom <= motion.BOTTOM + 30, (name, text[:20], right, bottom)
+
+
+def test_short_confession_is_told_in_full():
+    hook, parts = motion.split_story("I still wear his hoodie.\nMy husband thinks it's mine. He asked.")
+    assert (hook, parts) == ("I still wear his hoodie.", ["My husband thinks it's mine.", "He asked."])
+    _, rows, more = motion.fit_story(parts, 400, 590, (36, 32))
+    assert [" ".join(r) for r in rows] == parts and not more
+
+
+def test_long_confession_stops_and_says_so():
+    _, rows, more = motion.fit_story(["A sentence that takes some room to say."] * 30, 400, 590, (36, 32))
+    assert more and 0 < len(rows) < 30
+
+
+def test_a_long_opening_keeps_every_word():
+    text = " ".join(f"word{n}" for n in range(60))
+    _, lines, _, left_over = motion.fit_hook(text)
+    assert " ".join([*lines, left_over]) == text
+
+
 def test_edited_drop_gets_new_files():
     drop = {"_id": 1, "confession": "before"}
-    drop["social_files"] = {"clean": {"sig": social_file._signature(drop), "urls": ["a"]}}
+    drop["social_files"] = {"clean": {"sig": social_file._signature(drop, "clean"), "urls": ["a"]}}
     assert social_file.ready(drop, "clean") == ["a"]
     assert social_file.ready(drop, "home") is None
     assert social_file.ready({**drop, "confession": "after"}, "clean") is None
@@ -70,6 +111,20 @@ def test_edited_drop_gets_new_files():
 ])
 def test_what_can_be_shared_by_hand(drop, allowed):
     assert (api._blocked_by_hand(drop) is None) == allowed
+
+
+def test_i_posted_it_can_be_marked_and_taken_off(setup):  # noqa: F811
+    went = {"x": {"status": "posted"}, "telegram": {"status": "unconfirmed"}}
+    _, db, doc = setup({"platforms": went, "processed_at": NOW})
+
+    def mark(app, posted=True):
+        body = api.HandPostBody(app=app, posted=posted)
+        return asyncio.run(api.mark_hand_post(doc["drop_id"], body, db=db, _="admin"))["posted"]
+
+    assert set(asyncio.run(api.hand_posts(doc["drop_id"], db=db, _="admin"))["posted"]) == {"x"}
+    marked = mark("tiktok")
+    assert marked["tiktok"]["by_hand"] and not marked["x"]["by_hand"]
+    assert set(mark("tiktok", False)) == {"x"}
 
 
 # ── Telegram ─────────────────────────────────────────────────────

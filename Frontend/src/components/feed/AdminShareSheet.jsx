@@ -27,7 +27,7 @@ const ago = (iso) => {
 
 const APPS = {
   tiktok: { name: 'TikTok', look: 'clean', tile: '#000', icon: <TikTokLogo size={25} /> },
-  x: { name: 'X', look: 'home', tile: '#000', icon: <XLogo size={22} /> },
+  x: { name: 'X', look: 'clean', tile: '#000', icon: <XLogo size={22} /> },
   telegram: { name: 'Telegram', look: 'home', tile: '#26A5E4', icon: <TelegramLogo size={29} /> },
   clapper: { name: 'Clapper', look: 'clean', icon: <Clapperboard size={26} color={THEME.primary} /> },
 };
@@ -35,11 +35,20 @@ const POLL_MS = 3000;
 const GIVE_UP_MS = 10 * 60000;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function Tile({ label, tile, onPress, children }) {
+/** What's left to do inside the other app. */
+function stepsFor(app, photo, copied) {
+  const paste = copied ? 'Press and hold the caption box, then Paste.' : 'Add your caption.';
+  if (app === 'telegram') return ['Pick your channel.', copied ? 'Check the caption is there. If not, paste it.' : 'Add your caption.', 'Send it.'];
+  if (app === 'tiktok') return [photo ? 'Choose to post it, not Message.' : 'Tap Video, not Message.', 'Tap Next until you see the caption box.', paste, 'Tap Post.'];
+  return [copied ? 'Check the caption is there. If not, paste it.' : 'Add your caption.', 'Tap Post.'];
+}
+
+function Tile({ label, tile, posted, onPress, children }) {
   return (
-    <TouchableOpacity style={s.app} onPress={onPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={label}>
+    <TouchableOpacity style={s.app} onPress={onPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={posted ? `${label}, posted` : label}>
       <View style={[s.appTile, tile && { backgroundColor: tile }]}>{children}</View>
       <Text style={s.appText} numberOfLines={1}>{label}</Text>
+      {posted ? <View style={s.posted}><Check size={13} color={THEME.success} /><Text style={s.postedText}>Posted</Text></View> : null}
     </TouchableOpacity>
   );
 }
@@ -50,8 +59,9 @@ function VideoPreview({ uri }) {
 }
 
 /** Makes the file, then hands it to the phone's share menu or the Telegram channel. */
-function Prepare({ post, app, onBack, onShared }) {
+function Prepare({ post, app, allPosted, onBack, onShared, onPosted }) {
   const { name, look } = APPS[app];
+  const posted = allPosted[app];
   const photo = post.media_type === 'image';
   const what = photo ? 'photos' : 'video';
   const [made, setMade] = useState(null);
@@ -61,6 +71,9 @@ function Prepare({ post, app, onBack, onShared }) {
   const [tries, setTries] = useState(0);
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(null);
+  const [finish, setFinish] = useState(null);
+  const [marking, setMarking] = useState(false);
+  const counted = useRef(false);
   const live = useRef(true);
 
   useEffect(() => {
@@ -119,13 +132,28 @@ function Prepare({ post, app, onBack, onShared }) {
       }
       if (!live.current) return;
       const r = job.platforms.telegram;
-      if (r?.status === 'posted') { onShared(); setDone({ title: "It's live.", text: `Your channel has the ${what} and the link.`, url: r.url }); }
+      if (r?.status === 'posted') { onShared(); onPosted({ ...allPosted, telegram: { at: new Date().toISOString(), by_hand: false } }); setDone({ title: "It's live.", text: `Your channel has the ${what} and the link.`, url: r.url }); }
       else if (r?.status === 'unconfirmed') setDone({ title: 'Check your channel.', text: 'It may be live. Look before you post it again.' });
       else throw new Error(r?.error || job.error || '');
     } catch (e) {
       if (live.current) setError(e.message || "Couldn't post. Try again.");
     } finally {
       if (live.current) setSending(false);
+    }
+  };
+
+  const mark = async (on) => {
+    setMarking(true);
+    setError('');
+    try {
+      const { ok, data } = await apiFetch(`/publisher/drops/${post.id}/posted`, { method: 'POST', body: { app, posted: on } });
+      if (!ok) throw new Error();
+      onPosted(data.posted);
+      if (on) onBack();
+    } catch {
+      if (live.current) setError("Couldn't save that. Try again.");
+    } finally {
+      if (live.current) setMarking(false);
     }
   };
 
@@ -137,8 +165,9 @@ function Prepare({ post, app, onBack, onShared }) {
     try {
       // The share menu takes one file at a time.
       for (const uri of files) await Sharing.shareAsync(uri, { mimeType: photo ? 'image/jpeg' : 'video/mp4', dialogTitle: `Share to ${name}` });
-      onShared();
-      setDone({ title: `Over to ${name}.`, text: copied ? 'Paste the caption, then post.' : 'Add your caption, then post.' });
+      if (!counted.current) onShared();
+      counted.current = true;
+      setFinish({ copied });
     } catch {
       setError(`Couldn't open ${name}. Try again.`);
     }
@@ -158,6 +187,29 @@ function Prepare({ post, app, onBack, onShared }) {
     );
   }
 
+  if (finish) {
+    return (
+      <View style={s.finish}>
+        <View style={[s.appTile, APPS[app].tile && { backgroundColor: APPS[app].tile }]}>{APPS[app].icon}</View>
+        <Text style={s.finishTitle}>Finish in {name}</Text>
+        <Text style={s.finishNote}>It isn't posted yet.</Text>
+        <View style={s.steps}>
+          {stepsFor(app, photo, finish.copied).map((step, i) => (
+            <View key={step} style={s.step}>
+              <View style={s.stepNo}><Text style={s.stepNoText}>{i + 1}</Text></View>
+              <Text style={s.stepText}>{step}</Text>
+            </View>
+          ))}
+        </View>
+        {error ? <Text style={s.err}>{error}</Text> : null}
+        <TouchableOpacity style={[s.btn, s.wide, marking && { opacity: 0.45 }]} disabled={marking} onPress={() => mark(true)}>
+          <Text style={s.btnText}>{marking ? 'Saving…' : 'I posted it'}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[s.btn, s.ghost, s.wide]} onPress={send}><Text style={s.btnText}>Open {name} again</Text></TouchableOpacity>
+      </View>
+    );
+  }
+
   const ready = !!files;
   const retry = !!error && !ready;
   return (
@@ -166,6 +218,16 @@ function Prepare({ post, app, onBack, onShared }) {
         <TouchableOpacity style={s.back} onPress={onBack} accessibilityRole="button" accessibilityLabel="Back"><ChevronLeft size={26} color={THEME.text} /></TouchableOpacity>
         <Text style={s.prepTitle}>{toChannel ? 'Post to Telegram' : `Share to ${name}`}</Text>
       </View>
+      {posted ? (
+        <View style={s.already}>
+          <Check size={14} color={THEME.success} /><Text style={s.alreadyText}>Posted {ago(posted.at)}</Text>
+          {posted.by_hand ? (
+            <TouchableOpacity onPress={() => mark(false)} disabled={marking} hitSlop={12} accessibilityRole="button">
+              <Text style={s.undo}>Not posted?</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : null}
       <View style={s.prep}>
         <View style={s.look}>
           {ready ? (photo ? <Image source={{ uri: files[0] }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <VideoPreview uri={files[0]} />)
@@ -184,7 +246,7 @@ function Prepare({ post, app, onBack, onShared }) {
         </Text>
       </TouchableOpacity>
       <Text style={s.prepNote}>
-        {error ? '' : !ready ? 'The first time can take a minute.' : toChannel ? 'Goes straight to the channel.' : `This copies the caption. Pick ${name} in the next menu.`}
+        {error ? '' : !ready ? 'The first time can take a few minutes.' : toChannel ? 'Goes straight to the channel.' : `This copies the caption. Pick ${name} in the next menu.`}
       </Text>
     </View>
   );
@@ -348,7 +410,16 @@ function Pages({ dropId, onClose }) {
 export default function AdminShareSheet({ post, onClose, onShared, onShareLink, onCopied }) {
   const insets = useSafeAreaInsets();
   const [view, setView] = useState('menu');   // menu | pages | an app
+  const [posted, setPosted] = useState({});
+  const byHand = !!post && post.kind !== 'hookup';
   useEffect(() => { if (!post) setView('menu'); }, [post]);
+  useEffect(() => {
+    setPosted({});
+    if (!byHand) return undefined;
+    let on = true;
+    apiFetch(`/publisher/drops/${post.id}/posted`).then(({ ok, data }) => { if (on && ok) setPosted(data.posted); }).catch(() => {});
+    return () => { on = false; };
+  }, [post?.id, byHand]);
   const back = () => (view === 'menu' ? onClose() : setView('menu'));
 
   const whatsapp = async () => {
@@ -368,16 +439,16 @@ export default function AdminShareSheet({ post, onClose, onShared, onShareLink, 
 
   const menu = post ? (
     <>
-      {post.kind !== 'hookup' ? (
+      {byHand ? (
         <View style={s.group}>
           <Text style={s.groupTitle}>Post the {post.media_type === 'image' ? 'photos' : 'video'}</Text>
           <View style={s.grid}>
-            {Object.entries(APPS).map(([id, a]) => <Tile key={id} label={a.name} tile={a.tile} onPress={() => setView(id)}>{a.icon}</Tile>)}
+            {Object.entries(APPS).map(([id, a]) => <Tile key={id} label={a.name} tile={a.tile} posted={!!posted[id]} onPress={() => setView(id)}>{a.icon}</Tile>)}
             <Tile label="Our pages" tile="#dd2a7b" onPress={() => setView('pages')}><Instagram size={26} color="#fff" /></Tile>
           </View>
         </View>
       ) : null}
-      <View style={post.kind !== 'hookup' ? [s.group, s.divided] : s.group}>
+      <View style={byHand ? [s.group, s.divided] : s.group}>
         <Text style={s.groupTitle}>Send the link</Text>
         <View style={s.grid}>
           <Tile label="WhatsApp" tile="#25D366" onPress={whatsapp}><WhatsAppIcon size={27} color="#fff" /></Tile>
@@ -400,7 +471,7 @@ export default function AdminShareSheet({ post, onClose, onShared, onShareLink, 
             {APPS[view] ? null : <Text style={s.title}>{view === 'pages' ? 'Post to our pages' : 'Share'}</Text>}
             <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 560 }}>
               {!post ? null : view === 'pages' ? <Pages dropId={post.id} onClose={onClose} />
-                : APPS[view] ? <Prepare key={view} post={post} app={view} onBack={() => setView('menu')} onShared={() => onShared(post)} />
+                : APPS[view] ? <Prepare key={view} post={post} app={view} allPosted={posted} onBack={() => setView('menu')} onShared={() => onShared(post)} onPosted={setPosted} />
                   : menu}
             </ScrollView>
           </Pressable>
@@ -436,6 +507,19 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(255,99,74,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
   },
   appText: { color: THEME.text, fontSize: 13, fontFamily: 'DMSans-Medium' },
+  posted: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: -5 },
+  postedText: { color: THEME.success, fontSize: 12, fontFamily: 'DMSans-Bold' },
+  already: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -8, marginBottom: 12 },
+  alreadyText: { color: THEME.success, fontSize: 14, fontFamily: 'DMSans-Bold' },
+  undo: { color: THEME.textSecondary, fontSize: 14, marginLeft: 6, textDecorationLine: 'underline' },
+  finish: { paddingTop: 8 },
+  finishTitle: { color: THEME.text, fontSize: 24, fontFamily: 'DMSans-Bold', marginTop: 16 },
+  finishNote: { color: THEME.textSecondary, fontSize: 16, marginTop: 4 },
+  steps: { gap: 14, marginTop: 20, marginBottom: 14 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  stepNo: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,99,74,0.14)' },
+  stepNoText: { color: THEME.primary, fontSize: 14, fontFamily: 'DMSans-Bold' },
+  stepText: { flex: 1, color: THEME.text, fontSize: 16, lineHeight: 22 },
   prepHead: { flexDirection: 'row', alignItems: 'center', minHeight: 44, marginBottom: 14, paddingRight: 48 },
   back: { width: 44, height: 44, marginLeft: -12, alignItems: 'center', justifyContent: 'center' },
   prepTitle: { color: THEME.text, fontSize: 20, fontFamily: 'DMSans-Bold' },

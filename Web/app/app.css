@@ -472,6 +472,17 @@
 .so-go { width: 100%; min-height: 52px; margin-top: 18px; }
 .sheet .so-note { min-height: 21px; margin: 10px 0 0; text-align: center; font-size: 14px; }
 .so-done { padding: 20px 0 4px; text-align: center; }
+.so-app .so-posted { display: inline-flex; align-items: center; gap: 3px; margin-top: -5px; font-size: 12px; font-weight: 700; color: #4ade80; }
+.so-posted svg, .so-already svg { width: 14px; height: 14px; }
+.sheet .so-already { display: flex; align-items: center; gap: 6px; margin: -8px 0 12px; font-size: 14px; font-weight: 700; color: #4ade80; }
+.so-already button { min-height: 44px; margin: -12px 0 -12px 4px; padding: 0 8px; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 500; text-decoration: underline; cursor: pointer; }
+.so-finish { padding: 8px 0 4px; }
+.so-finish h2 { margin: 16px 0 0; font-size: 24px; }
+.sheet .so-finish > p { margin: 4px 0 0; }
+.so-finish ol { display: grid; gap: 14px; margin: 20px 0 24px; padding: 0; list-style: none; counter-reset: step; }
+.so-finish li { display: flex; align-items: center; gap: 12px; font-size: 16px; line-height: 1.35; counter-increment: step; }
+.so-finish li::before { content: counter(step); flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(255, 99, 74, 0.14); color: var(--rose); font-size: 14px; font-weight: 700; }
+.so-finish .btn { width: 100%; min-height: 52px; margin-top: 10px; }
 .so-done > span { display: grid; place-items: center; width: 72px; height: 72px; margin: 0 auto 18px; border-radius: 24px; background: rgba(255, 99, 74, 0.14); color: var(--rose); }
 .so-done svg { width: 36px; height: 36px; }
 .so-done h2 { margin: 0; font-family: var(--font-serif), Georgia, serif; font-style: italic; font-weight: 600; font-size: 30px; line-height: 1.15; }

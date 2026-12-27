@@ -55,6 +55,12 @@ export function timeAgo(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+/** "just now", "3h ago", "on 4 Dec" */
+export function ago(iso: string): string {
+  const t = timeAgo(iso);
+  return t === "now" ? "just now" : /^\d+[mhd]$/.test(t) ? `${t} ago` : `on ${t}`;
+}
+
 export function sectionOf(item: ActivityItem): string {
   if (!item.read) return "New";
   const s = (Date.now() - new Date(item.at).getTime()) / 1000;

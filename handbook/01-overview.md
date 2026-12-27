@@ -5,7 +5,8 @@
 An anonymous confession and connection app for adults (18+). People post **drops** (confessions, hookup posts, photos, videos, audio, polls) without their name. If someone is interested they **Knock** on the poster's **Room**. If the owner **Lets them In**, a **Link Up** chat opens.
 
 - **Promise:** Say it. Stay hidden. Link up only if you both want to.
-- **Tagline:** Say what you can't say out loud.
+- **Motto:** Where secrets meet. It says what Anonixx is (end of videos, social bios, share pictures).
+- **Invitation line:** Say what you can't say out loud. It asks people to confess (confession box, sign-up, invites, Google description).
 - **Positioning:** neutral and international. No city, country, slang or local currency in shared copy.
 
 ## Where it lives
