@@ -1,5 +1,5 @@
 """Still pictures in the shared look: a photo in the coral frame, and the square card of a drop's words.
-A picture has no ending, so the motto sits on it. Sizes are for a 720-wide picture, drawn at SCALE."""
+The card has no ending, so the motto sits on it. Sizes are for a 720-wide picture, drawn at SCALE."""
 from dataclasses import dataclass
 from typing import Optional
 
@@ -17,11 +17,11 @@ class Shape:
     height: int
     top: int            # the window in the frame
     bottom: int
-    words_end: int      # where the last line ends
+    words_end: int = 0  # where the card's last line ends
 
 
-# "clean" leaves room for the other app's buttons; "post" is 4:5, the tallest photo Instagram takes.
-SHAPES = {"clean": Shape(1280, 150, 1250, 900), "post": Shape(900, 104, 868, 838), "card": Shape(720, 98, 686, 662)}
+# "clean" fills a phone screen; "post" is 4:5, the tallest photo Instagram takes.
+SHAPES = {"clean": Shape(1280, 150, 1250), "post": Shape(900, 104, 868), "card": Shape(720, 98, 686, 662)}
 
 
 def pixels(look: str) -> tuple[int, int]:
@@ -58,23 +58,9 @@ def _tall(font: str, size: float, lines: int) -> float:
     return motion.line_step(font, size) * lines
 
 
-def photo_frame(text: Optional[str], look: str, out: str) -> None:
-    """The coral frame, title and motto as one see-through picture to lay over a photo."""
-    sheet = _Sheet(SHAPES[look])
-    sheet.img = motion.shade(0.88, sheet.shape.height).resize(sheet.img.size, Image.LANCZOS)
-    hook, parts = motion.split_story(text)
-    size, lines, left_over = motion.fit_hook(hook) if hook else (0, [], "")
-    body = wrap(" ".join([left_over, *parts]), load_font(MEDIUM, 34), motion.TITLE_WIDTH)
-    y = sheet.foot(motion.READ_REST if len(body) > 2 else motion.SITE) - 26
-    if body:
-        body = cut(body, 2)
-        y -= _tall(MEDIUM, 34, len(body))
-        sheet.words(body, MEDIUM, 34, y)
-    if lines:
-        y -= _tall(SERIF, size, len(lines)) + 8
-        sheet.words(lines, SERIF, size, y)
-        sheet.label(y - 50)
-    sheet.framed().save(out, compress_level=1)
+def photo_frame(look: str, out: str) -> None:
+    """The coral frame as a see-through picture to lay over a photo. Nothing else covers the photo."""
+    _Sheet(SHAPES[look]).framed().save(out, compress_level=1)
 
 
 def words_card(text: Optional[str], backdrop: Optional[Image.Image] = None) -> Image.Image:

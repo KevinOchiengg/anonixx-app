@@ -251,15 +251,14 @@ Marketing shows the confession, not the app. The hook is a line people wish they
 
 1. Open with one confession-style line in the serif or as on-screen text.
 2. Hold on it long enough to read; no fast cuts over the words.
-3. Shared drops play in the coral doodle frame and close into the keyhole of the padlock "a".
-4. Close on the mark and the motto: Where secrets meet.
+3. Shared drops play in the coral doodle frame and close into the keyhole of the padlock "a". Then the mark and the motto: Where secrets meet.
 
 **Channels**
 
 | Channel | Format | Note |
 | --- | --- | --- |
 | TikTok | Faceless confession videos: text on a dark, moody clip | Posted by hand from Share → TikTok, with a trending sound; the caption is the drop's words, then anonixx.com |
-| Instagram | Reels and carousel confessions | The coral keyhole look, the same on every app |
+| Instagram | Reels and carousel confessions | The coral frame look, the same on every app |
 | X | One-line confessions | No threads explaining the product |
 | WhatsApp and communities | Share cards of single drops | The share card is the ad |
 

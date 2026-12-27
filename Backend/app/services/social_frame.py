@@ -12,8 +12,8 @@ W, H = 720, 1280
 CORAL, NIGHT = (255, 99, 74), (11, 15, 24)
 WINDOW = (40, 150, 680, 1250)          # the media shows here; X trims about 27 px off each side
 RADIUS = 46
-TAG = (234, 112, 252, 78)              # the logo's tag: x, y, width, height
-ICON = (195, 325, 330)                 # the closing "a": x, y, size
+TAG = (270, 122, 180, 56)              # the logo's tag: x, y, width, height
+ICON = (250, 425, 220)                 # the closing "a": x, y, size
 ICON_HOLE = (ICON[0] + 0.47 * ICON[2], ICON[1] + 0.449 * ICON[2], 0.065 * ICON[2])
 FPS = 30
 MOVE_FRAMES = 18
@@ -69,8 +69,8 @@ def _tag(img: Image.Image, scale: float, down: float = 0) -> None:
     x, y, w, h = (v * scale for v in TAG)
     y += down * scale
     img.paste(NIGHT + (255,), mask=_rounded(img.size, (x, y, x + w, y + h), h / 2))
-    logo = art("logo", round(196 * scale))
-    img.alpha_composite(logo, (round(x + (w - logo.width) / 2), round(y + (h - logo.height) / 2 - 3 * scale)))
+    logo = art("logo", round(140 * scale))
+    img.alpha_composite(logo, (round(x + (w - logo.width) / 2), round(y + (h - logo.height) / 2 - 2 * scale)))
 
 
 def frame(height: int = H, bottom: float = WINDOW[3], scale: float = 1, top: float = WINDOW[1]) -> Image.Image:
@@ -97,16 +97,14 @@ def closing(work: str) -> str:
     return moving
 
 
-def end_card(motto: str, site: str, site_font: str) -> Image.Image:
+def end_card(motto: str) -> Image.Image:
     """The wall with our icon, logo and motto."""
     img = wall(W, H).convert("RGBA")
     x, y, size = ICON
     icon = art("icon", size)
     img.paste(icon, (x, y), _rounded((size, size), (0, 0, size, size), size * 0.24))
-    box = (130, 700, 590, 868)
-    img.paste(NIGHT + (255,), mask=_rounded((W, H), box, 44))
-    logo, draw = art("logo", 270), ImageDraw.Draw(img)
-    img.alpha_composite(logo, ((W - logo.width) // 2, 716))
-    draw.text((W / 2, 798), motto, font=load_font(SERIF, 38), fill=(255, 255, 255), anchor="ma")
-    draw.text((W / 2, 892), site, font=load_font(site_font, 38), fill=NIGHT, anchor="ma")
+    img.paste(NIGHT + (255,), mask=_rounded((W, H), (190, 675, 530, 803), 36))
+    logo = art("logo", 190)
+    img.alpha_composite(logo, ((W - logo.width) // 2, 688))
+    ImageDraw.Draw(img).text((W / 2, 747), motto, font=load_font(SERIF, 30), fill=(255, 255, 255), anchor="ma")
     return img

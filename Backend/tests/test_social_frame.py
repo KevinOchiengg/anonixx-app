@@ -26,7 +26,7 @@ def test_the_keyhole_closes_into_the_one_in_the_a(tmp_path):
         hole = last.getchannel("A").point(lambda v: 255 if v < 200 else 0).getbbox()
     x, y, size = frame.ICON
     centre = (x + 0.47 * size, y + 0.449 * size)
-    card = frame.end_card(motion.MOTTO, motion.SITE, motion.BOLD).convert("RGB")
+    card = frame.end_card(motion.MOTTO).convert("RGB")
     assert abs((hole[0] + hole[2]) / 2 - centre[0]) <= 3
     assert hole[1] < centre[1] < hole[3]
     assert max(card.getpixel((round(centre[0]), round(centre[1])))) < 60        # the keyhole
@@ -35,7 +35,7 @@ def test_the_keyhole_closes_into_the_one_in_the_a(tmp_path):
 
 @pytest.mark.parametrize("text", [None, "", "\U0001F92B", *HOOKS])
 def test_every_scene_starts_with_its_words_and_closes(text, tmp_path, plain_keyhole):
-    scenes = [motion.media_scene(text, 6.0, str(tmp_path))[0]]
+    scenes = [motion.voice_scene(text, 6.0, str(tmp_path))[0]]
     scenes += [motion.story_scene(text, str(tmp_path))] if text else []
     for scene in scenes:
         (closing,) = [layer for layer in scene.layers if layer.run]

@@ -12,7 +12,7 @@ from app.utils import r2_storage
 
 log = logging.getLogger(__name__)
 
-VERSION = 3   # raise it when the card's look changes
+VERSION = 4   # raise it when the card's look changes
 FOLDER = "anonixx/drop_teasers"
 
 

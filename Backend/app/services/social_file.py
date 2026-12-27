@@ -34,7 +34,7 @@ MAX_VOICE_SECONDS = 60
 MAX_CLEAN_SECONDS = 60     # the moving look costs the server about twice as much a second
 FPS = 20
 TIMEOUT = 480
-VERSIONS = {"clean": 5, "home": 1, "post": 2}   # raise one when its look changes, so its files are made again
+VERSIONS = {"clean": 6, "home": 1, "post": 3}   # raise one when its look changes, so its files are made again
 
 # The home screen: the area the media fills, where the title ends, its width, headline and body sizes, the reading area
 LEFT = 52
@@ -288,9 +288,8 @@ async def _clean_media(drop: dict, src: str, work: str, out: str) -> bool:
     length, fps, sound = await _probe(src)
     if not length:
         return False
-    rest = f"Watch the rest on {motion.SITE}" if length > MAX_CLEAN_SECONDS + 1 else None
     length = min(length, MAX_CLEAN_SECONDS)
-    scene, _ = await asyncio.to_thread(motion.media_scene, drop.get("confession"), length, work, rest)
+    scene = await asyncio.to_thread(motion.media_scene, length, work)
     rate = min(fps, motion.FPS) if fps >= 10 else motion.FPS
     base = f"[0:v]{_fit('clean', 720)},fps={rate:g},{_HELD}"
     return await _run([
@@ -308,7 +307,7 @@ async def _clean_voice(drop: dict, src: str, work: str, out: str) -> bool:
     envelope = drop.get("audio_envelope") or await asyncio.to_thread(measure, await voice_pcm(src))
     rest = f"Hear the rest on {motion.SITE}" if whole > MAX_CLEAN_SECONDS + 1 else None
     length = min(whole, MAX_CLEAN_SECONDS)
-    scene, title_top = await asyncio.to_thread(motion.media_scene, drop.get("confession"), length, work, rest, True)
+    scene, title_top = await asyncio.to_thread(motion.voice_scene, drop.get("confession"), length, work, rest)
     heard = [voice_look.level_at(envelope, i * voice_look.STEP) for i in range(int(length / voice_look.STEP) or 1)]
     wall = os.path.join(work, "wall.png")
     picture = await asyncio.to_thread(voice_look.wall_picture, str(drop["_id"]), sum(heard) / len(heard))
@@ -348,11 +347,10 @@ async def _make(db, drop: dict, look: Look) -> Optional[list[str]]:
         if media == "image":
             for i, src in enumerate(drop.get("images") or [drop["media_url"]]):
                 frame, out = os.path.join(work, f"frame{i}.png"), os.path.join(work, f"{i}.jpg")
-                caption = drop.get("confession") if i == 0 else None
                 if look == "home":
-                    await asyncio.to_thread(_frame, caption, frame)
+                    await asyncio.to_thread(_frame, drop.get("confession") if i == 0 else None, frame)
                 else:
-                    await asyncio.to_thread(still.photo_frame, caption, look, frame)
+                    await asyncio.to_thread(still.photo_frame, look, frame)
                 if not await _photo(src, look, frame, out):
                     return None
                 urls.append(await asyncio.to_thread(r2_storage.upload_path_at, out, f"{key}-{i}.jpg", "image/jpeg"))

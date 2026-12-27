@@ -57,12 +57,13 @@ def test_the_card_goes_out_when_the_video_cant_be_made(setup, monkeypatch):  # n
 
 
 @pytest.mark.parametrize("look", ["clean", "post"])
-@pytest.mark.parametrize("text", WORDS)
-def test_photo_frame_fits(text, look, tmp_path):
+def test_photo_frame_fits_and_leaves_the_photo_clear(look, tmp_path):
     out = tmp_path / "f.png"
-    social_still.photo_frame(text, look, str(out))
+    social_still.photo_frame(look, str(out))
     with Image.open(out) as img:
         assert img.size == social_still.pixels(look) == (1080, social_file.HEIGHTS[look])
+        _, top, _, bottom = social_file.AREA[look]
+        assert img.getchannel("A").crop((110, top + 130, 970, bottom - 60)).getextrema() == (0, 0)
 
 
 @pytest.mark.parametrize("text", WORDS)

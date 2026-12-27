@@ -128,13 +128,13 @@ def words(lines: list[str], name: str, size: int, fill=WHITE, center: int = 0) -
     return out
 
 
-def shade(strength: float, height: int = H) -> Image.Image:
-    """Darkens the lower part of the media so the words read."""
-    column = Image.new("L", (1, height))
-    for y in range(height):
-        column.putpixel((0, y), round(255 * strength * min(1.0, max(0.0, (y - height * 0.41) / (height * 0.27)))))
-    img = Image.new("RGBA", (W, height), NIGHT + (0,))
-    img.putalpha(column.resize((W, height)))
+def shade(strength: float) -> Image.Image:
+    """Darkens the lower part of a voice's wall so the words read."""
+    column = Image.new("L", (1, H))
+    for y in range(H):
+        column.putpixel((0, y), round(255 * strength * min(1.0, max(0.0, (y - H * 0.41) / (H * 0.27)))))
+    img = Image.new("RGBA", (W, H), NIGHT + (0,))
+    img.putalpha(column.resize((W, H)))
     return img
 
 
@@ -187,7 +187,7 @@ class _Stage:
         self.add(Image.new("RGBA", (W, H), NIGHT + (255,)), 0, 0, start=ends, fade=MOVE * 0.7)   # nothing shows in the closing keyhole
         self.add(frame.frame(), 0, 0)
         self.run(frame.closing(self.work), ends)
-        self.add(frame.end_card(MOTTO, SITE, BOLD), 0, 0, start=ends + MOVE - 0.05, fade=CARD_IN)
+        self.add(frame.end_card(MOTTO), 0, 0, start=ends + MOVE - 0.05, fade=CARD_IN)
         return self.scene
 
 
@@ -214,18 +214,20 @@ def story_scene(text: str, work: str) -> Scene:
     return stage.finish(at + 0.4 if rows else at + 1.2)
 
 
-def title(text: Optional[str], rest: Optional[str] = None, sizes: tuple = HOOKS) -> tuple[list[tuple[Image.Image, float, float]], float]:
-    """The label, first line, a little more and our address at the bottom, as (picture, x, y), and where they start.
+def title(text: Optional[str], rest: Optional[str] = None) -> tuple[list[tuple[Image.Image, float, float]], float]:
+    """A voice's label, first line, a little more, and where to hear the rest, as (picture, x, y), and where they start.
     rest is the line for a drop that was cut short."""
     hook, parts = split_story(text)
-    size, lines, left_over = fit_hook(hook, sizes) if hook else (0, [], "")
+    size, lines, left_over = fit_hook(hook, VOICE_HOOKS) if hook else (0, [], "")
     more_words = " ".join([left_over, *parts] if left_over else parts)
     _, rows, more = fit_story([more_words], text_height(34, 2), TITLE_WIDTH, (34,)) if more_words else (34, [], False)
     if more:
         rows = [cut(wrap(more_words, load_font(MEDIUM, 34), TITLE_WIDTH), 2)]
-    site = words([rest or (READ_REST if more else SITE)], BOLD, 28, CORAL)
-    y = BOTTOM - site.height
-    pieces = [(site, LEFT - PAD, y)]
+    y, pieces = BOTTOM, []
+    if rest or more:
+        line = words([rest or READ_REST], BOLD, 28, CORAL)
+        y -= line.height
+        pieces.append((line, LEFT - PAD, y))
     if rows:
         body = words(rows[0], MEDIUM, 34)
         y -= body.height - 10
@@ -239,11 +241,16 @@ def title(text: Optional[str], rest: Optional[str] = None, sizes: tuple = HOOKS)
     return pieces, y
 
 
-def media_scene(text: Optional[str], seconds: float, work: str, rest: Optional[str] = None, voice: bool = False) -> tuple[Scene, float]:
-    """A video or voice drop with its title at the bottom. Also returns where the title starts."""
+def media_scene(seconds: float, work: str) -> Scene:
+    """A video drop: nothing covers it but the frame."""
+    return _Stage(work).finish(seconds)
+
+
+def voice_scene(text: Optional[str], seconds: float, work: str, rest: Optional[str] = None) -> tuple[Scene, float]:
+    """A voice drop with its title under the wave. Also returns where the title starts."""
     stage = _Stage(work)
-    pieces, top = title(text, rest, VOICE_HOOKS if voice else HOOKS)
-    stage.add(shade(0.45 if voice else 0.86), 0, 0)
+    pieces, top = title(text, rest)
+    stage.add(shade(0.45), 0, 0)
     for img, x, y in pieces:
         stage.add(img, x, round(y))
     return stage.finish(seconds), top

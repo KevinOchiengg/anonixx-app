@@ -64,11 +64,19 @@ def _boxes(scene):
 
 @pytest.mark.parametrize("text", [t for t in TEXTS if t] + ["One. Two is longer than that. " * 30, "First line\n" + "Another short line.\n" * 40])
 def test_everything_stays_clear_of_the_other_apps_buttons(text, tmp_path, plain_keyhole):
-    (tmp_path / "video").mkdir()
-    for name, scene in (("story", motion.story_scene(text, str(tmp_path))), ("video", motion.media_scene(text, 12.0, str(tmp_path / "video"))[0])):
+    (tmp_path / "voice").mkdir()
+    for name, scene in (("story", motion.story_scene(text, str(tmp_path))), ("voice", motion.voice_scene(text, 12.0, str(tmp_path / "voice"))[0])):
         for left, top, right, bottom in _boxes(scene):
             assert left >= 0 and top >= 190, (name, text[:20])
             assert right <= 660 and bottom <= motion.BOTTOM + 30, (name, text[:20], right, bottom)
+
+
+def test_nothing_covers_a_video(tmp_path, plain_keyhole):
+    scene = motion.media_scene(12.0, str(tmp_path))
+    (only,) = [layer for layer in scene.layers if layer.start is None]
+    with Image.open(only.path) as img:   # the frame, clear all the way down the window
+        assert img.getchannel("A").crop((70, 230, 650, 1210)).getextrema() == (0, 0)
+    assert all(layer.start >= 12.0 for layer in scene.layers if layer is not only)
 
 
 def test_short_confession_is_told_in_full():

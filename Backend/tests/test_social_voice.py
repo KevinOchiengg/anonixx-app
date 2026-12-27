@@ -51,7 +51,7 @@ def test_drawings_match_the_feed():
 @pytest.mark.parametrize("text", [None, "Hi.", "I still drive past his house\nEvery Friday. The kitchen light is always on.", "word " * 150, "a" * 500])
 @pytest.mark.parametrize("rest", [None, "Hear the rest on anonixx.com"])
 def test_wave_and_title_never_meet(text, rest, tmp_path, plain_keyhole):
-    _, title_top = motion.media_scene(text, 20, str(tmp_path), rest, True)
+    _, title_top = motion.voice_scene(text, 20, str(tmp_path), rest)
     top, height = voice.place_wave(title_top)
     assert height >= 200 and top + height + voice.TIME_H <= title_top
     assert top >= social_frame.TAG[1] + social_frame.TAG[3]   # below the logo
