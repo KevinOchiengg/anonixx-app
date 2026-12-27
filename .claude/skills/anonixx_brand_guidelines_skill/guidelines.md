@@ -161,7 +161,7 @@ Anonixx is dark by default: night navy surfaces, soft light text, and one coral 
 
 **Rules**
 
-- One coral thing per view should draw the eye: the main action.
+- One coral thing per view should draw the eye: the main action. One exception: drops shared on other apps wear a full coral doodle frame, so they are known as ours at a glance.
 - Soft tints of coral (8–18% opacity) fill icon tiles, the active tab and coral borders.
 - Captions over media use white at 90% `rgba(255,255,255,0.9)` with a dark text shadow; "more" and "less" are bold pure white.
 - Never use gold, green or red for decoration; they carry meaning. One exception: the feed rail colours below.
@@ -251,14 +251,15 @@ Marketing shows the confession, not the app. The hook is a line people wish they
 
 1. Open with one confession-style line in the serif or as on-screen text.
 2. Hold on it long enough to read; no fast cuts over the words.
-3. Close on the mark and the motto: Where secrets meet.
+3. Shared drops play in the coral doodle frame and close into the keyhole of the padlock "a".
+4. Close on the mark and the motto: Where secrets meet.
 
 **Channels**
 
 | Channel | Format | Note |
 | --- | --- | --- |
 | TikTok | Faceless confession videos: text on a dark, moody clip | Posted by hand from Share → TikTok, with a trending sound; the caption is the drop's words, then anonixx.com |
-| Instagram | Reels and carousel confessions | Same look as the feed: night navy, coral, serif |
+| Instagram | Reels and carousel confessions | The coral keyhole look, the same on every app |
 | X | One-line confessions | No threads explaining the product |
 | WhatsApp and communities | Share cards of single drops | The share card is the ad |
 

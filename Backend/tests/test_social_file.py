@@ -51,20 +51,23 @@ def test_nothing_is_lost_between_screens():
 def _boxes(scene):
     """(left, top, right, bottom) of every piece that rests on screen, without the full-size ones."""
     for layer in scene.layers:
+        if layer.run:
+            continue
         with Image.open(layer.path) as img:
             if img.size == (motion.W, motion.H) or (layer.start or 0) >= scene.end_at:
                 continue
             clip = lambda v, low, high: min(max(v, low), high)
             known = {"clip": clip, "pow": pow, "t": scene.end_at, "__builtins__": {}}
-            scale, y = eval(layer.scale or "1", known), eval(layer.y, known)
-            yield layer.x, y, layer.x + img.width * scale, y + img.height * scale
+            y = eval(layer.y, known)
+            yield layer.x, y, layer.x + img.width, y + img.height
 
 
 @pytest.mark.parametrize("text", [t for t in TEXTS if t] + ["One. Two is longer than that. " * 30, "First line\n" + "Another short line.\n" * 40])
-def test_everything_stays_clear_of_the_other_apps_buttons(text, tmp_path):
-    for name, scene in (("story", motion.story_scene(text, str(tmp_path))), ("video", motion.media_scene(text, 12.0, str(tmp_path)))):
+def test_everything_stays_clear_of_the_other_apps_buttons(text, tmp_path, plain_keyhole):
+    (tmp_path / "video").mkdir()
+    for name, scene in (("story", motion.story_scene(text, str(tmp_path))), ("video", motion.media_scene(text, 12.0, str(tmp_path / "video"))[0])):
         for left, top, right, bottom in _boxes(scene):
-            assert left >= 0 and top >= 222, (name, text[:20])
+            assert left >= 0 and top >= 190, (name, text[:20])
             assert right <= 660 and bottom <= motion.BOTTOM + 30, (name, text[:20], right, bottom)
 
 
@@ -82,7 +85,7 @@ def test_long_confession_stops_and_says_so():
 
 def test_a_long_opening_keeps_every_word():
     text = " ".join(f"word{n}" for n in range(60))
-    _, lines, _, left_over = motion.fit_hook(text)
+    _, lines, left_over = motion.fit_hook(text)
     assert " ".join([*lines, left_over]) == text
 
 

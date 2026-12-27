@@ -1,6 +1,6 @@
-"""The "clean" look every other app gets: the first line big, then the story, then the Anonixx end screen.
-Pillow draws each piece once and ffmpeg moves them, so the server never draws frame by frame. Sizes are for
-720x1280; everything stays clear of those apps' own buttons (right) and caption (bottom)."""
+"""The look every shared drop gets: it plays in the coral frame (social_frame.py), which closes at the end into
+the keyhole of our "a". Pillow draws each piece once and ffmpeg moves them.
+Sizes are for 720x1280; the words stay clear of the other apps' buttons (right) and caption (bottom)."""
 import os
 import re
 from dataclasses import dataclass, field
@@ -8,8 +8,8 @@ from typing import Optional
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-from app.services.audiogram import ASSETS
-from app.services.social_text import BOLD, MEDIUM, SERIF, clean_lines, load_font, with_dots, wrap, wrap_even
+from app.services import social_frame as frame
+from app.services.social_text import BOLD, MEDIUM, SERIF, clean_lines, cut, load_font, with_dots, wrap, wrap_even
 
 W, H = 720, 1280
 FPS = 30
@@ -17,28 +17,29 @@ MOTTO = "Where secrets meet."
 SITE, READ_REST = "anonixx.com", "Read the rest on anonixx.com"
 NIGHT, WHITE, CORAL = (11, 15, 24), (255, 255, 255, 255), (255, 157, 140, 255)
 
-LEFT, PAD = 40, 12              # PAD: room for the soft shadow around the words
-HOOK_WIDTH, STORY_WIDTH, TITLE_WIDTH = 600, 590, 540
-STORY_TOP, STORY_BOTTOM = 336, 930   # below the logo, above the other app's name and caption
-BOTTOM = 900
-LOGO_TOP, LABEL_GAP = 174, 66   # the logo clears X's back arrow and TikTok's search bar
-HOOKS = ((104, 3, 0.60), (88, 4, 0.65), (74, 5, 0.70), (62, 5, 0.74))   # size, most lines, size after it moves
-VOICE_HOOKS = ((62, 2), (54, 2), (46, 3))   # smaller, so the wave keeps its full size
-MOVE, FADE, END_SECONDS = 0.6, 0.4, 2.4
+LEFT, PAD = 64, 12              # PAD: room for the soft shadow around the words
+STORY_WIDTH, TITLE_WIDTH = 572, 540
+STORY_TOP, STORY_BOTTOM = 276, 930   # below the logo, above the other app's name and caption
+BOTTOM, LABEL_GAP = 900, 56
+HOOKS = ((62, 2), (54, 3), (46, 4))  # size, most lines
+VOICE_HOOKS = ((62, 2), (54, 2), (46, 3))   # shorter, so the wave keeps its size
+FADE, MOVE = 0.4, frame.MOVE_FRAMES / FPS
+CARD_IN = 0.25                       # how fast the closing card appears once the keyhole has closed
+END_SECONDS = MOVE + 2.2
 
 _SENTENCE = re.compile(r"(?<=[.!?…])\s+")
 
 
 @dataclass
 class Layer:
-    """One drawn piece: where it sits, when it fades in, and how it moves."""
+    """One drawn piece, or a run of numbered pictures: where it sits and when it shows."""
     path: str
     x: float
     y: str                      # an ffmpeg expression in t
     start: Optional[float] = None
     fade: float = FADE
     end: Optional[float] = None
-    scale: Optional[str] = None
+    run: bool = False
 
 
 @dataclass
@@ -63,13 +64,14 @@ def split_story(text: Optional[str]) -> tuple[str, list[str]]:
     return hook, parts
 
 
-def fit_hook(hook: str) -> tuple[int, list[str], float, str]:
-    """(size, lines, size after moving, words that didn't fit) for the biggest type that holds the opening."""
-    for size, most, small in HOOKS:
-        lines = wrap(hook, load_font(SERIF, size), HOOK_WIDTH)
+def fit_hook(hook: str, sizes: tuple = HOOKS) -> tuple[int, list[str], str]:
+    """(size, lines, words that didn't fit) for the biggest type that holds the first line."""
+    for size, most in sizes:
+        font = load_font(SERIF, size)
+        lines = wrap(hook, font, STORY_WIDTH)
         if len(lines) <= most:
-            return size, wrap_even(hook, load_font(SERIF, size), HOOK_WIDTH), small, ""
-    return size, lines[:most], small, " ".join(lines[most:])
+            return size, wrap_even(hook, font, STORY_WIDTH), ""
+    return size, lines[:most], " ".join(lines[most:])
 
 
 def fit_story(parts: list[str], room: int, width: int, sizes: tuple[int, ...]) -> tuple[int, list[list[str]], bool]:
@@ -86,7 +88,7 @@ def fit_story(parts: list[str], room: int, width: int, sizes: tuple[int, ...]) -
     font = load_font(MEDIUM, size)
     kept: list[list[str]] = []
     for part in parts:
-        lines = wrap(part, font, width)
+        lines = wrap(part, font, width - size)   # room for the dots of a cut sentence
         if text_height(size, len(lines)) <= room:
             kept.append(wrap_even(part, font, width))
             room -= text_height(size, len(lines))
@@ -126,17 +128,11 @@ def words(lines: list[str], name: str, size: int, fill=WHITE, center: int = 0) -
     return out
 
 
-def art(name: str, width: int) -> Image.Image:
-    with Image.open(ASSETS / "social" / f"{name}.png") as img:
-        return img.convert("RGBA").resize((width, round(img.height * width / img.width / 2) * 2), Image.LANCZOS)
-
-
-def shade(top: float, bottom: float, height: int = H, shift: int = 0) -> Image.Image:
-    """Darkens the top and bottom of the media so the words read. shift moves the top part with the logo."""
+def shade(strength: float, height: int = H) -> Image.Image:
+    """Darkens the lower part of the media so the words read."""
     column = Image.new("L", (1, height))
     for y in range(height):
-        up, down = min(1.0, max(0.0, (290 + shift - y) / 190)), min(1.0, max(0.0, (y - height * 0.41) / (height * 0.33)))
-        column.putpixel((0, y), round(255 * max(top * up, bottom * down)))
+        column.putpixel((0, y), round(255 * strength * min(1.0, max(0.0, (y - height * 0.41) / (height * 0.27)))))
     img = Image.new("RGBA", (W, height), NIGHT + (0,))
     img.putalpha(column.resize((W, height)))
     return img
@@ -163,28 +159,14 @@ def night_wall(size: tuple[int, int]) -> Image.Image:
     return small.filter(ImageFilter.GaussianBlur(6)).resize(size, Image.BICUBIC)
 
 
-def _end_words() -> Image.Image:
-    motto = words([MOTTO], SERIF, 54, center=600)
-    site = words([SITE], BOLD, 40, CORAL, center=600)
-    logo = art("logo", 380)
-    img = Image.new("RGBA", (motto.width, 260 + site.height // 2 * 2), (0, 0, 0, 0))
-    img.alpha_composite(logo, ((img.width - logo.width) // 2, 0))
-    img.alpha_composite(motto, (0, 142))
-    img.alpha_composite(site, (0, 240))
-    return img
-
-
 # ── The timeline ─────────────────────────────────────────────────
-def _eased(start: float, length: float) -> str:
-    """0 before start, 1 after start+length, slowing down on the way."""
-    return f"(1-pow(1-clip((t-{start:.2f})/{length},0,1),3))"
-
-
 def _rise(y: float, start: float) -> str:
-    return f"{y:.0f}+12*(1-{_eased(start, FADE)})"
+    return f"{y:.0f}+12*pow(1-clip((t-{start:.2f})/{FADE},0,1),3)"
 
 
 class _Stage:
+    """Collects a scene's pieces from back to front."""
+
     def __init__(self, work: str):
         self.work, self.scene = work, Scene()
 
@@ -193,113 +175,78 @@ class _Stage:
         img.save(path, compress_level=1)
         self.scene.layers.append(Layer(path, x, str(y), **timing))
 
-    def backdrop(self, top: float, bottom: float) -> None:
-        img = shade(top, bottom)
-        img.alpha_composite(art("logo", 178), (LEFT, LOGO_TOP))
-        self.add(img, 0, 0)
+    def appear(self, img: Image.Image, y: float, at: float, x: float = LEFT - PAD) -> None:
+        self.add(img, x, _rise(y, at), start=at)
 
-    def hook(self, img: Image.Image, small: float, leaves: float, y: float) -> None:
-        """The opening: big in the middle, then smaller at y. The label rides on top of it."""
-        middle, moved = (H - img.height) / 2 - 40, _eased(leaves, MOVE)
-        path = f"{middle:.0f}+({y - middle:.1f})*{moved}"
-        self.add(img, LEFT - PAD * small, path, scale=f"(1-{1 - small:.2f}*{moved})")
-        self.add(art("confession", 178), LEFT, f"{path}-{LABEL_GAP}")
+    def run(self, pictures: str, at: float, **timing) -> None:
+        self.scene.layers.append(Layer(pictures, 0, "0", start=at, run=True, **timing))
 
-    def ending(self, at: float) -> Scene:
-        self.scene.end_at = at
-        ending = _end_words()
-        self.add(night_wall((W, H)), 0, 0, start=at)
-        self.add(ending, (W - ending.width) / 2, _rise(400, at + 0.2), start=at + 0.2)
+    def finish(self, ends: float) -> Scene:
+        """The frame over everything, then the closing card."""
+        self.scene.end_at = ends
+        self.add(Image.new("RGBA", (W, H), NIGHT + (255,)), 0, 0, start=ends, fade=MOVE * 0.7)   # nothing shows in the closing keyhole
+        self.add(frame.frame(), 0, 0)
+        self.run(frame.closing(self.work), ends)
+        self.add(frame.end_card(MOTTO, SITE, BOLD), 0, 0, start=ends + MOVE - 0.05, fade=CARD_IN)
         return self.scene
 
 
 def story_scene(text: str, work: str) -> Scene:
-    """A written drop: the opening, then a sentence at a time."""
+    """A written drop: the first line, then a sentence at a time."""
     hook, parts = split_story(text)
     stage = _Stage(work)
-    stage.backdrop(0, 0)
     if not hook:   # only emoji, which the fonts can't draw
-        return stage.ending(0.6)
-    size, lines, small, left_over = fit_hook(hook)
+        return stage.finish(2.0)
+    size, lines, left_over = fit_hook(hook)
     parts = [left_over, *parts] if left_over else parts
     opening = words(lines, SERIF, size)
-    leaves = max(2.0, 0.6 + 0.28 * len(hook.split()))
-    y = STORY_TOP + opening.height * small + 10
+    stage.add(frame.art("confession", 178), LEFT, STORY_TOP - LABEL_GAP)
+    stage.add(opening, LEFT - PAD, STORY_TOP)
+    y, at = STORY_TOP + opening.height - 4, min(3.2, max(1.5, 0.5 + 0.26 * len(hook.split())))
     size, rows, more = fit_story(parts, round(STORY_BOTTOM - y), STORY_WIDTH, (36, 32))
-
-    stage.hook(opening, small, leaves, STORY_TOP)
-    at = leaves + MOVE + 0.1 if rows else leaves + MOVE
     for row in rows:
-        stage.add(words(row, MEDIUM, size), LEFT - PAD, _rise(y, at), start=at)
+        stage.appear(words(row, MEDIUM, size), y, at)
         y += text_height(size, len(row))
         at += _read_seconds(row)
     if more:
-        stage.add(words([READ_REST], BOLD, 38, CORAL), LEFT - PAD, _rise(y + 10, at), start=at)
+        stage.appear(words([READ_REST], BOLD, 38, CORAL), y + 10, at)
         at += 2.2
-    return stage.ending(at + 0.4)
+    return stage.finish(at + 0.4 if rows else at + 1.2)
 
 
-def _title(opening: Optional[Image.Image], small: float, parts: list[str], rest: Optional[str] = None, most: int = 3):
-    """The pieces at the bottom of a photo, video or voice, as (picture, y), and where the opening goes."""
-    size, rows, more = fit_story(parts, text_height(34, most), TITLE_WIDTH, (34,)) if parts else (34, [], False)
-    if more and not rows:
-        rows = [[with_dots(wrap(parts[0], load_font(MEDIUM, 34), TITLE_WIDTH)[0])]]
-    site = words([rest or (READ_REST if more else SITE)], BOLD, 28)
-    y = BOTTOM - site.height
-    pieces = [(site, y)]
-    body = [line for row in rows for line in row]
-    if body:
-        img = words(body, MEDIUM, size)
-        y -= img.height - 10
-        pieces.append((img, y))
-    return pieces, y - (opening.height * small - 8 if opening else 0)
-
-
-def voice_scene(text: Optional[str], seconds: float, work: str, rest: Optional[str] = None) -> tuple[Scene, float]:
-    """A voice drop: the title sits under the wave from the start, as in the feed. Also returns where it begins."""
-    hook, parts = split_story(text)
-    stage = _Stage(work)
-    stage.backdrop(0, 0.45)
-    opening = None
-    if hook:
-        for size, most in VOICE_HOOKS:
-            lines = wrap(hook, load_font(SERIF, size), HOOK_WIDTH)
-            if len(lines) <= most:
-                lines = wrap_even(hook, load_font(SERIF, size), HOOK_WIDTH)
-                break
-        else:
-            parts, lines = [" ".join(lines[most:]), *parts], lines[:most]
-        opening = words(lines, SERIF, size)
-    pieces, y = _title(opening, 1.0, [" ".join(parts)] if parts else [], rest, most=2)
-    for img, piece_y in pieces:
-        stage.add(img, LEFT - PAD, piece_y)
-    if opening:
-        stage.add(opening, LEFT - PAD, round(y))
-        y -= LABEL_GAP - 10
-        stage.add(art("confession", 178), LEFT, round(y))
-    return stage.ending(seconds), y
-
-
-def media_scene(text: Optional[str], seconds: float, work: str, rest: Optional[str] = None) -> Scene:
-    """A video drop: the opening over it, then the title at the bottom while it plays.
+def title(text: Optional[str], rest: Optional[str] = None, sizes: tuple = HOOKS) -> tuple[list[tuple[Image.Image, float, float]], float]:
+    """The label, first line, a little more and our address at the bottom, as (picture, x, y), and where they start.
     rest is the line for a drop that was cut short."""
     hook, parts = split_story(text)
+    size, lines, left_over = fit_hook(hook, sizes) if hook else (0, [], "")
+    more_words = " ".join([left_over, *parts] if left_over else parts)
+    _, rows, more = fit_story([more_words], text_height(34, 2), TITLE_WIDTH, (34,)) if more_words else (34, [], False)
+    if more:
+        rows = [cut(wrap(more_words, load_font(MEDIUM, 34), TITLE_WIDTH), 2)]
+    site = words([rest or (READ_REST if more else SITE)], BOLD, 28, CORAL)
+    y = BOTTOM - site.height
+    pieces = [(site, LEFT - PAD, y)]
+    if rows:
+        body = words(rows[0], MEDIUM, 34)
+        y -= body.height - 10
+        pieces.append((body, LEFT - PAD, y))
+    if hook:
+        opening = words(lines, SERIF, size)
+        y -= opening.height - 8
+        pieces.append((opening, LEFT - PAD, y))
+        y -= LABEL_GAP
+        pieces.append((frame.art("confession", 178), LEFT, y))
+    return pieces, y
+
+
+def media_scene(text: Optional[str], seconds: float, work: str, rest: Optional[str] = None, voice: bool = False) -> tuple[Scene, float]:
+    """A video or voice drop with its title at the bottom. Also returns where the title starts."""
     stage = _Stage(work)
-    if not hook:
-        stage.backdrop(0.72, 0.8)
-        for img, y in _title(None, 1, [], rest)[0]:
-            stage.add(img, LEFT - PAD, y)
-        return stage.ending(seconds)
-    size, lines, small, left_over = fit_hook(hook)
-    opening = words(lines, SERIF, size)
-    leaves = min(max(2.0, 0.6 + 0.28 * len(hook.split())), seconds * 0.4)
-    pieces, y = _title(opening, small, [left_over, *parts] if left_over else parts, rest)
-    stage.add(Image.new("RGBA", (W, H), NIGHT + (107,)), 0, 0, end=leaves)
-    stage.backdrop(0.72, 0.8)
-    stage.hook(opening, small, leaves, y)
-    for img, piece_y in pieces:
-        stage.add(img, LEFT - PAD, _rise(piece_y, leaves + MOVE), start=leaves + MOVE)
-    return stage.ending(seconds)
+    pieces, top = title(text, rest, VOICE_HOOKS if voice else HOOKS)
+    stage.add(shade(0.45 if voice else 0.86), 0, 0)
+    for img, x, y in pieces:
+        stage.add(img, x, round(y))
+    return stage.finish(seconds), top
 
 
 # ── ffmpeg ───────────────────────────────────────────────────────
@@ -321,22 +268,25 @@ def night_graph(first: int, seconds: float) -> str:
     return graph + f"[{last}]gblur=sigma=5,scale={W}:{H}:flags=bicubic,noise=c0s=5,format=yuv420p[base];"
 
 
+def inputs(scene: Scene) -> list[str]:
+    """The scene's pictures as ffmpeg inputs, in order."""
+    return [arg for layer in scene.layers for arg in ("-threads", "1", *(("-framerate", str(FPS)) if layer.run else ()), "-i", layer.path)]
+
+
 def layers_graph(scene: Scene, first: int) -> str:
     """Lays the scene's pictures, from input number first, over [base].  -> [v]"""
     graph, last = "", "base"
     for i, layer in enumerate(scene.layers):
         chain = f"[{first + i}:v]format=yuva420p"
-        moving = layer.start is not None or layer.end is not None or layer.scale
-        if moving:
-            chain += f",loop=-1:1,setpts=N/{FPS}/TB"
-        if layer.start is not None:
-            chain += f",fade=t=in:st={layer.start:.2f}:d={layer.fade}:alpha=1"
-        if layer.end is not None:
-            chain += f",fade=t=out:st={layer.end:.2f}:d={MOVE}:alpha=1"
-        if layer.scale:
-            chain += f",scale=w='trunc(iw*{layer.scale}/2)*2':h='trunc(ih*{layer.scale}/2)*2':eval=frame:flags=bicubic"
-        window = (f":enable='gte(t,{layer.start:.2f})'" if layer.start is not None
-                  else f":enable='lt(t,{layer.end + MOVE:.2f})'" if layer.end is not None else "")
+        if layer.run:
+            chain += f",setpts=PTS-STARTPTS+{layer.start:.3f}/TB"
+        elif layer.start is not None:
+            # only the frames of the fade are made; the last one then stays on
+            frames = round(layer.fade * FPS) + 1
+            chain += f",loop={frames}:1,setpts=N/{FPS}/TB+{layer.start:.3f}/TB,fade=t=in:st={layer.start:.3f}:d={layer.fade:.3f}:alpha=1"
+        when = [f"gte(t,{layer.start:.3f})"] if layer.start is not None else []
+        when += [f"lt(t,{layer.end:.3f})"] if layer.end is not None else []
+        window = f":enable='{'*'.join(when)}'" if when else ""
         graph += f"{chain}[p{i}];[{last}][p{i}]overlay=x={layer.x:.0f}:y='{layer.y}'{window}[o{i}];"
         last = f"o{i}"
     return graph + f"[{last}]format=yuv420p[v]"

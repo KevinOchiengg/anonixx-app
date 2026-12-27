@@ -34,13 +34,14 @@ MAX_VOICE_SECONDS = 60
 MAX_CLEAN_SECONDS = 60     # the moving look costs the server about twice as much a second
 FPS = 20
 TIMEOUT = 480
-VERSIONS = {"clean": 4, "home": 1, "post": 1}   # raise one when its look changes, so its files are made again
+VERSIONS = {"clean": 5, "home": 1, "post": 2}   # raise one when its look changes, so its files are made again
 
 # The home screen: the area the media fills, where the title ends, its width, headline and body sizes, the reading area
 LEFT = 52
 HEIGHTS = {"clean": 1920, "home": 1920, "post": 1350}
-AREA = {"clean": (0, 1920), "home": (168, 1723), "post": (0, 1350)}
-TALL = {"clean": 1.5, "home": 1.2, "post": 1.1}   # media at least this tall fills its area
+# Where the media shows: left, top, right, bottom
+AREA = {"clean": (60, 225, 1020, 1875), "home": (0, 168, 1080, 1723), "post": (60, 156, 1020, 1302)}
+TALL = {"clean": 1.4, "home": 1.2, "post": 1.0}   # media at least this tall fills its area
 TITLE_END, TITLE_WIDTH, HEAD, BODY, READ_AREA = 1516, 800, 84, 50, (250, 1490)
 TEXT_SIZES = (76, 66, 58)
 MAX_PAGES = 6
@@ -149,14 +150,14 @@ _AAC = ["-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart"]
 def _fit(look: Look, width: int) -> str:
     """Tall media fills its area; wide media sits in the middle on the night background."""
     ratio = width / SIZE[0]
-    top, bottom = (round(v * ratio) for v in AREA[look])
-    height = (bottom - top) // 2 * 2
+    left, top, right, bottom = (round(v * ratio) for v in AREA[look])
+    wide, height = (right - left) // 2 * 2, (bottom - top) // 2 * 2
     # A tall photo cut to 4:5 loses more from the bottom, where faces rarely are.
     cut_y = "(ih-oh)*0.3" if look == "post" else "(ih-oh)/2"
     return (
-        f"scale=w='if(gte(ih/iw,{TALL[look]}),max({width},{height}*iw/ih),min({width},{height}*iw/ih))':h=-2,setsar=1,"
-        f"crop=w='min(iw,{width})':h='min(ih,{height})':y='{cut_y}',"
-        f"pad={width}:{round(HEIGHTS[look] * ratio)}:(ow-iw)/2:{top}+({height}-ih)/2:{NIGHT}"
+        f"scale=w='if(gte(ih/iw,{TALL[look]}),max({wide},{height}*iw/ih),min({wide},{height}*iw/ih))':h=-2,setsar=1,"
+        f"crop=w='min(iw,{wide})':h='min(ih,{height})':y='{cut_y}',"
+        f"pad={width}:{round(HEIGHTS[look] * ratio)}:{left}+({wide}-iw)/2:{top}+({height}-ih)/2:{NIGHT}"
     )
 
 
@@ -268,7 +269,7 @@ async def _clean_text(drop: dict, work: str, out: str) -> bool:
     glows = await asyncio.to_thread(motion.save_glows, work)
     # A silent track, because some apps refuse a video without sound.
     return await _run([
-        *_pictures(glows), *_pictures([layer.path for layer in scene.layers]), "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+        *_pictures(glows), *motion.inputs(scene), "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
         "-filter_complex", motion.night_graph(0, scene.seconds) + motion.layers_graph(scene, len(glows)),
         "-map", "[v]", "-map", f"{len(glows) + len(scene.layers)}:a", "-t", f"{scene.seconds:.2f}",
         *_H264, "-preset", "veryfast", "-crf", "21", *_AAC, out,
@@ -289,11 +290,11 @@ async def _clean_media(drop: dict, src: str, work: str, out: str) -> bool:
         return False
     rest = f"Watch the rest on {motion.SITE}" if length > MAX_CLEAN_SECONDS + 1 else None
     length = min(length, MAX_CLEAN_SECONDS)
-    scene = await asyncio.to_thread(motion.media_scene, drop.get("confession"), length, work, rest)
+    scene, _ = await asyncio.to_thread(motion.media_scene, drop.get("confession"), length, work, rest)
     rate = min(fps, motion.FPS) if fps >= 10 else motion.FPS
     base = f"[0:v]{_fit('clean', 720)},fps={rate:g},{_HELD}"
     return await _run([
-        "-threads", "2", "-t", f"{length:.2f}", "-i", src, *_pictures([layer.path for layer in scene.layers]),
+        "-threads", "2", "-t", f"{length:.2f}", "-i", src, *motion.inputs(scene),
         "-filter_complex", base + motion.layers_graph(scene, 1) + (_fade_out(0, length) if sound else ";anullsrc=r=44100:cl=stereo[a]"),
         "-map", "[v]", "-map", "[a]", "-t", f"{scene.seconds:.2f}", *_H264, "-preset", "veryfast", "-crf", "24", *_AAC, out,
     ])
@@ -307,7 +308,7 @@ async def _clean_voice(drop: dict, src: str, work: str, out: str) -> bool:
     envelope = drop.get("audio_envelope") or await asyncio.to_thread(measure, await voice_pcm(src))
     rest = f"Hear the rest on {motion.SITE}" if whole > MAX_CLEAN_SECONDS + 1 else None
     length = min(whole, MAX_CLEAN_SECONDS)
-    scene, title_top = await asyncio.to_thread(motion.voice_scene, drop.get("confession"), length, work, rest)
+    scene, title_top = await asyncio.to_thread(motion.media_scene, drop.get("confession"), length, work, rest, True)
     heard = [voice_look.level_at(envelope, i * voice_look.STEP) for i in range(int(length / voice_look.STEP) or 1)]
     wall = os.path.join(work, "wall.png")
     picture = await asyncio.to_thread(voice_look.wall_picture, str(drop["_id"]), sum(heard) / len(heard))
@@ -316,7 +317,7 @@ async def _clean_voice(drop: dict, src: str, work: str, out: str) -> bool:
     return await _run([
         "-threads", "1", "-loop", "1", "-framerate", str(FPS), "-t", f"{length:.2f}", "-i", wall, "-t", f"{length:.2f}", "-i", src,
         "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{width}x{height + voice_look.TIME_H}", "-framerate", str(FPS), "-i", "pipe:0",
-        *_pictures([layer.path for layer in scene.layers]),
+        *motion.inputs(scene),
         "-filter_complex", f"[0:v][2:v]overlay=x={(motion.W - width) // 2}:y={y},{_HELD}" + motion.layers_graph(scene, 3) + _fade_out(1, length),
         "-map", "[v]", "-map", "[a]", "-t", f"{scene.seconds:.2f}", *_H264, "-preset", "veryfast", "-crf", "23", *_AAC, out,
     ], voice_look.wave_frames(envelope, length, whole, FPS, height))
