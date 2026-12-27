@@ -1,17 +1,16 @@
 "use client";
 // WhatsApp first: where most shares go. Every link is tagged and carries the sharer's invite code.
+// The super admin gets SocialShare instead.
 import { useEffect, useState } from "react";
-import { Film, ImageIcon, Instagram, Link2, Share2 } from "lucide-react";
+import { Film, Link2, Share2 } from "lucide-react";
 import { TelegramLogo, WhatsAppLogo, XLogo } from "./BrandLogos";
 import Sheet from "./Sheet";
-import PagesSheet from "./PagesSheet";
 import { api } from "@/lib/api";
 import { dropShareUrl, myInviteCode, shareTarget, type ShareMedium } from "@/lib/shareLink";
 
-export default function ShareSheet({ dropId, uid, video, file, caption, pages, onClose, onCopied }: {
-  dropId: string; uid?: string; video?: boolean; file?: "video" | "photo"; caption?: string; pages?: boolean; onClose: () => void; onCopied: (note?: string) => void;
+export default function ShareSheet({ dropId, uid, video, caption, onClose, onCopied }: {
+  dropId: string; uid?: string; video?: boolean; caption?: string; onClose: () => void; onCopied: (note?: string) => void;
 }) {
-  const [toPages, setToPages] = useState(false);
   const [making, setMaking] = useState(false);
   const [videoError, setVideoError] = useState("");
   const [code, setCode] = useState<string | null>(null);
@@ -41,62 +40,45 @@ export default function ShareSheet({ dropId, uid, video, file, caption, pages, o
     onClose();
   }
 
-  // Shares the files through the phone's share menu, or downloads them where that isn't available.
-  async function sendFiles(srcs: string[], type: string, ext: string) {
-    const blobs = await Promise.all(srcs.map(async (s) => (await fetch(s)).blob()));
-    const files = blobs.map((b, i) => new File([b], `anonixx-${i + 1}.${ext}`, { type }));
+  // Shares the video through the phone's share menu, or downloads them where that isn't available.
+  async function sendFile(src: string) {
+    const files = [new File([await (await fetch(src)).blob()], "anonixx.mp4", { type: "video/mp4" })];
     if (navigator.canShare?.({ files })) {
       await navigator.share({ files, text: url("native") }).catch(() => {});
       return;
     }
-    blobs.forEach((b, i) => {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(b);
-      a.download = files[i].name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(files[0]);
+    a.download = files[0].name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
-  // A voice drop as a short video (wall, moving wave, caption); for the super admin, a video or photo
-  // drop with its caption and an anonixx.com watermark. Ready for TikTok, Instagram and Status.
+  // A voice drop as a short video (wall, moving wave, caption), ready for TikTok, Instagram and Status.
   async function shareVideo() {
     // Copied while the tap still counts as a user gesture; Instagram and TikTok can't take a caption from another app.
     const captionCopied = caption ? navigator.clipboard?.writeText(caption).then(() => true, () => false) : Promise.resolve(false);
     setMaking(true);
     setVideoError("");
     try {
-      if (file) {
-        const { urls } = await api<{ urls: string[] }>(`/drops/${dropId}/share-file`, { method: "POST", timeout: 330000 });
-        await (file === "video" ? sendFiles(urls, "video/mp4", "mp4") : sendFiles(urls, "image/jpeg", "jpg"));
-      } else {
-        const { url: src } = await api<{ url: string }>(`/drops/${dropId}/audiogram`, { method: "POST", timeout: 150000 });
-        await sendFiles([src], "video/mp4", "mp4");
-      }
+      const { url: src } = await api<{ url: string }>(`/drops/${dropId}/audiogram`, { method: "POST", timeout: 150000 });
+      await sendFile(src);
       counted();
       if (await captionCopied) onCopied("Caption copied. Paste it in Instagram.");
       onClose();
     } catch {
-      setVideoError(file === "photo" ? "Couldn't make the photos. Try again." : "Couldn't make the video. Try again.");
+      setVideoError("Couldn't make the video. Try again.");
     } finally {
       setMaking(false);
     }
   }
 
-  if (toPages) return <PagesSheet dropId={dropId} onClose={onClose} />;
-
   return (
     <Sheet title="Share" onClose={onClose} closeX>
       <div className="post-menu">
-        {pages ? (
-          <button type="button" className="opt-row" onClick={() => setToPages(true)}>
-            <span className="pm-ic pm-pages"><Instagram aria-hidden /></span>Post to our pages
-          </button>
-        ) : null}
-        {video || file ? (
+        {video ? (
           <button type="button" className="opt-row" onClick={shareVideo} disabled={making}>
-            <span className="pm-ic">{file === "photo" ? <ImageIcon aria-hidden /> : <Film aria-hidden />}</span>
-            {file === "photo" ? (making ? "Making your photos…" : "Share as photos") : (making ? "Making your video…" : "Share as video")}
+            <span className="pm-ic"><Film aria-hidden /></span>{making ? "Making your video…" : "Share as video"}
           </button>
         ) : null}
         {videoError ? <p className="small err" role="alert">{videoError}</p> : null}

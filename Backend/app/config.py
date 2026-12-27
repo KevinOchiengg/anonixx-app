@@ -166,6 +166,10 @@ class Settings(BaseSettings):
     X_ACCESS_TOKEN:        str = ""
     X_ACCESS_TOKEN_SECRET: str = ""
 
+    # Telegram bot (from @BotFather) that is an admin of our channel; the channel as @name or its id
+    TELEGRAM_BOT_TOKEN: str = ""
+    TELEGRAM_CHANNEL:   str = ""
+
     # APP
     BASE_URL: str = "http://localhost:8000"
 

@@ -1,10 +1,14 @@
 import { API_URL } from "@/lib/api";
 
 /** Short links from our social pages: /s/<code> opens the drop that was posted (codes are made in
- * Backend/app/services/social_links.py). /s/ig is the Instagram bio link. */
+ * Backend/app/services/social_links.py). The short ones in BIO are the bio links, one for each of our pages. */
 
 const BIO: Record<string, { path: string; source: string }> = {
   ig: { path: "/", source: "instagram" },
+  tt: { path: "/", source: "tiktok" },
+  x: { path: "/", source: "x" },
+  tg: { path: "/", source: "telegram" },
+  cl: { path: "/", source: "clapper" },
 };
 const LOOKUP_MS = 15_000;
 

@@ -143,26 +143,6 @@ const shareVoiceVideo = async (p, toast) => {
   }
 };
 
-// Super admin: a video or photo drop with its caption and an anonixx.com watermark, for posting by hand.
-const shareDropFile = async (p, toast) => {
-  const video = p.media_type === 'video';
-  toast({ type: 'info', message: video ? 'Making your video…' : 'Making your photos…' });
-  try {
-    const r = await apiFetch(`/drops/${p.id}/share-file`, { method: 'POST' });
-    if (!r.ok || !r.data?.urls?.length) throw new Error('share-file');
-    if (await copyCaption(p)) toast({ type: 'success', message: 'Caption copied. Paste it in Instagram.' });
-    for (const [i, url] of r.data.urls.entries()) {
-      const dest = new File(Paths.cache, `anonixx-${p.id}-${i}.${video ? 'mp4' : 'jpg'}`);
-      if (dest.exists) dest.delete();
-      const file = await File.downloadFileAsync(url, dest);
-      await Sharing.shareAsync(file.uri, { mimeType: video ? 'video/mp4' : 'image/jpeg', dialogTitle: 'Share' });
-    }
-    signal(p.id, 'share');
-  } catch {
-    toast({ type: 'error', message: video ? "Couldn't make the video. Try again." : "Couldn't make the photos. Try again." });
-  }
-};
-
 const FEED_AD_FREQUENCY = 9;
 // A like, save, share, comments or a long look at a drop is a moment of interest: an offer that fits
 // it may come right after, once MOMENT_GAP drops have passed since the last ad. Same as the website.
@@ -2272,8 +2252,8 @@ export default function DropsSwipeScreen({ navigation, route }) {
       <AdminShareSheet
         post={adminShare}
         onClose={() => setAdminShare(null)}
-        onShareFile={(p) => shareDropFile(p, showToast)}
-        onShareVoice={(p) => shareVoiceVideo(p, showToast)}
+        onShared={(p) => signal(p.id, 'share')}
+        onCopied={() => showToast({ type: 'success', message: 'Link copied.' })}
         onShareLink={sharePost}
       />
       <PostMenuSheet

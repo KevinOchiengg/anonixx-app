@@ -908,7 +908,6 @@
 }
 
 /* Super admin: post a drop to our pages (PagesSheet) */
-.post-menu .pm-pages { background: linear-gradient(135deg, #f58529, #dd2a7b 55%, #8134af); color: #fff; }
 .pp { display: grid; gap: 14px; }
 .pp-load { display: flex; align-items: center; gap: 8px; }
 .pp-note { margin: 4px 0 8px; color: var(--muted); font-size: 15px; line-height: 1.5; }

@@ -54,3 +54,11 @@ export function socialCaption(p) {
   const line = safe && first ? (first.length > 110 ? `${first.slice(0, 107).trimEnd()}…` : first) : "Some things only get said anonymously.";
   return [line, "Anonymous confessions, no name, no face. Say yours on Anonixx.", "#confessions #anonymous #unsent #latenightthoughts"].join("\n\n");
 }
+
+/** The drop's own words, then its link, for posting by hand. X counts any link as 23 characters. */
+export function handCaption(words, link, limit = 2000) {
+  const text = words.trim();
+  const room = limit - Math.min(link.length, 23) - 2;
+  const fits = [...text].length <= room ? text : `${[...text].slice(0, room - 1).join('').trimEnd()}…`;
+  return fits ? `${fits}\n\n${link}` : link;
+}

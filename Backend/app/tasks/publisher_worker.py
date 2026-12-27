@@ -1,4 +1,5 @@
 """Publishes queued drops to TikTok, Facebook, Instagram and X at the same time.
+Telegram gets only the drops the super admin sends there by hand.
 Videos go to Facebook and Instagram as Reels (the watermarked share file), voice drops as
 their audiogram; text drops post the teaser card. X posts the card, TikTok the real media.
 Instagram gets at most one post per INSTAGRAM_POST_GAP_MINUTES; a drop that lands inside the gap is
@@ -22,6 +23,7 @@ from app.services.tiktok_publisher    import tiktok_publisher
 from app.services.facebook_publisher  import facebook_publisher
 from app.services.instagram_publisher import instagram_publisher, PlatformSkipped
 from app.services.x_publisher         import x_publisher
+from app.services.telegram_publisher  import telegram_publisher
 from app.services.social_post         import UNCONFIRMED, PublishUnconfirmed
 from app.services.social_links        import drop_link, short_link
 from app.utils.content_mode import socials_safe
@@ -37,8 +39,9 @@ STUCK_AFTER           = timedelta(minutes=30)   # longer than any real post take
 
 PUBLISHERS = {
     "tiktok": tiktok_publisher, "facebook": facebook_publisher,
-    "instagram": instagram_publisher, "x": x_publisher,
+    "instagram": instagram_publisher, "x": x_publisher, "telegram": telegram_publisher,
 }
+BY_HAND = {"telegram"}   # never posted to automatically
 SETTLED = {"posted", "skipped", "held", "unconfirmed"}   # never sent again
 
 
@@ -63,7 +66,7 @@ def _now() -> datetime:
 
 def _open_platforms(entry: dict, results: dict) -> list[str]:
     """Connected platforms this entry still has to reach."""
-    only = entry.get("only") or PUBLISHERS
+    only = entry.get("only") or [p for p in PUBLISHERS if p not in BY_HAND]
     return [
         p for p, publisher in PUBLISHERS.items()
         if p in only and publisher.is_configured() and (results.get(p) or {}).get("status") not in SETTLED
@@ -262,6 +265,8 @@ class PublisherWorker:
         media_url    = entry.get("media_url")
         teaser_url   = entry.get("teaser_image_url")
         drop_id      = entry.get("drop_id")
+        if set(targets) == {"telegram"}:
+            return {"telegram": await self._run(db, entry, "telegram", lambda _, on_send: self._call_telegram(db, entry, on_send))}
         # A voice drop goes out as its share video (wall, moving wave, caption) so video apps take it.
         if media_type == "voice" and drop_id:
             from app.services.audiogram import ensure_audiogram
@@ -288,6 +293,8 @@ class PublisherWorker:
                 return self._call_tiktok(media_type, confession, media_url, on_send)
             if platform == "facebook":
                 return self._call_facebook(meta_type, confession, meta_url, meta_card, fb_link, on_send)
+            if platform == "telegram":
+                return self._call_telegram(db, entry, on_send)
             if platform == "x":
                 return self._call_x(media_type, confession, media_url, teaser_url, drop_id, on_send)
             if entry.get("manual"):
@@ -326,6 +333,17 @@ class PublisherWorker:
         return saved.matched_count > 0
 
     # ── Platform-specific dispatchers ────────────────────────────
+    async def _call_telegram(self, db, entry: dict, on_send=None):
+        from app.services import social_file
+        drop = await db["drops"].find_one({"_id": ObjectId(entry["drop_id"])})
+        urls = drop and await social_file.ensure(db, drop, "home")
+        if not urls:
+            raise RuntimeError("Couldn't make the file. Try again.")
+        link = await short_link(db, entry["drop_id"], "telegram", entry["_id"])
+        return await telegram_publisher.post(
+            urls, social_file.kind_of(drop), entry.get("confession") or "", f"https://{link}", on_send=on_send,
+        )
+
     async def _call_tiktok(
         self, media_type: str, confession: str, media_url: str | None, on_send=None
     ):

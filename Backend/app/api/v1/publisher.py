@@ -18,6 +18,10 @@ from app.services.tiktok_publisher    import tiktok_publisher
 from app.services.facebook_publisher  import facebook_publisher
 from app.services.instagram_publisher import instagram_publisher
 from app.services.x_publisher         import x_publisher
+from app.services.telegram_publisher  import telegram_publisher
+from app.services                     import social_file
+from app.services.social_links        import drop_link
+from app.utils                        import r2_storage
 
 from app.dependencies import require_scope
 router = APIRouter(prefix="/publisher", tags=["publisher"])
@@ -116,19 +120,21 @@ async def publisher_health(_= Depends(get_current_user_id)):
         "facebook":  facebook_publisher.is_configured(),
         "instagram": instagram_publisher.is_configured(),
         "x":         x_publisher.is_configured(),
+        "telegram":  telegram_publisher.is_configured(),
     }
 
 
 # ── Super admin: post one drop to our pages now ───────────────────
 PAGES = (("instagram", "Instagram", instagram_publisher), ("facebook", "Facebook", facebook_publisher),
          ("tiktok", "TikTok", tiktok_publisher), ("x", "X", x_publisher))
+TELEGRAM = ("telegram", "Telegram", telegram_publisher)   # has its own button in Share, not a row in PAGES
 
 
 _running: set = set()
 
 
 class PagesPostBody(BaseModel):
-    platforms: List[Literal["instagram", "facebook", "tiktok", "x"]] = Field(min_length=1)
+    platforms: List[Literal["instagram", "facebook", "tiktok", "x", "telegram"]] = Field(min_length=1)
     caption: str = Field("", max_length=2000)
 
 
@@ -157,6 +163,17 @@ def _blocked(drop: dict) -> Optional[str]:
     if needs_media_review(drop) and drop.get("media_review") not in (REVIEW_SAFE, REVIEW_ADULT):
         return "Check this photo or video in the review queue first."
     return None
+
+
+def _blocked_by_hand(drop: dict) -> Optional[str]:
+    """Why a drop's file can't be shared by hand. Voices are open to that already (Share as video)."""
+    if drop.get("media_type") == "voice":
+        drop = {**drop, "publisher_opt_in": True, "media_review": REVIEW_SAFE}
+    if not drop.get("is_active", True):
+        return "This drop has been removed."
+    if not drop.get("media_type") and not (drop.get("confession") or "").strip():
+        return "There's nothing in this drop to share."
+    return _blocked(drop)
 
 
 async def _card(db, drop: dict) -> Optional[str]:
@@ -229,11 +246,11 @@ async def pages_post(drop_id: str, body: PagesPostBody, db=Depends(get_database)
     blocked = _blocked(drop)
     if blocked:
         raise HTTPException(400, blocked)
-    ready = {pid for pid, _, pub in PAGES if pub.is_configured()}
+    ready = {pid for pid, _, pub in (*PAGES, TELEGRAM) if pub.is_configured()}
     platforms = [p for p in dict.fromkeys(body.platforms) if p in ready]
     if not platforms:
         raise HTTPException(400, "Those pages aren't connected.")
-    busy = await db["publisher_queue"].find_one({"drop_id": drop_id, "manual": True, "status": {"$in": ["queued", "processing"]}})
+    busy = await db["publisher_queue"].find_one({"drop_id": drop_id, "manual": True, "only": {"$in": platforms}, "status": {"$in": ["queued", "processing"]}})
     if busy:
         return {"job": _job_out(busy)}
 
@@ -245,7 +262,7 @@ async def pages_post(drop_id: str, body: PagesPostBody, db=Depends(get_database)
         "media_type": drop.get("media_type"),
         "confession": body.caption.strip() or drop.get("social_caption") or drop.get("confession") or "",
         "media_url": drop.get("media_download_url") or drop.get("media_url"),
-        "teaser_image_url": await _card(db, drop),
+        "teaser_image_url": await _card(db, drop) if platforms != ["telegram"] else None,
         "submitted_at": _now(),
         "status": "queued",
         "retry_count": 0,
@@ -257,6 +274,37 @@ async def pages_post(drop_id: str, body: PagesPostBody, db=Depends(get_database)
     _running.add(task)
     task.add_done_callback(_running.discard)
     return {"job": _job_out(entry)}
+
+
+class SocialFileBody(BaseModel):
+    look: social_file.Look
+
+
+def _file_out(drop: dict, look: social_file.Look) -> dict:
+    urls = social_file.ready(drop, look)
+    status = "ready" if urls else "making" if social_file.is_making(drop, look) else "failed"
+    return {"status": status, "kind": social_file.kind_of(drop), "urls": urls or [],
+            "caption": drop.get("social_caption") or drop.get("confession") or "",
+            "telegram": telegram_publisher.is_configured(), "x_link": drop_link(str(drop["_id"]), "x")}
+
+
+@router.post("/drops/{drop_id}/file")
+async def make_social_file(drop_id: str, body: SocialFileBody, db=Depends(get_database), _=Depends(require_super_admin)):
+    """Starts making the drop's file for other apps, or returns it. Follow it with the GET below."""
+    drop = await _drop_for_pages(db, drop_id)
+    blocked = _blocked_by_hand(drop)
+    if blocked:
+        raise HTTPException(400, blocked)
+    if not social_file.ready(drop, body.look):
+        if not r2_storage.is_configured():
+            raise HTTPException(503, "File storage isn't set up on this server.")
+        social_file.start(db, drop, body.look)
+    return _file_out(drop, body.look)
+
+
+@router.get("/drops/{drop_id}/file")
+async def social_file_status(drop_id: str, look: social_file.Look, db=Depends(get_database), _=Depends(require_super_admin)):
+    return _file_out(await _drop_for_pages(db, drop_id), look)
 
 
 @router.get("/jobs/{job_id}")

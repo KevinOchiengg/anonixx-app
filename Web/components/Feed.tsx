@@ -26,6 +26,7 @@ const CommentsSheet = dynamic(() => import("./CommentsSheet"));
 const AuthorSheet = dynamic(() => import("./AuthorSheet"));
 const ReportSheet = dynamic(() => import("./ReportSheet"));
 const ShareSheet = dynamic(() => import("./ShareSheet"));
+const SocialShare = dynamic(() => import("./SocialShare"));
 const SignupForm = dynamic(() => import("./AuthForms").then((m) => m.SignupForm));
 
 type Item =
@@ -898,8 +899,10 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
         ) : null}
         {profileFor ? <AuthorSheet post={profileFor} onClose={() => setProfileFor(null)} onLinkUp={knockIn} /> : null}
         {knockUi}
-        {shareFor ? (
-          <ShareSheet dropId={shareFor.id} uid={user?.id} video={shareFor.media_type === "voice" && !!shareFor.audio_url} file={user?.is_super_admin && shareFor.social_share ? (shareFor.media_type === "video" ? "video" : "photo") : undefined} caption={socialCaption(shareFor)} pages={!!user?.is_super_admin} onClose={() => setShareFor(null)} onCopied={(note) => flash(note || "Link copied.")} />
+        {shareFor && user?.is_super_admin ? (
+          <SocialShare post={shareFor} uid={user.id} onClose={() => setShareFor(null)} onCopied={() => flash("Link copied.")} />
+        ) : shareFor ? (
+          <ShareSheet dropId={shareFor.id} uid={user?.id} video={shareFor.media_type === "voice" && !!shareFor.audio_url} caption={socialCaption(shareFor)} onClose={() => setShareFor(null)} onCopied={(note) => flash(note || "Link copied.")} />
         ) : null}
         {reportFor ? (
           <ReportSheet

@@ -449,3 +449,31 @@
   .aq-box h2 { font-size: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { .aq[open] { animation: none; } }
+
+/* Super admin's Share sheet (SocialShare) */
+.so-group + .so-group { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.so-group h4 { margin: 8px 0 14px; font-size: 14px; font-weight: 700; color: var(--muted); }
+.so-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 8px; }
+.so-app { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 13px; font-weight: 500; text-decoration: none; cursor: pointer; }
+.so-tile { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 99, 74, 0.14); color: var(--rose); }
+.so-tile svg { width: 25px; height: 25px; }
+.so-tile.so-black { background: #000; color: #fff; }
+.so-tile.so-telegram { background: #26A5E4; color: #fff; }
+.so-tile.so-whatsapp { background: #25D366; color: #fff; }
+.so-tile.so-pages { background: linear-gradient(45deg, #f58529, #dd2a7b 55%, #8134af); color: #fff; }
+.so-head { display: flex; align-items: center; min-height: 44px; margin-bottom: 14px; padding-right: 48px; }
+.so-head button { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -12px; border: 0; background: transparent; color: var(--fg); cursor: pointer; }
+.so-head h3 { margin: 0; font-size: 20px; }
+.so-prep { display: flex; gap: 16px; }
+.so-preview { flex: none; display: grid; place-items: center; width: 126px; height: 224px; overflow: hidden; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.14); background: var(--surface-alt); color: var(--muted); }
+.so-preview img, .so-preview video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.so-cap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 700; color: var(--muted); }
+.so-cap textarea { flex: 1; width: 100%; resize: none; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-alt); color: var(--fg); font: inherit; font-size: 16px; font-weight: 400; line-height: 1.4; }
+.so-go { width: 100%; min-height: 52px; margin-top: 18px; }
+.sheet .so-note { min-height: 21px; margin: 10px 0 0; text-align: center; font-size: 14px; }
+.so-done { padding: 20px 0 4px; text-align: center; }
+.so-done > span { display: grid; place-items: center; width: 72px; height: 72px; margin: 0 auto 18px; border-radius: 24px; background: rgba(255, 99, 74, 0.14); color: var(--rose); }
+.so-done svg { width: 36px; height: 36px; }
+.so-done h2 { margin: 0; font-family: var(--font-serif), Georgia, serif; font-style: italic; font-weight: 600; font-size: 30px; line-height: 1.15; }
+.so-done p { margin: 10px 0 20px; }
+.so-done .btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; margin-top: 10px; text-decoration: none; }

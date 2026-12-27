@@ -1,14 +1,21 @@
-/** Super admin's Share sheet: post the drop to Anonixx's own pages now (videos go to Instagram as
- * Reels), share it as a file, or share the link. Web twin: Web/components/PagesSheet.tsx. */
+/** Super admin's Share sheet: the drop as an Anonixx-look video or photos for TikTok, X, Telegram and Clapper,
+ * our own pages (videos go to Instagram as Reels), or the link. Web twins: SocialShare.tsx and PagesSheet.tsx. */
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  ActivityIndicator, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, Clapperboard, ExternalLink, Facebook, Film, ImageIcon, Instagram, Link2, Twitter, X } from 'lucide-react-native';
+import * as Clipboard from 'expo-clipboard';
+import * as Sharing from 'expo-sharing';
+import { File, Paths } from 'expo-file-system';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { Check, ChevronLeft, Clapperboard, Facebook, Instagram, Link2, Share2, Twitter, X } from 'lucide-react-native';
 import { THEME } from '../../utils/theme';
 import { timeAgo } from '../../utils/activity';
+import { dropShareUrl, handCaption, myInviteCode } from '../../utils/shareLink';
 import { apiFetch } from '../../screens/admin/adminShared';
+import { TelegramLogo, TikTokLogo, XLogo } from './BrandLogos';
+import WhatsAppIcon from './WhatsAppIcon';
 
 const ICONS = { instagram: Instagram, facebook: Facebook, tiktok: Clapperboard, x: Twitter };
 const TILES = { instagram: '#dd2a7b', facebook: '#1877F2', tiktok: '#000', x: '#000' };
@@ -18,12 +25,168 @@ const ago = (iso) => {
   return t === 'now' ? 'just now' : /^\d+[mhd]$/.test(t) ? `${t} ago` : `on ${t}`;
 };
 
-function Row({ icon, label, onPress }) {
+const APPS = {
+  tiktok: { name: 'TikTok', look: 'clean', tile: '#000', icon: <TikTokLogo size={25} /> },
+  x: { name: 'X', look: 'home', tile: '#000', icon: <XLogo size={22} /> },
+  telegram: { name: 'Telegram', look: 'home', tile: '#26A5E4', icon: <TelegramLogo size={29} /> },
+  clapper: { name: 'Clapper', look: 'clean', icon: <Clapperboard size={26} color={THEME.primary} /> },
+};
+const POLL_MS = 3000;
+const GIVE_UP_MS = 10 * 60000;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function Tile({ label, tile, onPress, children }) {
   return (
-    <TouchableOpacity style={s.row} onPress={onPress} activeOpacity={0.7} accessibilityRole="button">
-      <View style={s.tile}>{icon}</View>
-      <Text style={s.rowText}>{label}</Text>
+    <TouchableOpacity style={s.app} onPress={onPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={label}>
+      <View style={[s.appTile, tile && { backgroundColor: tile }]}>{children}</View>
+      <Text style={s.appText} numberOfLines={1}>{label}</Text>
     </TouchableOpacity>
+  );
+}
+
+function VideoPreview({ uri }) {
+  const player = useVideoPlayer(uri, (p) => { p.loop = true; p.muted = true; p.play(); });
+  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />;
+}
+
+/** Makes the file, then hands it to the phone's share menu or the Telegram channel. */
+function Prepare({ post, app, onBack, onShared }) {
+  const { name, look } = APPS[app];
+  const photo = post.media_type === 'image';
+  const what = photo ? 'photos' : 'video';
+  const [made, setMade] = useState(null);
+  const [files, setFiles] = useState(null);
+  const [caption, setCaption] = useState(post.content || '');
+  const [error, setError] = useState('');
+  const [tries, setTries] = useState(0);
+  const [sending, setSending] = useState(false);
+  const [done, setDone] = useState(null);
+  const live = useRef(true);
+
+  useEffect(() => {
+    let on = true;
+    live.current = true;
+    (async () => {
+      let message = `Couldn't make the ${what}. Try again.`;
+      try {
+        const until = Date.now() + GIVE_UP_MS;
+        const path = `/publisher/drops/${post.id}/file`;
+        const first = await apiFetch(path, { method: 'POST', body: { look } });
+        if (!first.ok) {
+          if (first.status < 500 && typeof first.data?.detail === 'string') message = first.data.detail;
+          throw new Error();
+        }
+        let f = first.data;
+        if (on) setCaption((c) => (c === (post.content || '') ? f.caption : c));
+        let misses = 0;
+        while (on && f.status === 'making' && Date.now() < until) {
+          await wait(POLL_MS);
+          if (!on) return;
+          const r = await apiFetch(`${path}?look=${look}`).catch(() => null);
+          if (r?.ok) { f = r.data; misses = 0; } else if (++misses > 5) throw new Error();
+        }
+        if (!on) return;
+        if (f.status !== 'ready') throw new Error();
+        const saved = [];
+        for (const [i, url] of f.urls.entries()) {
+          const dest = new File(Paths.cache, `anonixx-${post.id}-${look}-${i}.${f.kind === 'video' ? 'mp4' : 'jpg'}`);
+          if (dest.exists) dest.delete();
+          saved.push((await File.downloadFileAsync(url, dest)).uri);
+        }
+        if (!on) return;
+        setMade(f);
+        setFiles(saved);
+      } catch {
+        if (on) setError(message);
+      }
+    })();
+    return () => { on = false; live.current = false; };
+  }, [post.id, post.content, look, what, tries]);
+
+  const toChannel = app === 'telegram' && !!made?.telegram;
+
+  const postToChannel = async () => {
+    setSending(true);
+    setError('');
+    try {
+      const { ok, data } = await apiFetch(`/publisher/drops/${post.id}`, { method: 'POST', body: { platforms: ['telegram'], caption } });
+      if (!ok) throw new Error(typeof data?.detail === 'string' ? data.detail : '');
+      let job = data.job;
+      while (live.current && RUNNING.includes(job.status)) {
+        await wait(POLL_MS);
+        const r = await apiFetch(`/publisher/jobs/${job.id}`).catch(() => null);
+        if (r?.ok) job = r.data.job;
+      }
+      if (!live.current) return;
+      const r = job.platforms.telegram;
+      if (r?.status === 'posted') { onShared(); setDone({ title: "It's live.", text: `Your channel has the ${what} and the link.`, url: r.url }); }
+      else if (r?.status === 'unconfirmed') setDone({ title: 'Check your channel.', text: 'It may be live. Look before you post it again.' });
+      else throw new Error(r?.error || job.error || '');
+    } catch (e) {
+      if (live.current) setError(e.message || "Couldn't post. Try again.");
+    } finally {
+      if (live.current) setSending(false);
+    }
+  };
+
+  const send = async () => {
+    if (toChannel) { postToChannel(); return; }
+    setError('');
+    const text = app === 'x' ? handCaption(caption, made.x_link, 280) : handCaption(caption, 'anonixx.com');
+    const copied = await Clipboard.setStringAsync(text).then(() => true, () => false);
+    try {
+      // The share menu takes one file at a time.
+      for (const uri of files) await Sharing.shareAsync(uri, { mimeType: photo ? 'image/jpeg' : 'video/mp4', dialogTitle: `Share to ${name}` });
+      onShared();
+      setDone({ title: `Over to ${name}.`, text: copied ? 'Paste the caption, then post.' : 'Add your caption, then post.' });
+    } catch {
+      setError(`Couldn't open ${name}. Try again.`);
+    }
+  };
+
+  if (done) {
+    return (
+      <View style={s.done}>
+        <View style={s.doneTile}><Check size={36} color={THEME.primary} /></View>
+        <Text style={s.doneTitle}>{done.title}</Text>
+        <Text style={s.doneText}>{done.text}</Text>
+        {done.url ? (
+          <TouchableOpacity style={[s.btn, s.ghost, s.wide]} onPress={() => Linking.openURL(done.url)}><Text style={s.btnText}>View post</Text></TouchableOpacity>
+        ) : null}
+        <TouchableOpacity style={[s.btn, s.wide]} onPress={onBack}><Text style={s.btnText}>Share somewhere else</Text></TouchableOpacity>
+      </View>
+    );
+  }
+
+  const ready = !!files;
+  const retry = !!error && !ready;
+  return (
+    <View>
+      <View style={s.prepHead}>
+        <TouchableOpacity style={s.back} onPress={onBack} accessibilityRole="button" accessibilityLabel="Back"><ChevronLeft size={26} color={THEME.text} /></TouchableOpacity>
+        <Text style={s.prepTitle}>{toChannel ? 'Post to Telegram' : `Share to ${name}`}</Text>
+      </View>
+      <View style={s.prep}>
+        <View style={s.look}>
+          {ready ? (photo ? <Image source={{ uri: files[0] }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <VideoPreview uri={files[0]} />)
+            : error ? null : <ActivityIndicator color={THEME.textSecondary} />}
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={s.label}>Caption</Text>
+          <TextInput style={[s.input, s.prepInput]} value={caption} onChangeText={setCaption} multiline maxLength={1900} editable={!sending} accessibilityLabel="Caption" />
+        </View>
+      </View>
+      {error ? <Text style={s.err}>{error}</Text> : null}
+      <TouchableOpacity style={[s.btn, s.wide, { marginTop: 18 }, !retry && (!ready || sending) && { opacity: 0.45 }]} disabled={!retry && (!ready || sending)}
+        onPress={retry ? () => { setError(''); setTries((n) => n + 1); } : send}>
+        <Text style={s.btnText}>
+          {retry ? 'Try again' : !ready ? `Making your ${what}…` : sending ? 'Posting…' : toChannel ? 'Post to our channel' : `Open ${name}`}
+        </Text>
+      </TouchableOpacity>
+      <Text style={s.prepNote}>
+        {error ? '' : !ready ? 'The first time can take a minute.' : toChannel ? 'Goes straight to the channel.' : `This copies the caption. Pick ${name} in the next menu.`}
+      </Text>
+    </View>
   );
 }
 
@@ -182,39 +345,67 @@ function Pages({ dropId, onClose }) {
   );
 }
 
-export default function AdminShareSheet({ post, onClose, onShareFile, onShareVoice, onShareLink }) {
+export default function AdminShareSheet({ post, onClose, onShared, onShareLink, onCopied }) {
   const insets = useSafeAreaInsets();
-  const [pages, setPages] = useState(false);
-  useEffect(() => { if (!post) setPages(false); }, [post]);
-  const pick = (fn) => () => { onClose(); setTimeout(() => fn(post), 250); };
-  const video = post?.media_type === 'video';
+  const [view, setView] = useState('menu');   // menu | pages | an app
+  useEffect(() => { if (!post) setView('menu'); }, [post]);
+  const back = () => (view === 'menu' ? onClose() : setView('menu'));
+
+  const whatsapp = async () => {
+    const link = dropShareUrl(post.id, 'whatsapp', await myInviteCode());
+    onShared(post);
+    onClose();
+    Linking.openURL(`https://wa.me/?text=${encodeURIComponent(link)}`).catch(() => {});
+  };
+  const copy = async () => {
+    try {
+      await Clipboard.setStringAsync(dropShareUrl(post.id, 'copy', await myInviteCode()));
+      onShared(post);
+      onCopied();
+    } catch {}
+    onClose();
+  };
+
+  const menu = post ? (
+    <>
+      {post.kind !== 'hookup' ? (
+        <View style={s.group}>
+          <Text style={s.groupTitle}>Post the {post.media_type === 'image' ? 'photos' : 'video'}</Text>
+          <View style={s.grid}>
+            {Object.entries(APPS).map(([id, a]) => <Tile key={id} label={a.name} tile={a.tile} onPress={() => setView(id)}>{a.icon}</Tile>)}
+            <Tile label="Our pages" tile="#dd2a7b" onPress={() => setView('pages')}><Instagram size={26} color="#fff" /></Tile>
+          </View>
+        </View>
+      ) : null}
+      <View style={post.kind !== 'hookup' ? [s.group, s.divided] : s.group}>
+        <Text style={s.groupTitle}>Send the link</Text>
+        <View style={s.grid}>
+          <Tile label="WhatsApp" tile="#25D366" onPress={whatsapp}><WhatsAppIcon size={27} color="#fff" /></Tile>
+          <Tile label="Copy link" onPress={copy}><Link2 size={25} color={THEME.primary} /></Tile>
+          <Tile label="More" onPress={() => { onClose(); setTimeout(() => onShareLink(post), 250); }}><Share2 size={24} color={THEME.primary} /></Tile>
+        </View>
+      </View>
+    </>
+  ) : null;
 
   return (
-    <Modal visible={!!post} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={s.backdrop} onPress={onClose}>
-        <Pressable style={[s.sheet, { paddingBottom: 16 + insets.bottom }]} onPress={() => {}}>
-          <View style={s.handle} />
-          <TouchableOpacity style={s.close} onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
-            <X size={20} color={THEME.textSecondary} strokeWidth={2} />
-          </TouchableOpacity>
-          <Text style={s.title}>{pages ? 'Post to our pages' : 'Share'}</Text>
-          <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 560 }}>
-            {pages && post ? <Pages dropId={post.id} onClose={onClose} /> : (
-              <>
-                <Row icon={<Instagram size={20} color={THEME.primary} />} label="Post to our pages" onPress={() => setPages(true)} />
-                {post?.social_share ? (
-                  <Row icon={video ? <Film size={20} color={THEME.primary} /> : <ImageIcon size={20} color={THEME.primary} />}
-                    label={video ? 'Share as video' : 'Share as photos'} onPress={pick(onShareFile)} />
-                ) : null}
-                {post?.media_type === 'voice' && post?.audio_url ? (
-                  <Row icon={<Film size={20} color={THEME.primary} />} label="Share as video" onPress={pick(onShareVoice)} />
-                ) : null}
-                <Row icon={<Link2 size={20} color={THEME.primary} />} label="Share link" onPress={pick(onShareLink)} />
-              </>
-            )}
-          </ScrollView>
+    <Modal visible={!!post} transparent animationType="slide" onRequestClose={back} statusBarTranslucent>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <Pressable style={s.backdrop} onPress={onClose}>
+          <Pressable style={[s.sheet, { paddingBottom: 16 + insets.bottom }]} onPress={() => {}}>
+            <View style={s.handle} />
+            <TouchableOpacity style={s.close} onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
+              <X size={20} color={THEME.textSecondary} strokeWidth={2} />
+            </TouchableOpacity>
+            {APPS[view] ? null : <Text style={s.title}>{view === 'pages' ? 'Post to our pages' : 'Share'}</Text>}
+            <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 560 }}>
+              {!post ? null : view === 'pages' ? <Pages dropId={post.id} onClose={onClose} />
+                : APPS[view] ? <Prepare key={view} post={post} app={view} onBack={() => setView('menu')} onShared={() => onShared(post)} />
+                  : menu}
+            </ScrollView>
+          </Pressable>
         </Pressable>
-      </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -235,7 +426,34 @@ const s = StyleSheet.create({
     width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
     backgroundColor: 'rgba(255,99,74,0.12)',
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
+  group: { paddingTop: 4, paddingBottom: 18 },
+  divided: { borderTopWidth: 1, borderTopColor: THEME.border, paddingTop: 18 },
+  groupTitle: { color: THEME.textSecondary, fontSize: 14, fontFamily: 'DMSans-Bold', marginBottom: 14 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 20 },
+  app: { width: '25%', alignItems: 'center', gap: 8 },
+  appTile: {
+    width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(255,99,74,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
+  },
+  appText: { color: THEME.text, fontSize: 13, fontFamily: 'DMSans-Medium' },
+  prepHead: { flexDirection: 'row', alignItems: 'center', minHeight: 44, marginBottom: 14, paddingRight: 48 },
+  back: { width: 44, height: 44, marginLeft: -12, alignItems: 'center', justifyContent: 'center' },
+  prepTitle: { color: THEME.text, fontSize: 20, fontFamily: 'DMSans-Bold' },
+  prep: { flexDirection: 'row', gap: 16 },
+  look: {
+    width: 126, height: 224, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center',
+    backgroundColor: THEME.surfaceAlt, borderWidth: 1, borderColor: THEME.border,
+  },
+  prepInput: { height: 197, maxHeight: 197, fontSize: 16 },
+  prepNote: { color: THEME.textSecondary, fontSize: 14, minHeight: 20, marginTop: 10, textAlign: 'center' },
+  wide: { flex: 0, alignSelf: 'stretch', marginTop: 10 },
+  done: { alignItems: 'center', paddingTop: 20 },
+  doneTile: {
+    width: 72, height: 72, borderRadius: 24, marginBottom: 18, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(255,99,74,0.14)',
+  },
+  doneTitle: { color: THEME.text, fontSize: 30, fontFamily: 'Fraunces-SemiBoldItalic' },
+  doneText: { color: THEME.textSecondary, fontSize: 16, marginTop: 8, marginBottom: 14, textAlign: 'center' },
   rowText: { color: THEME.text, fontSize: 16, fontFamily: 'DMSans-SemiBold' },
   top: { flexDirection: 'row', gap: 12, marginBottom: 8 },
   preview: {
