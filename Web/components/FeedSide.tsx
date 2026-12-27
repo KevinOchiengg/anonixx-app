@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useAuth } from "@/lib/auth";
 import type { Post } from "@/lib/api";
+import { isAdultDrop } from "@/lib/adultAnswer";
 import { TABS, useBadges } from "./BottomNav";
 import { LINKS } from "./SiteFooter";
 import { Plus } from "./icons";
@@ -63,8 +64,8 @@ export function SideNav() {
   );
 }
 
-const preview = (p: Post) => {
-  if (p.sensitivity === "mature") return { text: "An 18+ drop", media: true };
+const preview = (p: Post, adultLocked: boolean) => {
+  if (p.sensitivity === "mature" || (adultLocked && isAdultDrop(p))) return { text: "An 18+ drop", media: true };
   const text = (p.poll?.question || p.content || "").trim();
   if (text) return { text: text.length > 110 ? `${text.slice(0, 107)}…` : text, media: false };
   const label = p.media_type === "video" ? "A video" : p.media_type === "voice" ? "A voice drop" : "A photo";
@@ -72,14 +73,14 @@ const preview = (p: Post) => {
 };
 
 /** Wide screens: the next few drops on the right of the feed; a tap jumps to one. */
-export function UpNext({ next, onPick }: { next: { post: Post; index: number }[]; onPick: (index: number) => void }) {
+export function UpNext({ next, adultLocked, onPick }: { next: { post: Post; index: number }[]; adultLocked: boolean; onPick: (index: number) => void }) {
   const { user, ready } = useAuth();
   return (
     <aside className="fs-side" aria-label="Up next">
       <h2>Up next</h2>
       <div className="fs-list">
         {next.map(({ post, index }) => {
-          const v = preview(post);
+          const v = preview(post, adultLocked);
           return (
             <button key={post.id} type="button" onClick={() => onPick(index)} className="fs-item">
               <span className={v.media ? "fs-media" : "fs-text"}>{v.text}</span>

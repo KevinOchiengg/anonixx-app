@@ -51,7 +51,7 @@ Every router is registered in `Backend/app/main.py`.
 
 - Login uses a 30-day token (JWT). There are no refresh tokens.
 - Signup asks for gender (male, female, non-binary). It feeds things like the women vs men poll split.
-- 18+ check before adult content.
+- 18+ check before adult content. Guests answer "Are you 18 or older?" before their first hookup post or 18+ drop (`Web/components/AgeQuestion.tsx`, `Web/lib/adultAnswer.ts`; app `components/feed/AgeQuestion.jsx`, `utils/adultAnswer.js`). Mark any new adults-only drop kind in `isAdultDrop` on both.
 - Website analytics are anonymous: a random browser id, no IPs (`Web/lib/track.ts`).
 
 ## Deploying

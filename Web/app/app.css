@@ -418,3 +418,34 @@
 .poll-pic .side .poll-tick { position: absolute; z-index: 2; top: 10px; right: 10px; width: 26px; height: 26px; margin: 0; }
 .poll-pic .side .poll-tick svg { width: 15px; height: 15px; }
 .poll .poll-pic .side:disabled { cursor: default; }
+
+/* ── 18+ question for guests, and the page for those under 18 (components/AgeQuestion.tsx) ── */
+.aq { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  background: var(--bg); color: #fff; overflow: hidden auto; }
+.aq[open] { display: flex; flex-direction: column; justify-content: flex-end; animation: aw-in 0.28s ease-out; }
+.aq:focus { outline: none; }
+.aq-curtain { position: absolute; top: 0; left: 0; width: 100%; height: 59%; }
+.aq-curtain.aq-wide { display: none; }
+.aq-logo { position: absolute; top: calc(22px + env(safe-area-inset-top)); left: 20px; }
+.aq-box { position: relative; width: min(100%, 480px); margin: 0 auto; padding: 24px 24px calc(36px + env(safe-area-inset-bottom)); box-sizing: border-box; text-align: center; }
+.aq-box h2, .aq-wall h1 { margin: 0; font-family: var(--font-serif), Georgia, serif; font-style: italic; font-weight: 600; font-size: clamp(28px, 8.7vw, 34px); line-height: 1.14; color: #fff; }
+.aq-box p, .aq-wall p { margin: 10px 0 26px; font-size: 17px; line-height: 1.45; color: rgba(255, 255, 255, 0.88); }
+.aq-btn { display: block; width: 100%; min-height: 56px; border: 2px solid rgba(255, 255, 255, 0.55); border-radius: 999px; background: transparent; color: #fff; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; transition: transform 0.1s; }
+.aq-btn + .aq-btn { margin-top: 12px; }
+.aq-btn.on { border-color: var(--rose); background: var(--rose); }
+.aq-btn:active { transform: scale(0.98); }
+.aq-btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.aq-box small { display: block; margin-top: 18px; font-size: 13px; color: #a9a9b3; }
+.aq-box small a { color: var(--fg); text-decoration: underline; }
+.aq-wall { position: relative; min-height: 100dvh; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: var(--bg); }
+.aq-lock { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 26px; border-radius: 24px; background: rgba(255, 99, 74, 0.12); color: var(--rose); }
+@media (min-width: 700px) {
+  .aq[open] { justify-content: center; }
+  .aq-curtain { height: 100%; }
+  .aq-curtain.aq-narrow { display: none; }
+  .aq-curtain.aq-wide { display: block; }
+  .aq-logo { top: 28px; left: 32px; }
+  .aq-box { padding: 44px 40px 36px; border: 1px solid var(--line); border-radius: 28px; background: var(--surface); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55); }
+  .aq-box h2 { font-size: 40px; }
+}
+@media (prefers-reduced-motion: reduce) { .aq[open] { animation: none; } }

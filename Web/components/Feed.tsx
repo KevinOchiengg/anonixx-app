@@ -7,11 +7,12 @@ import { api, API_URL, getDeviceId, getToken, loadMoreClient, placeHeaders, type
 import { useAuth } from "@/lib/auth";
 import Slide from "./Slide";
 import { LiveSlide } from "./FeedPromo";
-import { useMatureOk } from "@/lib/matureConsent";
+import { isAdultDrop, useAdultAnswer } from "@/lib/adultAnswer";
 import { livesApi, type LiveCard } from "@/lib/lives";
 import { Close, Lock, MapPin, MenuIcon, SearchIcon, ShieldIcon } from "./feedicons";
 import BottomNav from "./BottomNav";
 import AdultWelcome from "./AdultWelcome";
+import AgeQuestion from "./AgeQuestion";
 import { linkedChat } from "@/lib/linkup";
 import { useRouter } from "next/navigation";
 import { useKnock } from "./KnockPay";
@@ -143,7 +144,10 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     if (id !== onScreen.current) return;
     setMoments((cur) => (cur.has(id) ? cur : new Set(cur).add(id)));
   }, []);
-  const matureOk = useMatureOk();
+  // Guests answer the 18+ question before an adults-only drop is shown, played or counted.
+  const adultAnswer = useAdultAnswer();
+  const adultOk = adultAnswer === "yes";
+  const adultLocked = !user && !adultOk;
   const [lives, setLives] = useState<LiveCard[]>([]);
   const scroller = useRef<HTMLDivElement>(null);
   const [coach, setCoach] = useState(false);
@@ -161,9 +165,9 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
 
   useEffect(() => {
     if (!ready) return;
-    api<{ ads?: FeedAd[] }>(`/ads/active?limit=20&platform=web&adult_ok=${matureOk ? "true" : "false"}`)
+    api<{ ads?: FeedAd[] }>(`/ads/active?limit=20&platform=web&adult_ok=${adultOk ? "true" : "false"}`)
       .then((r) => setAds(r.ads || [])).catch(() => {});
-  }, [ready, user, matureOk]);
+  }, [ready, user, adultOk]);
 
   // The server couldn't hand us any posts (backend slow or down at build time): fetch them here,
   // and fall back to the last feed this browser saw.
@@ -380,7 +384,10 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
   // How long each drop stays on screen teaches the feed (backend utils/taste.py):
   // a quick skip, a long look, or a full watch.
   const dwell = useRef<{ id: string; at: number } | null>(null);
-  const activeId = (() => { const it = items[active]; return it && it.kind === "post" ? it.post.id : null; })();
+  const activePost = (() => { const it = items[active]; return it && it.kind === "post" ? it.post : null; })();
+  const held = adultLocked && !!activePost && isAdultDrop(activePost);
+  const asking = held && ready && adultAnswer === null && !joinOpen;
+  const activeId = activePost && !held ? activePost.id : null;
   onScreen.current = activeId;
 
   useEffect(() => {
@@ -557,6 +564,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (asking) return;
       const t = e.target as HTMLElement | null;
       if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
       if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === "j") { e.preventDefault(); step(1); }
@@ -565,7 +573,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [step]);
+  }, [step, asking]);
 
   // Touch: the slide follows the finger and snaps instantly on release. Native vertical
   // panning is off (feedparity.css); a flick or a 15% drag moves one slide.
@@ -811,6 +819,9 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
                 </section>
               );
             }
+            if (adultLocked && isAdultDrop(it.post)) {
+              return <section key={it.key ?? it.post.id} className="slide" data-idx={i} aria-label="Adults only" />;
+            }
             return (
               <Slide
                 key={it.key ?? it.post.id}
@@ -837,11 +848,13 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
         ) : null}
         <BottomNav />
         <AdultWelcome
-          open={joinPrompt}
+          open={joinPrompt && !asking}
           next={gateNext()}
           onJoin={() => { setJoinPrompt(false); setJoinOpen(true); }}
           onClose={() => setJoinPrompt(false)}
         />
+
+        {asking ? <AgeQuestion first={active === 0} /> : null}
 
         {joinOpen ? (
           <div className="join-overlay" role="dialog" aria-modal aria-label="Join Anonixx">
@@ -901,7 +914,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
         {toast ? <div className="toast">{toast}</div> : null}
       </div>
 
-      <UpNext next={upNext} onPick={jumpTo} />
+      <UpNext next={upNext} adultLocked={adultLocked} onPick={jumpTo} />
 
       <div className="nav-arrows" aria-hidden>
         <button onClick={() => step(-1)}>↑</button>

@@ -18,6 +18,7 @@ import "./seo.css";
 import { SITE_URL } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
 import { ConfirmProvider } from "@/lib/confirm";
+import { AdultsOnlyWall } from "@/components/AgeQuestion";
 import OfflineBar from "@/components/OfflineBar";
 import ServerDown from "@/components/ServerDown";
 import VisitTracker from "@/components/VisitTracker";
@@ -66,7 +67,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <AuthProvider>
           <ConfirmProvider>
-            {children}
+            <AdultsOnlyWall>{children}</AdultsOnlyWall>
             <IncomingCall />
           </ConfirmProvider>
         </AuthProvider>

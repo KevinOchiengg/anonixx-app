@@ -5,6 +5,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from '../config/api';
 import { useAuth } from '../context/AuthContext';
 import AppLoadingScreen from '../components/common/AppLoadingScreen';
+import { AdultsOnlyWall } from '../components/feed/AgeQuestion';
+import { useAdultAnswer } from '../utils/adultAnswer';
 
 // One loading screen until both fonts and the session check finish.
 function Loading() {
@@ -138,8 +140,9 @@ async function handleNotificationResponse(response) {
 }
 
 export default function AppNavigator({ fontsReady }) {
-  const { loading: authLoading } = useAuth();
-  const loading = authLoading || !fontsReady;
+  const { loading: authLoading, isAuthenticated } = useAuth();
+  const adultAnswer = useAdultAnswer();
+  const loading = authLoading || !fontsReady || adultAnswer === undefined;
 
   useEffect(() => {
     if (!Notifications) return undefined;
@@ -158,6 +161,8 @@ export default function AppNavigator({ fontsReady }) {
       .then((r) => { if (r) handleNotificationResponse(r); })
       .catch(() => {});
   };
+
+  if (!loading && !isAuthenticated && adultAnswer === 'no') return <AdultsOnlyWall />;
 
   return (
     <NavigationContainer linking={linking} ref={navigationRef} onReady={onReady}>

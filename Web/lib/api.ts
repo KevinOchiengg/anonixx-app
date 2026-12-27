@@ -217,7 +217,7 @@ export async function api<T = unknown>(
     headers.Authorization = `Bearer ${token}`;
     if (opts.adult || adultMode()) headers["X-Content-Mode"] = "full";
   } else if (typeof window !== "undefined") {
-    // Guests in a browser get 18+ posts, veiled until they tap "I'm 18+". Server renders (what Google reads) never ask.
+    // Guests in a browser get 18+ posts, held until they answer the 18+ question. Server renders (what Google reads) never ask.
     headers["X-Content-Mode"] = "full";
   }
   const isForm = typeof FormData !== "undefined" && opts.body instanceof FormData;

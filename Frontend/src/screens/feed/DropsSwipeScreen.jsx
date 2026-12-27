@@ -31,6 +31,8 @@ import ConfessionCard from '../../components/feed/ConfessionCard';
 import HamburgerMenu from '../../components/ui/HamburgerMenu';
 import AdultsOnly from '../../components/drops/AdultsOnly';
 import HeadsUp from '../../components/feed/HeadsUp';
+import AgeQuestion from '../../components/feed/AgeQuestion';
+import { answerAdult, isAdultDrop, useAdultAnswer } from '../../utils/adultAnswer';
 import { useToast } from '../../components/ui/Toast';
 import ReportSheet from '../../components/feed/ReportSheet';
 import PostMenuSheet from '../../components/feed/PostMenuSheet';
@@ -1640,22 +1642,31 @@ export default function DropsSwipeScreen({ navigation, route }) {
     const id = requestAnimationFrame(() => flatListRef.current?.scrollToOffset({ offset: activeIndexRef.current * listHeight, animated: false }));
     return () => cancelAnimationFrame(id);
   }, [screenFocused, listHeight]);
+  // Guests answer the 18+ question before an adults-only drop is shown, played or counted.
+  const adultAnswer = useAdultAnswer();
+  const adultLocked = !isAuthenticated && adultAnswer !== 'yes';
+  const adultLockedRef = useRef(adultLocked);
+  adultLockedRef.current = adultLocked;
+
   const onViewableItemsChanged = useRef(({ viewableItems }) => {
     // Hidden behind another screen, a resize can shift the list; keep the drop you were on.
     if (!focusedRef.current) return;
     if (viewableItems.length > 0) {
       const item = viewableItems[0];
       setActiveIndex(item.index);
-      const it = item.item;
-      // Only real drops are view-tracked.
-      const postId = it && !it.__ad && !it.__live ? it.id : null;
-      flushDwell(postId);
-      if (postId && !viewedRef.current.has(postId)) {
-        viewedRef.current.add(postId);
-        trackView(postId);
-      }
+      markSeen(item.item);
     }
   }).current;
+  // Only real drops are view-tracked.
+  const markSeen = (it) => {
+    const held = adultLockedRef.current && isAdultDrop(it);
+    const postId = it && !it.__ad && !it.__live && !held ? it.id : null;
+    flushDwell(postId);
+    if (postId && !viewedRef.current.has(postId)) {
+      viewedRef.current.add(postId);
+      trackView(postId);
+    }
+  };
 
   const trackView = useCallback(async (postId) => {
     try {
@@ -1892,7 +1903,16 @@ export default function DropsSwipeScreen({ navigation, route }) {
     return replay.length ? [...out, ...replay] : out;
   }, [posts, linkedPost, linkedQueue, feedAds, promotedLives, replay, moments]);
 
-  const onScreenId = data[activeIndex] && !data[activeIndex].__ad && !data[activeIndex].__live ? data[activeIndex].id : null;
+  const held = adultLocked && isAdultDrop(data[activeIndex]);
+  const asking = held && screenFocused && adultAnswer === null;
+  const wasHeld = useRef(false);
+  useEffect(() => {
+    if (wasHeld.current && !adultLocked) markSeen(data[activeIndex]);
+    wasHeld.current = held;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [held, adultLocked]);
+
+  const onScreenId = data[activeIndex] && !data[activeIndex].__ad && !data[activeIndex].__live && !held ? data[activeIndex].id : null;
   onScreenRef.current = screenFocused ? onScreenId : null;
   useEffect(() => {
     if (!onScreenId || !screenFocused) return undefined;
@@ -2079,6 +2099,8 @@ export default function DropsSwipeScreen({ navigation, route }) {
       );
     }
 
+    if (adultLocked && isAdultDrop(item)) return <View style={{ height: listHeight, width }} />;
+
     const veiled = !!item.blur && item.kind !== 'hookup' && !shown[item.id];
     const isActive = index === activeIndex && screenFocused && !veiled;
     // the slides either side preload, so a swipe lands on a ready frame
@@ -2128,7 +2150,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
   }, [
     activeIndex, screenFocused, shown, likeMap, saveMap, saveCounts, commentCounts, listHeight,
     handleLike, handleSave, handleLinkUp, handleVote, handleShare, hideAd, patchAd, openAdComments, handleUnlock, interested,
-    isAuthenticated, navigation, headerHeight, chromeHidden, clearMode, playSpeed, user?.is_premium, noteDuration,
+    isAuthenticated, navigation, headerHeight, chromeHidden, clearMode, playSpeed, user?.is_premium, noteDuration, adultLocked,
   ]);
 
   if (!loading && loadError && posts.length === 0) {
@@ -2218,11 +2240,12 @@ export default function DropsSwipeScreen({ navigation, route }) {
       <WelcomeLine guest={!isAuthenticated && !linkedDropId} swiped={activeIndex > 0} top={insets.top + rp(28) + rs(34)} />
       <SwipeHint ready={data.length > 1} swiped={activeIndex > 0} top={insets.top + rp(92) + rs(34)} />
       <HeadsUp
-        visible={headsUp && !isAuthenticated}
-        onJoin={() => { setHeadsUp(false); openSignUp(navigation); }}
+        visible={headsUp && !isAuthenticated && !asking}
+        onJoin={() => { answerAdult('yes'); setHeadsUp(false); openSignUp(navigation); }}
         onSignIn={() => { setHeadsUp(false); navigation.navigate('AuthNav', { screen: 'Login' }); }}
         onClose={() => setHeadsUp(false)}
       />
+      <AgeQuestion visible={asking} first={activeIndex === 0} />
       <AdultsOnly
         mode={linkLock}
         onClose={() => setLinkLock(null)}

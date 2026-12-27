@@ -27,7 +27,7 @@ export default function HeadsUp({ visible, onJoin, onSignIn, onClose }) {
           <TouchableOpacity onPress={onClose} hitSlop={12}>
             <Text style={s.later}>Not now</Text>
           </TouchableOpacity>
-          <Text style={s.fine}>By continuing you confirm you're 18 or older and agree to the Terms.</Text>
+          <Text style={s.fine}>By joining you confirm you're 18 or older and agree to the Terms.</Text>
         </View>
       </View>
     </Modal>
