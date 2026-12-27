@@ -173,7 +173,7 @@ async def _run(args: list[str]) -> bool:
 async def _video(src: str, frame: str, out: str) -> bool:
     return await _run([
         "-threads", "2", "-i", src, "-i", frame,
-        "-filter_complex", f"[0:v]{_fit("home", 720)}[v0];[1:v]scale={VIDEO_SIZE}[f];[v0][f]overlay=0:0[v]",
+        "-filter_complex", f"[0:v]{_fit('home', 720)}[v0];[1:v]scale={VIDEO_SIZE}[f];[v0][f]overlay=0:0[v]",
         "-map", "[v]", "-map", "0:a:0?", "-t", str(MAX_SECONDS), "-fpsmax", "30", *_H264, "-preset", "veryfast", "-crf", "24", *_AAC, out,
     ])
 
