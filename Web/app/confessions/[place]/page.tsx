@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { fetchPublicPlace, SITE_URL, teaser } from "@/lib/api";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
+import { SITE_CARD } from "@/lib/siteCard";
 
 export const revalidate = 3600;
 export async function generateStaticParams() { return []; }
@@ -24,7 +25,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     description,
     alternates: { canonical: `${SITE_URL}/confessions/${place}` },
     ...(page.posts.length < INDEX_MIN ? { robots: { index: false, follow: true } } : {}),
-    openGraph: { title, description, url: `${SITE_URL}/confessions/${place}`, images: [{ url: "/og", width: 1200, height: 630 }] },
+    openGraph: { title, description, url: `${SITE_URL}/confessions/${place}`, images: [SITE_CARD] },
   };
 }
 

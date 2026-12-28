@@ -3,6 +3,7 @@ import Link from "next/link";
 import { SITE_URL } from "@/lib/api";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
+import { SITE_CARD } from "@/lib/siteCard";
 
 const TITLE = "Dating & Connections: Meet People Anonymously";
 const DESCRIPTION =
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/connections" },
-  openGraph: { title: TITLE, description: DESCRIPTION, url: `${SITE_URL}/connections`, images: [{ url: "/og", width: 1200, height: 630 }] },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: `${SITE_URL}/connections`, images: [SITE_CARD] },
 };
 
 const FAQ = [

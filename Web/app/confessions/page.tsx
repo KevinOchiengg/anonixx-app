@@ -3,6 +3,7 @@ import Link from "next/link";
 import { fetchPublicConfessions, SITE_URL, teaser, type Post } from "@/lib/api";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
+import { SITE_CARD } from "@/lib/siteCard";
 
 export const revalidate = 3600;
 
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/confessions" },
-  openGraph: { title: TITLE, description: DESCRIPTION, url: `${SITE_URL}/confessions`, images: [{ url: "/og", width: 1200, height: 630 }] },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: `${SITE_URL}/confessions`, images: [SITE_CARD] },
 };
 
 /** Bold the opening sentence when it's short, the way the feed card reads. */

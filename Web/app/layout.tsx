@@ -26,6 +26,7 @@ import CookieBanner from "@/components/CookieBanner";
 import ScrollMemory from "@/components/ScrollMemory";
 import IncomingCall from "@/components/LazyIncomingCall";
 import KeyboardViewport from "@/components/KeyboardViewport";
+import { SITE_CARD } from "@/lib/siteCard";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -38,9 +39,9 @@ export const metadata: Metadata = {
   applicationName: "Anonixx",
   openGraph: {
     siteName: "Anonixx", type: "website", locale: "en_US",
-    images: [{ url: "/og", width: 1200, height: 630, alt: "Anonixx: anonymous confessions, dating and connections." }],
+    images: [SITE_CARD],
   },
-  twitter: { card: "summary_large_image", images: ["/og"] },
+  twitter: { card: "summary_large_image", images: [SITE_CARD.url] },
   icons: { icon: [{ url: "/favicon.ico", sizes: "48x48" }, { url: "/icon.png", type: "image/png" }], apple: "/icon.png" },
   robots: { index: true, follow: true },
   // Google Search Console HTML-tag verification, if that method is used instead of DNS.

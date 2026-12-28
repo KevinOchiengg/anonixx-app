@@ -5,6 +5,7 @@ import { SITE_URL } from "@/lib/api";
 import { GUIDES, guideBySlug, relatedGuides } from "@/lib/guides";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
+import { SITE_CARD } from "@/lib/siteCard";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     description: g.description,
     alternates: { canonical: `/guides/${g.slug}` },
     ...(g.draft ? { robots: { index: false, follow: false } } : {}),
-    openGraph: { type: "article", title: g.title, description: g.description, url: `${SITE_URL}/guides/${g.slug}`, publishedTime: g.date, images: [{ url: "/og", width: 1200, height: 630 }] },
+    openGraph: { type: "article", title: g.title, description: g.description, url: `${SITE_URL}/guides/${g.slug}`, publishedTime: g.date, images: [SITE_CARD] },
   };
 }
 
@@ -34,7 +35,7 @@ export default async function GuidePage({ params }: Params) {
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
-      { "@type": "Article", "@id": url, headline: g.title, description: g.description, datePublished: g.date, url, author: org, publisher: org, image: `${SITE_URL}/og` },
+      { "@type": "Article", "@id": url, headline: g.title, description: g.description, datePublished: g.date, url, author: org, publisher: org, image: `${SITE_URL}${SITE_CARD.url}` },
       { "@type": "BreadcrumbList", itemListElement: [
         { "@type": "ListItem", position: 1, name: "Anonixx", item: SITE_URL },
         { "@type": "ListItem", position: 2, name: "Guides", item: `${SITE_URL}/guides` },

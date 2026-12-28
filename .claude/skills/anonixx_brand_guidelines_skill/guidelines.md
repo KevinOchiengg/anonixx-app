@@ -1,6 +1,6 @@
 # Anonixx Brand Guidelines
 
-Live doc: https://claude.ai/artifact/WDoyrNSE2pPAgYgwgNp3xj (copy as of Dec 8, 2026)
+Live doc: https://claude.ai/artifact/WDoyrNSE2pPAgYgwgNp3xj (copy as of Dec 28, 2026)
 
 ## Brand essence
 
@@ -213,6 +213,7 @@ The interface steps back so the confession can speak: full-screen drops, few con
 - Faces are never required. Mood beats identity: hands, silhouettes, city lights, sheets, shadows, phone glow.
 - Dark, warm and low-lit, close to the night palette, with coral as the only bright accent.
 - Text-only drops are shown as a confession card in the serif, not a stock photo.
+- App pictures (link picture, adverts, store and web banners) show a real Anonixx screen inside our own phone: a deep coral metal body, a thin bright coral line around the screen and our keyhole as the camera. Never an iPhone or stock frame. The words on screen are written by us, never a member's, and counts stay hidden.
 - Audio drops sit on a doodle wall: monoline drawings (one colour, one thin line weight, no fills, only the lines that make the object) packed edge to edge, faint so they never shout, in the drop's own two colours, with the sign-up page's coral splashes over them, warming with the voice. Explicit doodles (penis, vulva, condom, sex toys and the like) appear on drops marked mature and, on the website, on every audio drop for signed-in viewers who confirmed they're 18+; guests see them on mature drops, and crawlers and the store app never get them; everywhere else the wall uses the non-explicit set.
 - Never use images of real people who didn't consent, minors or anyone who looks young, or explicit nudity in marketing or store assets.
 

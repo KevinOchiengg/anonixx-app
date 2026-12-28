@@ -4,7 +4,7 @@ import { ImageResponse } from "next/og";
 import sharp from "sharp";
 import { wordmark } from "@/components/Wordmark";
 
-// The 1200×630 share card: the site default (/og) and per-drop cards (/og/drop/[id]).
+// The 1200×630 share cards of single drops (/og/drop/[id]). The site's own picture is in siteCard.ts.
 export const OG_SIZE = { width: 1200, height: 630 };
 
 export const BLUR = { media: 18, text: 30 } as const;

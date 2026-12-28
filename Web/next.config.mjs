@@ -14,6 +14,7 @@ const nextConfig = {
   // Admin pages merged into others; old links (alerts, bookmarks) still land.
   async redirects() {
     return [
+      { source: "/og", destination: "/share-2026-12.jpg", permanent: false },   // older shares; same file as lib/siteCard.ts
       { source: "/admin/kanban", destination: "/admin/refunds?tab=board", permanent: false },
       { source: "/admin/deception-reports", destination: "/admin/moderation?tab=deception", permanent: false },
       { source: "/admin/health", destination: "/admin/alerts?tab=health", permanent: false },

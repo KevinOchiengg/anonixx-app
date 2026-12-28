@@ -4,6 +4,7 @@ import { SITE_URL } from "@/lib/api";
 import ExpText from "@/components/ExpText";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
+import { SITE_CARD } from "@/lib/siteCard";
 
 const DESCRIPTION =
   "Anonixx is the anonymous confession app. Say what you can't say out loud, stay hidden, and link up only if you both want to. 18+.";
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
     title: "Anonixx: the anonymous confession app",
     description: DESCRIPTION,
     url: `${SITE_URL}/join`,
-    images: [{ url: "/og", width: 1200, height: 630 }],
+    images: [SITE_CARD],
   },
 };
 

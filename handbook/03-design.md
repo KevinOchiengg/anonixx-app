@@ -56,3 +56,7 @@ Keep screenshots and mockups in [`images/`](images/), named `feature-what.png` (
 | --- | --- |
 | Picture poll mockups (before and after voting, text poll) | https://claude.ai/artifact/6XHqvS9MPoj2D1RTgMzAv5 |
 | Audio drop doodle wall mockups | https://claude.ai/artifact/Uog3BiUDmUWP59cZ1a94UY |
+| The Anonixx phone, for app pictures (open in a browser) | [`images/phone.html`](images/phone.html) |
+| Banner and advert with the phone | [`images/phone-banner.jpg`](images/phone-banner.jpg), [`images/phone-advert.jpg`](images/phone-advert.jpg) |
+
+**The Anonixx phone:** deep coral metal body (`#d9462f` to `#94281a`), a bright coral line (`#ff7a63`) around the screen, the keyhole as the camera. Real screens, words written by us, no counts. Zoom in so the confession can be read on a small phone. Store pictures need screens taken from the app, not the website.

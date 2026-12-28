@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import LivesPage, { LiveTile } from "@/components/lives/LivesPage";
 import { fetchLiveNow, SITE_URL } from "@/lib/api";
+import { SITE_CARD } from "@/lib/siteCard";
 
 const TITLE = "Live Conversations: Anonymous Lives";
 const DESCRIPTION =
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/lives" },
-  openGraph: { title: TITLE, description: DESCRIPTION, url: `${SITE_URL}/lives`, images: [{ url: "/og", width: 1200, height: 630 }] },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: `${SITE_URL}/lives`, images: [SITE_CARD] },
 };
 
 async function Intro() {
