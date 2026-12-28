@@ -34,7 +34,7 @@ MAX_VOICE_SECONDS = 60
 MAX_CLEAN_SECONDS = 60     # the moving look costs the server about twice as much a second
 FPS = 20
 TIMEOUT = 480
-VERSIONS = {"clean": 7, "home": 1, "post": 4}   # raise one when its look changes, so its files are made again
+VERSIONS = {"clean": 8, "home": 1, "post": 4}   # raise one when its look changes, so its files are made again
 
 # The home screen: the area the media fills, where the title ends, its width, headline and body sizes, the reading area
 LEFT = 52
