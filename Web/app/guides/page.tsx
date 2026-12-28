@@ -4,6 +4,7 @@ import { SITE_URL } from "@/lib/api";
 import { GUIDE_GROUPS, publishedGuides, readMinutes } from "@/lib/guides";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
+import { SITE_CARD } from "@/lib/siteCard";
 
 const TITLE = "Guides: Confessions, Connections and Meeting People";
 const DESCRIPTION = "Short, honest guides to confessing anonymously, meeting people online and keeping it safe.";
@@ -14,7 +15,7 @@ export function generateMetadata(): Metadata {
     description: DESCRIPTION,
     alternates: { canonical: "/guides" },
     ...(publishedGuides().length ? {} : { robots: { index: false, follow: true } }),
-    openGraph: { title: TITLE, description: DESCRIPTION, url: `${SITE_URL}/guides` },
+    openGraph: { title: TITLE, description: DESCRIPTION, url: `${SITE_URL}/guides`, images: [SITE_CARD] },
   };
 }
 

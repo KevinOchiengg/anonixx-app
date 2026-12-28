@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { fetchPublicTopic, SITE_URL, teaser } from "@/lib/api";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
+import { SITE_CARD } from "@/lib/siteCard";
 
 export const revalidate = 3600;
 // None at build time; each is built on its first visit, then cached (without this, every visit renders).
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     description,
     alternates: { canonical: `${SITE_URL}/topics/${topic}` },
     ...(page.posts.length < 3 ? { robots: { index: false, follow: true } } : {}),
-    openGraph: { title, description, url: `${SITE_URL}/topics/${topic}` },
+    openGraph: { title, description, url: `${SITE_URL}/topics/${topic}`, images: [SITE_CARD] },
   };
 }
 
