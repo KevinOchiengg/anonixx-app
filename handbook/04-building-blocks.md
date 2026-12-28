@@ -22,7 +22,7 @@ Think of Anonixx as a shop: the website and app are the shop windows, the API is
 | Socket.IO | Live chat and updates |
 | Expo push / Web push (VAPID) | Push alerts |
 | Stripe, Google Play, M-Pesa | Payments |
-| Facebook, Instagram, X, TikTok | Social auto-publishing of drops (TikTok is off) |
+| Facebook, Instagram, X, TikTok | Social auto-publishing of drops (TikTok is off). Facebook and Instagram share one key, from the system user "Anonixx Poster" in Meta Business settings |
 | Telegram bot | Posts a drop to our channel when the super admin taps it (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHANNEL`) |
 | EAS | Builds the Android APK |
 

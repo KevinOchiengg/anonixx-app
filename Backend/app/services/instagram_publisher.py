@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 
 from app.config import settings
+from app.services import meta_token
 from app.services.caption_engine import build_caption
 from app.services.social_post import CHECK_DELAYS, OnSend, PublishUnconfirmed, send_once
 
@@ -32,7 +33,7 @@ class InstagramPublisher:
     # ── Auth helpers ─────────────────────────────────────────────
     @property
     def _token(self) -> str:
-        return settings.FACEBOOK_PAGE_ACCESS_TOKEN   # IG uses same token as FB
+        return meta_token.current()   # the same key as Facebook
 
     @property
     def _ig_id(self) -> str:
@@ -68,6 +69,7 @@ class InstagramPublisher:
     ) -> dict:
         """Post an image drop as an Instagram photo."""
         self._require_configured()
+        await meta_token.prepare()
 
         creation_id = await self._create_image_container(image_url, confession)
         return await self._publish_container(creation_id, on_send)
@@ -81,6 +83,7 @@ class InstagramPublisher:
     ) -> dict:
         """Post a video as a Reel, once processing finishes."""
         self._require_configured()
+        await meta_token.prepare()
 
         creation_id = await self._create_video_container(video_url, confession)
         await self._wait_for_video_ready(creation_id)
@@ -243,6 +246,7 @@ class InstagramPublisher:
         if not self.is_configured():
             return None
         try:
+            await meta_token.prepare()
             async with httpx.AsyncClient(timeout=self._timeout) as client:
                 res = await client.get(
                     f"{GRAPH_API_BASE}/{self._ig_id}/content_publishing_limit",

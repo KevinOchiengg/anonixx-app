@@ -11,6 +11,7 @@ from bson import ObjectId
 
 from app.config import settings
 from app.services import facebook_publisher as fb_module
+from app.services import meta_token
 from app.services import instagram_publisher as ig_module
 from app.services.caption_engine import build_caption
 from app.services.social_links import drop_link
@@ -311,6 +312,7 @@ def meta(monkeypatch):
     monkeypatch.setattr(settings, "FACEBOOK_PAGE_ID", "page")
     monkeypatch.setattr(settings, "FACEBOOK_PAGE_ACCESS_TOKEN", "token")
     monkeypatch.setattr(settings, "INSTAGRAM_ACCOUNT_ID", "ig")
+    monkeypatch.setattr(meta_token, "_page_keys", {"token": "token"})   # already the Page's own key
     monkeypatch.setattr(fb_module, "CHECK_DELAYS", (0,))
     monkeypatch.setattr(ig_module, "CHECK_DELAYS", (0,))
     real = httpx.AsyncClient
@@ -393,3 +395,38 @@ def test_instagram_checks_the_container_after_a_lost_reply(meta, status, live):
         with pytest.raises(PublishUnconfirmed):
             asyncio.run(post)
     assert len(publishes) == 1
+
+
+# ── The system user's key ────────────────────────────────────────
+
+def test_the_system_users_key_is_swapped_for_the_pages_once(meta, monkeypatch):
+    monkeypatch.setattr(meta_token, "_page_keys", {})
+    asked, used = [], []
+
+    def handler(request):
+        key = request.url.params["access_token"]
+        if request.method == "GET" and request.url.path.endswith("/page"):
+            asked.append(key)
+            return httpx.Response(200, json={"access_token": "page-key", "id": "page"})
+        used.append(key)
+        return httpx.Response(200, json={"id": "1"})
+
+    meta(handler)
+    for _ in range(2):
+        asyncio.run(fb_module.facebook_publisher.post_text("hello"))
+    asyncio.run(ig_module.instagram_publisher.post_image("https://example.com/a.jpg", "hello"))
+    assert asked == ["token"] and set(used) == {"page-key"}
+
+
+def test_a_refused_key_posts_nothing_and_never_shows_the_key(meta, monkeypatch):
+    monkeypatch.setattr(meta_token, "_page_keys", {})
+    sent = []
+
+    def handler(request):
+        sent.append(request.method)
+        return httpx.Response(400, json={"error": {"code": 190, "message": "session invalid"}})
+
+    meta(handler)
+    with pytest.raises(RuntimeError, match="190") as error:
+        asyncio.run(fb_module.facebook_publisher.post_text("hello"))
+    assert sent == ["GET"] and "token" not in str(error.value)

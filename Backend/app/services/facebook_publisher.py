@@ -1,5 +1,5 @@
 """Posts drops to the Anonixx Facebook Page (Graph API v27.0): text, image or video.
-Needs FACEBOOK_PAGE_ID and a long-lived FACEBOOK_PAGE_ACCESS_TOKEN."""
+Needs FACEBOOK_PAGE_ID and FACEBOOK_PAGE_ACCESS_TOKEN (see meta_token.py)."""
 
 import asyncio
 import logging
@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 
 from app.config import settings
+from app.services import meta_token
 from app.services.caption_engine import build_caption
 from app.services.social_post import CHECK_DELAYS, OnSend, PublishUnconfirmed, send_once
 
@@ -26,7 +27,7 @@ class FacebookPublisher:
     # ── Auth helpers ─────────────────────────────────────────────
     @property
     def _token(self) -> str:
-        return settings.FACEBOOK_PAGE_ACCESS_TOKEN
+        return meta_token.current()
 
     @property
     def _page_id(self) -> str:
@@ -63,6 +64,7 @@ class FacebookPublisher:
 
     async def _post(self, edge: str, body: dict, caption: str, context: str, on_send: OnSend) -> dict:
         self._require_configured()
+        await meta_token.prepare()
         since = datetime.now(timezone.utc) - CLOCK_SKEW
         async with httpx.AsyncClient(timeout=self._timeout) as client:
             try:
