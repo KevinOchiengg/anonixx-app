@@ -1,6 +1,8 @@
-"""The coral frame every shared drop wears: a wall of our doodles with a window, and the ending, where the wall closes
+"""The frame every shared drop wears: a thin coral border on night, and the ending, where a wall of our doodles closes
 into the keyhole of our padlock "a". Sizes are for 720x1280."""
 import os
+import tempfile
+import threading
 from functools import lru_cache
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
@@ -10,13 +12,13 @@ from app.services.social_text import SERIF, load_font
 
 W, H = 720, 1280
 CORAL, NIGHT = (255, 99, 74), (11, 15, 24)
-WINDOW = (40, 150, 680, 1250)          # the media shows here; X trims about 27 px off each side
-RADIUS = 46
-TAG = (270, 122, 180, 56)              # the logo's tag: x, y, width, height
+WINDOW = (34, 104, 686, 1252)          # the media shows here; X trims about 28 px off each side
+RADIUS, LINE = 40, 4
+TAG = (270, 76, 180, 56)               # the logo's tag: x, y, width, height
 ICON = (250, 425, 220)                 # the closing "a": x, y, size
 ICON_HOLE = (ICON[0] + 0.47 * ICON[2], ICON[1] + 0.449 * ICON[2], 0.065 * ICON[2])
-FPS = 30
-MOVE_FRAMES = 18
+CARD = (190, 675, 530, 803)            # the box with our name and motto
+LAND_FRAME, CLOSING_FRAMES = 29, 40    # at 30 a second: when the keyhole lands, and when the card is complete
 
 
 @lru_cache(maxsize=1)
@@ -34,7 +36,7 @@ def wall(width: int, height: int) -> Image.Image:
 def _mask(size: tuple[int, int], draw_on, fine: int = 2) -> Image.Image:
     mask = Image.new("L", (size[0] * fine, size[1] * fine), 0)
     draw_on(ImageDraw.Draw(mask), fine)
-    return mask.resize(size, Image.LANCZOS)
+    return mask.reduce(fine)
 
 
 def _rounded(size: tuple[int, int], box: tuple[float, ...], radius: float) -> Image.Image:
@@ -74,37 +76,83 @@ def _tag(img: Image.Image, scale: float, down: float = 0) -> None:
 
 
 def frame(height: int = H, bottom: float = WINDOW[3], scale: float = 1, top: float = WINDOW[1]) -> Image.Image:
-    """The coral frame with its see-through window and the logo."""
+    """The night edge, the thin coral border around a see-through window, and the logo."""
     size = (round(W * scale), round(height * scale))
     box = [v * scale for v in (WINDOW[0], top, WINDOW[2], bottom)]
-    out = _cut(wall(*size), _rounded(size, box, RADIUS * scale), 9 * scale)
+    line = LINE * scale
+    window = _rounded(size, box, RADIUS * scale)
+    inside = _rounded(size, (box[0] + line, box[1] + line, box[2] - line, box[3] - line), RADIUS * scale - line)
+    out = Image.new("RGBA", size, NIGHT + (255,))
+    out.putalpha(ImageChops.invert(window))
+    out.paste(CORAL + (255,), mask=ImageChops.subtract(window, inside))
     _tag(out, scale, top - WINDOW[1])
     return out
 
 
-# ── The end: the keyhole closes into the "a" ─────────────────────
-def closing(work: str) -> str:
-    """Numbered pictures of the wall closing in until only the keyhole of the "a" is left."""
-    moving, back = os.path.join(work, "out%02d.png"), wall(W, H)
-    x1, y1, r1 = ICON_HOLE
-    x0, y0, r0 = W / 2, H / 2 - 60, 900
-    for i in range(MOVE_FRAMES):
-        part = 1 - (1 - (i + 1) / MOVE_FRAMES) ** 2.2
-        r = r0 * (r1 / r0) ** part
-        near = (r0 - r) / (r0 - r1)
-        hole = _keyhole((W, H), x0 + (x1 - x0) * near, y0 + (y1 - y0) * near, r)
-        _cut(back, hole, 12).save(moving % i, compress_level=1)
-    return moving
+# ── The end: the keyhole closes and turns out to be the one in the "a" ──
+def _part(now: float, start: float, length: float) -> float:
+    return min(1.0, max(0.0, (now - start) / length))
 
 
-def end_card(motto: str) -> Image.Image:
-    """The wall with our icon, logo and motto."""
-    img = wall(W, H).convert("RGBA")
-    x, y, size = ICON
-    icon = art("icon", size)
-    img.paste(icon, (x, y), _rounded((size, size), (0, 0, size, size), size * 0.24))
-    img.paste(NIGHT + (255,), mask=_rounded((W, H), (190, 675, 530, 803), 36))
+def _faded(img: Image.Image, strength: float) -> Image.Image:
+    out = img.copy()
+    out.putalpha(img.getchannel("A").point(lambda v: round(v * strength)))
+    return out
+
+
+def _card(motto: str) -> tuple[Image.Image, Image.Image]:
+    """The box with our name, and the motto that follows it."""
+    name, words = Image.new("RGBA", (W, H), NIGHT + (0,)), Image.new("RGBA", (W, H), (255, 255, 255, 0))
+    name.paste(NIGHT + (255,), mask=_rounded((W, H), CARD, 36))
     logo = art("logo", 190)
-    img.alpha_composite(logo, ((W - logo.width) // 2, 688))
-    ImageDraw.Draw(img).text((W / 2, 747), motto, font=load_font(SERIF, 30), fill=(255, 255, 255), anchor="ma")
-    return img
+    name.alpha_composite(logo, ((W - logo.width) // 2, CARD[1] + 13))
+    ImageDraw.Draw(words).text((W / 2, CARD[1] + 72), motto, font=load_font(SERIF, 30), fill=(255, 255, 255), anchor="ma")
+    return name, words
+
+
+def draw_closing(work: str, motto: str) -> str:
+    """Numbered pictures of the coral wall closing over the window. The icon hangs on the keyhole, so they shrink and
+    land together; the last picture is the closing card."""
+    pictures = os.path.join(work, "end%02d.png")
+    back, icon = wall(W, H), art("icon", ICON[2] * 2).convert("RGB")
+    outside = ImageChops.invert(_rounded((W, H), WINDOW, RADIUS))
+    pieces = tuple(zip(_card(motto), (26, 31)))      # each with the frame it starts on
+    (x, y, size), (x1, y1, r1), (x0, y0, r0) = ICON, ICON_HOLE, (W / 2, H / 2, 720)
+    for i in range(CLOSING_FRAMES):
+        moved = 1 - (1 - min(1, (i + 1) / LAND_FRAME) ** 1.5) ** 1.5
+        r = r0 * (r1 / r0) ** moved
+        near = (r0 - r) / (r0 - r1)
+        hole_x, hole_y = x0 + (x1 - x0) * near, y0 + (y1 - y0) * near
+        img = back.convert("RGBA")
+        shown = _part(i, LAND_FRAME - 8, 8)
+        if shown:
+            zoom = r / r1
+            side = round(size * zoom)
+            strength = shown * shown * (3 - 2 * shown)
+            mask = _rounded((side, side), (0, 0, side, side), side * 0.24).point(lambda v: round(v * strength))
+            img.paste(icon.resize((side, side), Image.LANCZOS), (round(hole_x - (x1 - x) * zoom), round(hole_y - (y1 - y) * zoom)), mask)
+        for piece, start in pieces:
+            risen = 1 - (1 - _part(i, start, 7)) ** 3
+            if risen:
+                img.alpha_composite(_faded(piece, risen), (0, round(6 * (1 - risen))))
+        img = _cut(img.convert("RGB"), _keyhole((W, H), hole_x, hole_y, r), 12)
+        img.paste(NIGHT + (255,), mask=outside)
+        gone = _part(i, LAND_FRAME - 5, 7)
+        if gone < 1:
+            tagged = img.copy()
+            _tag(tagged, 1)
+            img = Image.blend(tagged, img, gone)
+        img.save(pictures % i, compress_level=1)
+    return pictures
+
+
+_drawing = threading.Lock()
+_drawn: dict[str, str] = {}
+
+
+def closing(motto: str) -> str:
+    """The ending is the same for every drop, so it is drawn once and kept while the server runs."""
+    with _drawing:
+        if motto not in _drawn or not os.path.exists(_drawn[motto] % (CLOSING_FRAMES - 1)):
+            _drawn[motto] = draw_closing(tempfile.mkdtemp(prefix="social-ending-"), motto)
+        return _drawn[motto]

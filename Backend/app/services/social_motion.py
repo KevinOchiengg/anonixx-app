@@ -1,5 +1,5 @@
-"""The look every shared drop gets: it plays in the coral frame (social_frame.py), which closes at the end into
-the keyhole of our "a". Pillow draws each piece once and ffmpeg moves them.
+"""The look every shared drop gets: it plays in the thin coral border (social_frame.py), and at the end a coral
+wall closes into the keyhole of our "a". Pillow draws each piece once and ffmpeg moves them.
 Sizes are for 720x1280; the words stay clear of the other apps' buttons (right) and caption (bottom)."""
 import os
 import re
@@ -23,9 +23,9 @@ STORY_TOP, STORY_BOTTOM = 276, 930   # below the logo, above the other app's nam
 BOTTOM, LABEL_GAP = 900, 56
 HOOKS = ((62, 2), (54, 3), (46, 4))  # size, most lines
 VOICE_HOOKS = ((62, 2), (54, 2), (46, 3))   # shorter, so the wave keeps its size
-FADE, MOVE = 0.4, frame.MOVE_FRAMES / FPS
-CARD_IN = 0.25                       # how fast the closing card appears once the keyhole has closed
-END_SECONDS = MOVE + 2.2
+FADE = 0.4
+END_SECONDS = 3.3
+CLICK_AT = frame.LAND_FRAME / FPS - 0.03   # the lock clicks as the keyhole lands
 
 _SENTENCE = re.compile(r"(?<=[.!?…])\s+")
 
@@ -182,12 +182,11 @@ class _Stage:
         self.scene.layers.append(Layer(pictures, 0, "0", start=at, run=True, **timing))
 
     def finish(self, ends: float) -> Scene:
-        """The frame over everything, then the closing card."""
+        """The frame over everything, then the ending."""
         self.scene.end_at = ends
-        self.add(Image.new("RGBA", (W, H), NIGHT + (255,)), 0, 0, start=ends, fade=MOVE * 0.7)   # nothing shows in the closing keyhole
+        self.add(Image.new("RGBA", (W, H), NIGHT + (255,)), 0, 0, start=ends, fade=0.75)   # nothing shows in the closing keyhole
         self.add(frame.frame(), 0, 0)
-        self.run(frame.closing(self.work), ends)
-        self.add(frame.end_card(MOTTO), 0, 0, start=ends + MOVE - 0.05, fade=CARD_IN)
+        self.run(frame.closing(MOTTO), ends)
         return self.scene
 
 

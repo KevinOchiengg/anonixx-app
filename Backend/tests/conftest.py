@@ -17,4 +17,4 @@ def no_real_storage(monkeypatch):
 def plain_keyhole(monkeypatch):
     """Layout tests don't need the keyhole drawn: test_social_frame.py checks those pictures."""
     from app.services import social_frame
-    monkeypatch.setattr(social_frame, "closing", lambda work: "out%02d.png")
+    monkeypatch.setattr(social_frame, "closing", lambda motto: "end%02d.png")

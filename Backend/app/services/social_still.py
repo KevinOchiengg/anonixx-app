@@ -1,4 +1,4 @@
-"""Still pictures in the shared look: a photo in the coral frame, and the square card of a drop's words.
+"""Still pictures in the shared look: a photo in the coral border, and the square card of a drop's words.
 The card has no ending, so the motto sits on it. Sizes are for a 720-wide picture, drawn at SCALE."""
 from dataclasses import dataclass
 from typing import Optional
@@ -21,7 +21,7 @@ class Shape:
 
 
 # "clean" fills a phone screen; "post" is 4:5, the tallest photo Instagram takes.
-SHAPES = {"clean": Shape(1280, 150, 1250), "post": Shape(900, 104, 868), "card": Shape(720, 98, 686, 662)}
+SHAPES = {"clean": Shape(1280, 104, 1252), "post": Shape(900, 62, 866), "card": Shape(720, 62, 686, 662)}
 
 
 def pixels(look: str) -> tuple[int, int]:
@@ -59,7 +59,7 @@ def _tall(font: str, size: float, lines: int) -> float:
 
 
 def photo_frame(look: str, out: str) -> None:
-    """The coral frame as a see-through picture to lay over a photo. Nothing else covers the photo."""
+    """The coral border as a see-through picture to lay over a photo. Nothing else covers the photo."""
     _Sheet(SHAPES[look]).framed().save(out, compress_level=1)
 
 

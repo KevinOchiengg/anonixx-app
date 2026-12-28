@@ -34,13 +34,13 @@ MAX_VOICE_SECONDS = 60
 MAX_CLEAN_SECONDS = 60     # the moving look costs the server about twice as much a second
 FPS = 20
 TIMEOUT = 480
-VERSIONS = {"clean": 6, "home": 1, "post": 3}   # raise one when its look changes, so its files are made again
+VERSIONS = {"clean": 7, "home": 1, "post": 4}   # raise one when its look changes, so its files are made again
 
 # The home screen: the area the media fills, where the title ends, its width, headline and body sizes, the reading area
 LEFT = 52
 HEIGHTS = {"clean": 1920, "home": 1920, "post": 1350}
 # Where the media shows: left, top, right, bottom
-AREA = {"clean": (60, 225, 1020, 1875), "home": (0, 168, 1080, 1723), "post": (60, 156, 1020, 1302)}
+AREA = {"clean": (51, 156, 1029, 1878), "home": (0, 168, 1080, 1723), "post": (51, 93, 1029, 1299)}
 TALL = {"clean": 1.4, "home": 1.2, "post": 1.0}   # media at least this tall fills its area
 TITLE_END, TITLE_WIDTH, HEAD, BODY, READ_AREA = 1516, 800, 84, 50, (250, 1490)
 TEXT_SIZES = (76, 66, 58)
@@ -243,8 +243,8 @@ async def _photo(src: str, look: Look, frame: str, out: str) -> bool:
 
 
 # ── The clean look ───────────────────────────────────────────────
-async def _probe(src: str) -> tuple[float, float, bool]:
-    """(seconds, frames a second, has sound); seconds is 0 when it can't be read."""
+async def _probe(src: str) -> tuple[float, float, int]:
+    """(seconds, frames a second, sound: 0 none, 1 mono, 2 stereo or more); seconds is 0 when it can't be read."""
     proc = await asyncio.create_subprocess_exec(
         _ffmpeg(), "-hide_banner", "-nostdin", "-i", src, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
     )
@@ -252,12 +252,12 @@ async def _probe(src: str) -> tuple[float, float, bool]:
         _, err = await asyncio.wait_for(proc.communicate(), 60)
     except asyncio.TimeoutError:
         proc.kill()
-        return 0.0, 0.0, False
+        return 0.0, 0.0, 0
     info = err.decode("utf-8", "ignore")
     length = re.search(r"Duration: (\d+):(\d+):([\d.]+)", info)
     fps = re.search(r"Video:.*?([\d.]+) fps", info)
     seconds = int(length[1]) * 3600 + int(length[2]) * 60 + float(length[3]) if length else 0.0
-    return seconds, float(fps[1]) if fps else 0.0, "Audio:" in info
+    return seconds, float(fps[1]) if fps else 0.0, (1 if re.search(r"Audio:.*\bmono\b", info) else 2) if "Audio:" in info else 0
 
 
 def _pictures(paths: list[str]) -> list[str]:
@@ -267,20 +267,29 @@ def _pictures(paths: list[str]) -> list[str]:
 async def _clean_text(drop: dict, work: str, out: str) -> bool:
     scene = await asyncio.to_thread(motion.story_scene, drop.get("confession") or "", work)
     glows = await asyncio.to_thread(motion.save_glows, work)
-    # A silent track, because some apps refuse a video without sound.
     return await _run([
-        *_pictures(glows), *motion.inputs(scene), "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
-        "-filter_complex", motion.night_graph(0, scene.seconds) + motion.layers_graph(scene, len(glows)),
-        "-map", "[v]", "-map", f"{len(glows) + len(scene.layers)}:a", "-t", f"{scene.seconds:.2f}",
+        *_pictures(glows), *motion.inputs(scene), *_CLICK,
+        "-filter_complex", motion.night_graph(0, scene.seconds) + motion.layers_graph(scene, len(glows))
+        + _sound(0, 0, len(glows) + len(scene.layers), scene.end_at),
+        "-map", "[v]", "-map", "[a]", "-t", f"{scene.seconds:.2f}",
         *_H264, "-preset", "veryfast", "-crf", "21", *_AAC, out,
     ])
 
 
 _HELD = f"tpad=stop_mode=clone:stop_duration={motion.END_SECONDS},format=yuv420p[base];"
+_CLICK = ["-i", str(ASSETS / "social" / "click.wav")]
+_STEREO = "aformat=sample_rates=44100:channel_layouts=stereo"
+_DOUBLED = "aresample=44100,pan=stereo|c0=c0|c1=c0"   # mono at full volume; aformat would make it quieter
 
 
-def _fade_out(audio: int, length: float) -> str:
-    return f";[{audio}:a:0]afade=t=out:st={max(0, length - 0.4):.2f}:d=0.4,apad[a]"
+def _sound(own: int, channels: int, click: int, length: float) -> str:
+    """The drop's own sound (input own) fading out, or silence because some apps refuse a video without sound, then
+    the lock's click (input click).  -> [a]"""
+    before = "anullsrc=r=44100:cl=stereo"
+    if channels:
+        before = f"[{own}:a:0]{_DOUBLED if channels == 1 else _STEREO},afade=t=out:st={max(0, length - 0.4):.2f}:d=0.4,apad"
+    return (f";{before}[own];[{click}:a]{_DOUBLED},adelay={round((length + motion.CLICK_AT) * 1000)}:all=1[click];"
+            "[own][click]amix=inputs=2:duration=first:normalize=0[a]")
 
 
 async def _clean_media(drop: dict, src: str, work: str, out: str) -> bool:
@@ -293,8 +302,8 @@ async def _clean_media(drop: dict, src: str, work: str, out: str) -> bool:
     rate = min(fps, motion.FPS) if fps >= 10 else motion.FPS
     base = f"[0:v]{_fit('clean', 720)},fps={rate:g},{_HELD}"
     return await _run([
-        "-threads", "2", "-t", f"{length:.2f}", "-i", src, *motion.inputs(scene),
-        "-filter_complex", base + motion.layers_graph(scene, 1) + (_fade_out(0, length) if sound else ";anullsrc=r=44100:cl=stereo[a]"),
+        "-threads", "2", "-t", f"{length:.2f}", "-i", src, *motion.inputs(scene), *_CLICK,
+        "-filter_complex", base + motion.layers_graph(scene, 1) + _sound(0, sound, 1 + len(scene.layers), length),
         "-map", "[v]", "-map", "[a]", "-t", f"{scene.seconds:.2f}", *_H264, "-preset", "veryfast", "-crf", "24", *_AAC, out,
     ])
 
@@ -316,8 +325,8 @@ async def _clean_voice(drop: dict, src: str, work: str, out: str) -> bool:
     return await _run([
         "-threads", "1", "-loop", "1", "-framerate", str(FPS), "-t", f"{length:.2f}", "-i", wall, "-t", f"{length:.2f}", "-i", src,
         "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{width}x{height + voice_look.TIME_H}", "-framerate", str(FPS), "-i", "pipe:0",
-        *motion.inputs(scene),
-        "-filter_complex", f"[0:v][2:v]overlay=x={(motion.W - width) // 2}:y={y},{_HELD}" + motion.layers_graph(scene, 3) + _fade_out(1, length),
+        *motion.inputs(scene), *_CLICK,
+        "-filter_complex", f"[0:v][2:v]overlay=x={(motion.W - width) // 2}:y={y},{_HELD}" + motion.layers_graph(scene, 3) + _sound(1, sound, 3 + len(scene.layers), length),
         "-map", "[v]", "-map", "[a]", "-t", f"{scene.seconds:.2f}", *_H264, "-preset", "veryfast", "-crf", "23", *_AAC, out,
     ], voice_look.wave_frames(envelope, length, whole, FPS, height))
 
