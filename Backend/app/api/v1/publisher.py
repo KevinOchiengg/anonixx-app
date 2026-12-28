@@ -312,7 +312,7 @@ async def social_file_status(drop_id: str, look: social_file.Look, db=Depends(ge
     return _file_out(await _drop_for_pages(db, drop_id), look)
 
 
-# ── "I posted it": other apps never tell us, so the admin does ────
+# ── "Mark as posted": other apps never tell us, so the admin does ────
 HAND_APPS = ("tiktok", "x", "telegram", "clapper")
 
 

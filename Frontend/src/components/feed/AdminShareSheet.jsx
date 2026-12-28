@@ -35,14 +35,6 @@ const POLL_MS = 3000;
 const GIVE_UP_MS = 10 * 60000;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** What's left to do inside the other app. */
-function stepsFor(app, photo, copied) {
-  const paste = copied ? 'Press and hold the caption box, then Paste.' : 'Add your caption.';
-  if (app === 'telegram') return ['Pick your channel.', copied ? 'Check the caption is there. If not, paste it.' : 'Add your caption.', 'Send it.'];
-  if (app === 'tiktok') return [photo ? 'Choose to post it, not Message.' : 'Tap Video, not Message.', 'Tap Next until you see the caption box.', paste, 'Tap Post.'];
-  return [copied ? 'Check the caption is there. If not, paste it.' : 'Add your caption.', 'Tap Post.'];
-}
-
 function Tile({ label, tile, posted, onPress, children }) {
   return (
     <TouchableOpacity style={s.app} onPress={onPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={posted ? `${label}, posted` : label}>
@@ -71,7 +63,7 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }) {
   const [tries, setTries] = useState(0);
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(null);
-  const [finish, setFinish] = useState(null);
+  const [handed, setHanded] = useState(false);
   const [marking, setMarking] = useState(false);
   const counted = useRef(false);
   const live = useRef(true);
@@ -149,7 +141,6 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }) {
       const { ok, data } = await apiFetch(`/publisher/drops/${post.id}/posted`, { method: 'POST', body: { app, posted: on } });
       if (!ok) throw new Error();
       onPosted(data.posted);
-      if (on) onBack();
     } catch {
       if (live.current) setError("Couldn't save that. Try again.");
     } finally {
@@ -161,13 +152,13 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }) {
     if (toChannel) { postToChannel(); return; }
     setError('');
     const text = app === 'x' ? handCaption(caption, made.x_link, 280) : handCaption(caption, 'anonixx.com');
-    const copied = await Clipboard.setStringAsync(text).then(() => true, () => false);
+    await Clipboard.setStringAsync(text).catch(() => {});
     try {
       // The share menu takes one file at a time.
       for (const uri of files) await Sharing.shareAsync(uri, { mimeType: photo ? 'image/jpeg' : 'video/mp4', dialogTitle: `Share to ${name}` });
       if (!counted.current) onShared();
       counted.current = true;
-      setFinish({ copied });
+      setHanded(true);
     } catch {
       setError(`Couldn't open ${name}. Try again.`);
     }
@@ -183,29 +174,6 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }) {
           <TouchableOpacity style={[s.btn, s.ghost, s.wide]} onPress={() => Linking.openURL(done.url)}><Text style={s.btnText}>View post</Text></TouchableOpacity>
         ) : null}
         <TouchableOpacity style={[s.btn, s.wide]} onPress={onBack}><Text style={s.btnText}>Share somewhere else</Text></TouchableOpacity>
-      </View>
-    );
-  }
-
-  if (finish) {
-    return (
-      <View style={s.finish}>
-        <View style={[s.appTile, APPS[app].tile && { backgroundColor: APPS[app].tile }]}>{APPS[app].icon}</View>
-        <Text style={s.finishTitle}>Finish in {name}</Text>
-        <Text style={s.finishNote}>It isn't posted yet.</Text>
-        <View style={s.steps}>
-          {stepsFor(app, photo, finish.copied).map((step, i) => (
-            <View key={step} style={s.step}>
-              <View style={s.stepNo}><Text style={s.stepNoText}>{i + 1}</Text></View>
-              <Text style={s.stepText}>{step}</Text>
-            </View>
-          ))}
-        </View>
-        {error ? <Text style={s.err}>{error}</Text> : null}
-        <TouchableOpacity style={[s.btn, s.wide, marking && { opacity: 0.45 }]} disabled={marking} onPress={() => mark(true)}>
-          <Text style={s.btnText}>{marking ? 'Saving…' : 'I posted it'}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[s.btn, s.ghost, s.wide]} onPress={send}><Text style={s.btnText}>Open {name} again</Text></TouchableOpacity>
       </View>
     );
   }
@@ -245,9 +213,15 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }) {
           {retry ? 'Try again' : !ready ? `Making your ${what}…` : sending ? 'Posting…' : toChannel ? 'Post to our channel' : `Open ${name}`}
         </Text>
       </TouchableOpacity>
-      <Text style={s.prepNote}>
-        {error ? '' : !ready ? 'The first time can take a few minutes.' : toChannel ? 'Goes straight to the channel.' : `This copies the caption. Pick ${name} in the next menu.`}
-      </Text>
+      {handed && !posted ? (
+        <TouchableOpacity style={s.markRow} onPress={() => mark(true)} disabled={marking} accessibilityRole="button">
+          <Text style={s.mark}>Mark as posted</Text>
+        </TouchableOpacity>
+      ) : (
+        <Text style={s.prepNote}>
+          {error || handed ? '' : !ready ? 'The first time can take a few minutes.' : toChannel ? 'Goes straight to the channel.' : `This copies the caption. Pick ${name} in the next menu.`}
+        </Text>
+      )}
     </View>
   );
 }
@@ -512,14 +486,6 @@ const s = StyleSheet.create({
   already: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -8, marginBottom: 12 },
   alreadyText: { color: THEME.success, fontSize: 14, fontFamily: 'DMSans-Bold' },
   undo: { color: THEME.textSecondary, fontSize: 14, marginLeft: 6, textDecorationLine: 'underline' },
-  finish: { paddingTop: 8 },
-  finishTitle: { color: THEME.text, fontSize: 24, fontFamily: 'DMSans-Bold', marginTop: 16 },
-  finishNote: { color: THEME.textSecondary, fontSize: 16, marginTop: 4 },
-  steps: { gap: 14, marginTop: 20, marginBottom: 14 },
-  step: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  stepNo: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,99,74,0.14)' },
-  stepNoText: { color: THEME.primary, fontSize: 14, fontFamily: 'DMSans-Bold' },
-  stepText: { flex: 1, color: THEME.text, fontSize: 16, lineHeight: 22 },
   prepHead: { flexDirection: 'row', alignItems: 'center', minHeight: 44, marginBottom: 14, paddingRight: 48 },
   back: { width: 44, height: 44, marginLeft: -12, alignItems: 'center', justifyContent: 'center' },
   prepTitle: { color: THEME.text, fontSize: 20, fontFamily: 'DMSans-Bold' },
@@ -529,6 +495,8 @@ const s = StyleSheet.create({
     backgroundColor: THEME.surfaceAlt, borderWidth: 1, borderColor: THEME.border,
   },
   prepInput: { height: 197, maxHeight: 197, fontSize: 16 },
+  markRow: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
+  mark: { color: THEME.text, fontSize: 14, fontFamily: 'DMSans-Bold', textDecorationLine: 'underline' },
   prepNote: { color: THEME.textSecondary, fontSize: 14, minHeight: 20, marginTop: 10, textAlign: 'center' },
   wide: { flex: 0, alignSelf: 'stretch', marginTop: 10 },
   done: { alignItems: 'center', paddingTop: 20 },

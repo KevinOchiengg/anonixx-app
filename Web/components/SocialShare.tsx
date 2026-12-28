@@ -33,15 +33,6 @@ function Tile({ label, tile = "", posted, onClick, href, children }: { label: st
     : <button type="button" className="so-app" onClick={onClick}>{inner}</button>;
 }
 
-/** What's left to do inside the other app. */
-function stepsFor(app: App, photo: boolean, saved: boolean, copied: boolean): string[] {
-  const paste = copied ? "Press and hold the caption box, then Paste." : "Add your caption.";
-  if (saved) return [`Upload the saved ${photo ? "photos" : "video"}.`, paste, "Post it."];
-  if (app === "telegram") return ["Pick your channel.", copied ? "Check the caption is there. If not, paste it." : "Add your caption.", "Send it."];
-  if (app === "tiktok") return [photo ? "Choose to post it, not Message." : "Tap Video, not Message.", "Tap Next until you see the caption box.", paste, "Tap Post."];
-  return [copied ? "Check the caption is there. If not, paste it." : "Add your caption.", "Tap Post."];
-}
-
 function download(files: File[]) {
   for (const file of files) {
     const a = document.createElement("a");
@@ -66,7 +57,7 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
   const [tries, setTries] = useState(0);
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState<{ title: string; text: string; url?: string } | null>(null);
-  const [finish, setFinish] = useState<{ saved: boolean; copied: boolean } | null>(null);
+  const [handed, setHanded] = useState<"shared" | "saved" | null>(null);
   const [marking, setMarking] = useState(false);
   const counted = useRef(false);
   const live = useRef(true);
@@ -143,7 +134,6 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
     try {
       const r = await api<{ posted: Posted }>(`/publisher/drops/${post.id}/posted`, { method: "POST", body: { app, posted: on } });
       onPosted(r.posted);
-      if (on) onBack();
     } catch {
       if (live.current) setError("Couldn't save that. Try again.");
     } finally {
@@ -151,10 +141,10 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
     }
   }
 
-  function handedOver(saved: boolean, copied: boolean) {
+  function handedOver(how: "shared" | "saved") {
     if (!counted.current) onShared();
     counted.current = true;
-    setFinish({ saved, copied });
+    setHanded(how);
   }
 
   async function send() {
@@ -163,15 +153,15 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
     if (toChannel) { await postToChannel(); return; }
     if (app === "save") { download(files); onShared(); setDone({ title: "Saved.", text: "It's in your downloads." }); return; }
     const text = app === "x" ? handCaption(caption, made.x_link, 280) : handCaption(caption, "anonixx.com");
-    const copied = navigator.clipboard?.writeText(text).then(() => true, () => false) ?? Promise.resolve(false);
+    navigator.clipboard?.writeText(text).catch(() => {});
     if (!navigator.canShare?.({ files })) {
       download(files);
-      handedOver(true, await copied);
+      handedOver("saved");
       return;
     }
     try {
       await navigator.share({ files, text });
-      handedOver(false, await copied);
+      handedOver("shared");
     } catch (e) {
       if ((e as DOMException)?.name !== "AbortError") setError(`Couldn't open ${name}. Try again.`);
     }
@@ -185,20 +175,6 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
         <p>{done.text}</p>
         {done.url ? <a className="btn ghost" href={done.url} target="_blank" rel="noopener noreferrer">View post</a> : null}
         <button type="button" className="btn" onClick={onBack}>Share somewhere else</button>
-      </div>
-    );
-  }
-
-  if (finish) {
-    return (
-      <div className="so-finish">
-        <span className={`so-tile ${APPS[app].tile}`}>{APPS[app].icon}</span>
-        <h2>Finish in {name}</h2>
-        <p>It isn&apos;t posted yet.</p>
-        <ol>{stepsFor(app, photo, finish.saved, finish.copied).map((step) => <li key={step}>{step}</li>)}</ol>
-        {error ? <p className="small err" role="alert">{error}</p> : null}
-        <button type="button" className="btn" onClick={() => mark(true)} disabled={marking}>{marking ? "Saving…" : "I posted it"}</button>
-        <button type="button" className="btn ghost" onClick={send}>{finish.saved ? "Save it again" : `Open ${name} again`}</button>
       </div>
     );
   }
@@ -237,7 +213,9 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
         </button>
       )}
       <p className="so-note" aria-live="polite">
-        {error ? "" : !ready ? "The first time can take a few minutes." : toChannel ? "Goes straight to the channel." : app === "save" ? "" : `This copies the caption. Pick ${name} in the next menu.`}
+        {handed === "saved" ? "Saved to your downloads. " : ""}
+        {handed && !posted ? <button type="button" onClick={() => mark(true)} disabled={marking}>Mark as posted</button>
+          : error || handed ? "" : !ready ? "The first time can take a few minutes." : toChannel ? "Goes straight to the channel." : app === "save" ? "" : `This copies the caption. Pick ${name} in the next menu.`}
       </p>
     </>
   );
