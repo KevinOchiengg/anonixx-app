@@ -577,13 +577,14 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
   }, [step, asking]);
 
   // Touch: the slide follows the finger and snaps instantly on release. Native vertical
-  // panning is off (feedparity.css); a flick or a 15% drag moves one slide.
+  // panning is off (feedparity.css); a flick or a 15% drag moves one slide. In-app browsers (Facebook)
+  // take over touches the page doesn't claim, so vertical drags are claimed, and one taken anyway still moves.
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
     let tracking = false;
     let axis: "" | "x" | "y" = "";
-    let x0 = 0, y0 = 0, top0 = 0, t0 = 0, from = 0;
+    let x0 = 0, y0 = 0, dy = 0, top0 = 0, t0 = 0, from = 0;
     const skip = (t: EventTarget | null) =>
       (t as HTMLElement | null)?.closest?.(".confession:not(.clamp), .cc-copy.open, .sheet, textarea, input, select, audio, .vp-scrub");
     const start = (e: TouchEvent) => {
@@ -592,6 +593,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
       axis = "";
       x0 = e.touches[0].clientX;
       y0 = e.touches[0].clientY;
+      dy = 0;
       top0 = el.scrollTop;
       t0 = performance.now();
       from = Math.round(top0 / el.clientHeight);
@@ -599,7 +601,8 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     const move = (e: TouchEvent) => {
       if (!tracking) return;
       const dx = e.touches[0].clientX - x0;
-      const dy = e.touches[0].clientY - y0;
+      dy = e.touches[0].clientY - y0;
+      if (e.cancelable && axis !== "x" && Math.abs(dy) > Math.abs(dx)) e.preventDefault();
       if (!axis) {
         if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
         axis = Math.abs(dy) >= Math.abs(dx) ? "y" : "x";
@@ -615,20 +618,18 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
       tracking = false;
       if (axis !== "y") return;
       const h = el.clientHeight;
-      const dy = (e.changedTouches[0]?.clientY ?? y0) - y0;
       const v = dy / Math.max(1, performance.now() - t0); // px per ms
       let next = from;
-      if (e.type === "touchend") {
-        if (dy < -h * 0.15 || v < -0.5) next += 1;
-        else if (dy > h * 0.15 || v > 0.5) next -= 1;
-      }
+      const enough = e.type === "touchcancel" ? 0 : h * 0.15;
+      if (dy < -enough || v < -0.5) next += 1;
+      else if (dy > enough || v > 0.5) next -= 1;
       const last = Math.max(0, Math.round(el.scrollHeight / h) - 1);
       el.scrollTo({ top: Math.min(Math.max(0, next), last) * h, behavior: "instant" });
       el.style.scrollSnapType = "";
       el.classList.remove("swiping");
     };
     el.addEventListener("touchstart", start, { passive: true });
-    el.addEventListener("touchmove", move, { passive: true });
+    el.addEventListener("touchmove", move, { passive: false });
     el.addEventListener("touchend", end);
     el.addEventListener("touchcancel", end);
     return () => {
