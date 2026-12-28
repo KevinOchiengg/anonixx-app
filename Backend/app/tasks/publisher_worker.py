@@ -25,7 +25,7 @@ from app.services.instagram_publisher import instagram_publisher, PlatformSkippe
 from app.services.x_publisher         import x_publisher
 from app.services.telegram_publisher  import telegram_publisher
 from app.services.social_post         import UNCONFIRMED, PublishUnconfirmed
-from app.services.social_links        import drop_link, short_link
+from app.services.social_links        import short_link
 from app.utils.content_mode import socials_safe
 
 log = logging.getLogger(__name__)
@@ -278,22 +278,30 @@ class PublisherWorker:
             if made:
                 (meta_type, meta_url), meta_card = made, None
 
-        fb_link = await short_link(db, drop_id, "facebook", entry["_id"]) if "facebook" in targets else ""
+        fb_link = None
+        if "facebook" in targets and await facebook_publisher.can_comment():
+            fb_link = await short_link(db, drop_id, "facebook", entry["_id"])
 
         def post(platform: str, on_send):
             if platform == "tiktok":
                 return self._call_tiktok(media_type, confession, media_url, on_send)
             if platform == "facebook":
-                return self._call_facebook(meta_type, confession, meta_url, meta_card, fb_link, on_send)
+                return self._call_facebook(meta_type, confession, meta_url, meta_card, on_send)
             if platform == "telegram":
                 return self._call_telegram(db, entry, on_send)
             if platform == "x":
-                return self._call_x(media_type, confession, media_url, teaser_url, drop_id, on_send)
+                return self._call_x(media_type, confession, media_url, teaser_url, on_send)
             if entry.get("manual"):
                 return self._call_instagram(meta_type, confession, meta_url, meta_card, on_send)
             return self._call_instagram_spaced(db, meta_type, confession, meta_url, meta_card, on_send)
 
-        done = await asyncio.gather(*(self._run(db, entry, p, post) for p in targets))
+        async def run(platform: str) -> dict:
+            result = await self._run(db, entry, platform, post)
+            if platform == "facebook" and fb_link and result["status"] == "posted":
+                result = await self._comment_link(db, entry, result, fb_link)
+            return result
+
+        done = await asyncio.gather(*(run(p) for p in targets))
         return dict(zip(targets, done))
 
     async def _file_for_pages(self, db, entry: dict) -> tuple[str, str] | None:
@@ -330,6 +338,16 @@ class PublisherWorker:
         if result["status"] in ("failed", "unconfirmed"):
             log.warning("PublisherWorker: %s %s for drop %s: %s", platform, result["status"], entry.get("drop_id"), result["error"])
         await self._save_result(db, entry, platform, result)
+        return result
+
+    async def _comment_link(self, db, entry: dict, result: dict, link: str) -> dict:
+        """The drop's link as the first comment. The result keeps the link until it's in, so a failure or a
+        restart leaves it for the admin to add."""
+        waiting = {**result, "link_to_add": link}
+        await self._save_result(db, entry, "facebook", waiting)
+        if not await facebook_publisher.comment(result["thread_id"], f"https://{link}"):
+            return waiting
+        await self._save_result(db, entry, "facebook", result)
         return result
 
     async def _save_result(self, db, entry: dict, platform: str, result: dict) -> bool:
@@ -372,26 +390,26 @@ class PublisherWorker:
         return await tiktok_publisher.post_text(confession=confession, on_send=on_send)
 
     async def _call_facebook(
-        self, media_type: str, confession: str, media_url: str | None, teaser_url: str | None, link: str, on_send=None,
+        self, media_type: str, confession: str, media_url: str | None, teaser_url: str | None, on_send=None,
     ):
         if teaser_url:
-            return await facebook_publisher.post_image(image_url=teaser_url, confession=confession, link=link, on_send=on_send)
+            return await facebook_publisher.post_image(image_url=teaser_url, confession=confession, on_send=on_send)
         if media_type == "video":
             if not media_url:
                 raise ValueError("Video drop missing media_url.")
             return await facebook_publisher.post_video(
-                video_url=media_url, confession=confession, link=link, on_send=on_send,
+                video_url=media_url, confession=confession, on_send=on_send,
             )
         if media_type == "image":
             if not media_url:
                 raise ValueError("Image drop missing media_url.")
             return await facebook_publisher.post_image(
-                image_url=media_url, confession=confession, link=link, on_send=on_send,
+                image_url=media_url, confession=confession, on_send=on_send,
             )
         # text
         if not confession.strip():
             raise ValueError("Text drop has no confession content.")
-        return await facebook_publisher.post_text(confession=confession, link=link, on_send=on_send)
+        return await facebook_publisher.post_text(confession=confession, on_send=on_send)
 
     async def _call_instagram(
         self, media_type: str, confession: str, media_url: str | None, teaser_url: str | None, on_send=None
@@ -464,14 +482,13 @@ class PublisherWorker:
         })
 
     async def _call_x(
-        self, media_type: str, confession: str, media_url: str | None, teaser_url: str | None, drop_id: str | None, on_send=None
+        self, media_type: str, confession: str, media_url: str | None, teaser_url: str | None, on_send=None
     ):
-        link = drop_link(drop_id, "x") if drop_id else "https://anonixx.com"
-        # The teaser card, else the image itself; a video without a card goes out as text + link.
+        # The teaser card, else the image itself; a video without a card goes out as text.
         image = teaser_url or (media_url if media_type == "image" else None)
         if not image and not confession.strip():
             raise ValueError("Drop has no text or image for X.")
-        return await x_publisher.post(confession=confession, link=link, image_url=image, on_send=on_send)
+        return await x_publisher.post(confession=confession, image_url=image, on_send=on_send)
 
 
 # ── Singleton ────────────────────────────────────────────────────

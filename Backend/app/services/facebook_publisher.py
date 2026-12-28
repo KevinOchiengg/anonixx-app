@@ -16,6 +16,7 @@ log = logging.getLogger(__name__)
 
 GRAPH_API_BASE = "https://graph.facebook.com/v27.0"
 CLOCK_SKEW = timedelta(minutes=1)
+COMMENT_DELAYS = (3, 20, 60)   # a new video can take a moment before it accepts comments
 
 
 class FacebookPublisher:
@@ -47,20 +48,42 @@ class FacebookPublisher:
             )
 
     # ── Posts ─────────────────────────────────────────────────────
-    async def post_text(self, confession: str, link: str = "anonixx.com", on_send: OnSend = None) -> dict:
+    async def post_text(self, confession: str, on_send: OnSend = None) -> dict:
         """Post a text confession to the Facebook Page feed."""
-        caption = build_caption(confession, platform="facebook", link=link)
+        caption = build_caption(confession, platform="facebook")
         return await self._post("feed", {"message": caption}, caption, "text post", on_send)
 
-    async def post_image(self, image_url: str, confession: str = "", link: str = "anonixx.com", on_send: OnSend = None) -> dict:
+    async def post_image(self, image_url: str, confession: str = "", on_send: OnSend = None) -> dict:
         """Post an image (a photo, or the teaser card of a text drop)."""
-        caption = build_caption(confession, platform="facebook", link=link)
+        caption = build_caption(confession, platform="facebook")
         return await self._post("photos", {"url": image_url, "caption": caption}, caption, "image post", on_send)
 
-    async def post_video(self, video_url: str, confession: str = "", link: str = "anonixx.com", on_send: OnSend = None) -> dict:
+    async def post_video(self, video_url: str, confession: str = "", on_send: OnSend = None) -> dict:
         """Post a video (Facebook fetches it from the URL)."""
-        caption = build_caption(confession, platform="facebook", link=link)
+        caption = build_caption(confession, platform="facebook")
         return await self._post("videos", {"file_url": video_url, "description": caption}, caption, "video post", on_send)
+
+    # ── The link, as the first comment ────────────────────────────
+    async def can_comment(self) -> bool:
+        return await meta_token.can_comment()
+
+    async def comment(self, thread_id: str, text: str) -> bool:
+        """Comment as the Page. A lost reply isn't sent again, so the link never shows twice."""
+        async with httpx.AsyncClient(timeout=self._timeout) as client:
+            for delay in COMMENT_DELAYS:
+                await asyncio.sleep(delay)
+                try:
+                    res = await send_once(
+                        client, f"{GRAPH_API_BASE}/{thread_id}/comments",
+                        params={"access_token": self._token}, json={"message": text},
+                    )
+                except (PublishUnconfirmed, httpx.HTTPError):
+                    log.warning("Facebook: no answer when commenting on %s", thread_id)
+                    return False
+                if res.status_code < 300:
+                    return True
+                log.warning("Facebook: comment on %s refused [%s]: %s", thread_id, res.status_code, res.text[:300])
+        return False
 
     async def _post(self, edge: str, body: dict, caption: str, context: str, on_send: OnSend) -> dict:
         self._require_configured()
@@ -94,7 +117,7 @@ class FacebookPublisher:
                     if made >= since and (row.get(text) or "").strip() == caption.strip():
                         link = row.get("permalink_url") or ""
                         url = f"https://www.facebook.com{link}" if link.startswith("/") else link or None
-                        return {"post_id": row["id"], "url": url, "status": "posted"}
+                        return {"post_id": row["id"], "thread_id": row["id"], "url": url, "status": "posted"}
             except (httpx.HTTPError, ValueError, KeyError):
                 log.warning("Facebook: couldn't check whether a post went live")
         return None
@@ -114,7 +137,7 @@ class FacebookPublisher:
             url = f"https://www.facebook.com/{self._page_id}/videos/{post_id}"
         else:
             url = f"https://www.facebook.com/{data.get('post_id') or post_id}"
-        return {"post_id": post_id, "url": url, "status": "posted"}
+        return {"post_id": post_id, "thread_id": data.get("post_id") or post_id, "url": url, "status": "posted"}
 
 
 # ── Singleton ────────────────────────────────────────────────────

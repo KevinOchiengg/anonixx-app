@@ -8,7 +8,7 @@ import { api, ApiError } from "@/lib/api";
 import { ago } from "@/lib/activity";
 
 type PageId = "instagram" | "facebook" | "tiktok" | "x";
-type Result = { status?: string; url?: string; error?: string; reason?: string };
+type Result = { status?: string; url?: string; error?: string; reason?: string; link_to_add?: string };
 type Job = { id: string; status: string; error?: string; only: PageId[]; platforms: Partial<Record<PageId, Result>> };
 type Status = {
   blocked: string | null;
@@ -16,7 +16,7 @@ type Status = {
   preview_url: string | null;
   caption: string;
   instagram_left: number | null;
-  pages: { id: PageId; label: string; ready: boolean; last: { at: string; url?: string; unconfirmed?: boolean } | null }[];
+  pages: { id: PageId; label: string; ready: boolean; last: { at: string; url?: string; unconfirmed?: boolean; link_to_add?: string } | null }[];
   job: Job | null;
 };
 
@@ -93,6 +93,7 @@ export default function PagesSheet({ dropId, onClose }: { dropId: string; onClos
   }
 
   const failed = done && job ? job.only.filter((id) => !["posted", "skipped", "unconfirmed"].includes(job.platforms[id]?.status ?? "")) : [];
+  const linkToAdd = job ? job.platforms.facebook?.link_to_add : st?.pages.find((p) => p.id === "facebook")?.last?.link_to_add;
   const why = done && job ? failed.map((id) => job.platforms[id]?.error).find(Boolean) || job.error : null;
 
   return (
@@ -125,6 +126,7 @@ export default function PagesSheet({ dropId, onClose }: { dropId: string; onClos
           </div>
           {st.instagram_left != null && st.instagram_left <= 10 && !done ? <p className="small muted">{st.instagram_left} Instagram posts left today.</p> : null}
           {why ? <p className="small err" role="alert">{why}</p> : null}
+          {linkToAdd && !running ? <p className="small err" role="alert">Check the first comment on Facebook. If the link isn&apos;t there, add it: {linkToAdd}</p> : null}
         </div>
       ) : null}
       {error ? <p className="small err" role="alert">{error}</p> : null}

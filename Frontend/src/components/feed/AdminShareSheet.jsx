@@ -151,7 +151,7 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }) {
   const send = async () => {
     if (toChannel) { postToChannel(); return; }
     setError('');
-    const text = app === 'x' ? handCaption(caption, made.x_link, 280) : handCaption(caption, 'anonixx.com');
+    const text = handCaption(caption, app);
     await Clipboard.setStringAsync(text).catch(() => {});
     try {
       // The share menu takes one file at a time.
@@ -289,6 +289,7 @@ function Pages({ dropId, onClose }) {
   const done = !!job && !running;
   const failed = done ? job.only.filter((id) => !['posted', 'skipped', 'unconfirmed'].includes(job.platforms[id]?.status)) : [];
   const why = done ? failed.map((id) => job.platforms[id]?.error).find(Boolean) || job.error : null;
+  const linkToAdd = job ? job.platforms.facebook?.link_to_add : st.pages.find((p) => p.id === 'facebook')?.last?.link_to_add;
   const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const label = (id) => st.pages.find((p) => p.id === id)?.label;
 
@@ -356,6 +357,7 @@ function Pages({ dropId, onClose }) {
 
       {st.instagram_left != null && st.instagram_left <= 10 && !done ? <Text style={s.hint}>{st.instagram_left} Instagram posts left today.</Text> : null}
       {why ? <Text style={s.err}>{why}</Text> : null}
+      {linkToAdd && !running ? <Text style={s.err} selectable>Check the first comment on Facebook. If the link isn't there, add it: {linkToAdd}</Text> : null}
       {error ? <Text style={s.err}>{error}</Text> : null}
 
       {done ? (

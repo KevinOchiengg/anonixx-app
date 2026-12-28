@@ -8,7 +8,10 @@ from app.config import settings
 
 GRAPH_API_BASE = "https://graph.facebook.com/v27.0"
 
+COMMENT_PERMISSION = "pages_manage_engagement"
+
 _page_keys: dict[str, str] = {}
+_can_comment: dict[str, bool] = {}
 
 
 def current() -> str:
@@ -30,3 +33,17 @@ async def prepare() -> None:
     if "error" in data:
         raise RuntimeError(f"Meta refused our key: ({data['error'].get('code')}) {data['error'].get('message')}")
     _page_keys[given] = data.get("access_token") or given
+
+
+async def can_comment() -> bool:
+    """Whether the key from the settings may comment as the Page. False when Meta doesn't say."""
+    given = settings.FACEBOOK_PAGE_ACCESS_TOKEN
+    if given not in _can_comment:
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                res = await client.get(f"{GRAPH_API_BASE}/me/permissions", params={"access_token": given})
+            rows = res.json()["data"]
+        except (httpx.HTTPError, ValueError, KeyError):
+            return False
+        _can_comment[given] = {"permission": COMMENT_PERMISSION, "status": "granted"} in rows
+    return _can_comment[given]

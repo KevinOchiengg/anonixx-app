@@ -152,7 +152,7 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
     setError("");
     if (toChannel) { await postToChannel(); return; }
     if (app === "save") { download(files); onShared(); setDone({ title: "Saved.", text: "It's in your downloads." }); return; }
-    const text = app === "x" ? handCaption(caption, made.x_link, 280) : handCaption(caption, "anonixx.com");
+    const text = handCaption(caption, app);
     navigator.clipboard?.writeText(text).catch(() => {});
     if (!navigator.canShare?.({ files })) {
       download(files);

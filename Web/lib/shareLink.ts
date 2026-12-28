@@ -64,10 +64,11 @@ export function socialCaption(p: { content?: string | null; sensitivity?: string
   return [line, "Anonymous confessions, no name, no face. Say yours on Anonixx.", "#confessions #anonymous #unsent #latenightthoughts"].join("\n\n");
 }
 
-/** The drop's own words, then its link, for posting by hand. X counts any link as 23 characters. */
-export function handCaption(words: string, link: string, limit = 2000): string {
+/** The drop's own words, for posting by hand. Only Telegram gets a link; elsewhere it lives in our bio. */
+export function handCaption(words: string, app: string): string {
   const text = words.trim();
-  const room = limit - Math.min(link.length, 23) - 2;
-  const fits = [...text].length <= room ? text : `${[...text].slice(0, room - 1).join("").trimEnd()}…`;
-  return fits ? `${fits}\n\n${link}` : link;
+  if (app === "telegram") return `${text}\n\nanonixx.com`.trim();
+  const limit = app === "x" ? 280 : 2000;
+  const letters = [...text];
+  return letters.length <= limit ? text : `${letters.slice(0, limit - 1).join("").trimEnd()}…`;
 }

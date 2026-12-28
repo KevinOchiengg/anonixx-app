@@ -76,6 +76,13 @@ async def check_alerts(db) -> None:
         await raise_alert(db, "publisher_unconfirmed", "warn", "Check a post on our pages",
                           f"{unsure} may or may not be live. Look at the page before posting again.", "/admin/alerts?tab=health")
 
+    no_link = await db["publisher_queue"].count_documents({
+        "processed_at": {"$gte": now - timedelta(hours=6)}, "platforms.facebook.link_to_add": {"$exists": True},
+    })
+    if no_link:
+        await raise_alert(db, "publisher_no_link", "warn", "A Facebook post may be missing its link",
+                          f"{no_link} without a confirmed link comment. Open the drop's Post to our pages to copy the link.", "/admin/alerts?tab=health")
+
     sched_failed = await db["scheduled_drops"].count_documents({"status": "failed", "updated_at": {"$gte": now - timedelta(hours=6)}}) \
         or await db["scheduled_drops"].count_documents({"status": "failed", "created_at": {"$gte": now - timedelta(hours=6)}})
     if sched_failed:

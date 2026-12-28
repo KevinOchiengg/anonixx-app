@@ -258,7 +258,7 @@ Marketing shows the confession, not the app. The hook is a line people wish they
 
 | Channel | Format | Note |
 | --- | --- | --- |
-| TikTok | Faceless confession videos: text on a dark, moody clip | Posted by hand from Share → TikTok, with a trending sound; the caption is the drop's words, then anonixx.com |
+| TikTok | Faceless confession videos: text on a dark, moody clip | Posted by hand from Share → TikTok, with a trending sound; the caption is only the drop's words |
 | Instagram | Reels and carousel confessions | Full screen with the coral ending, the same on every app |
 | X | One-line confessions | No threads explaining the product |
 | WhatsApp and communities | Share cards of single drops | The share card is the ad |
@@ -266,6 +266,7 @@ Marketing shows the confession, not the app. The hook is a line people wish they
 **Captions and hashtags**
 
 - One line, under about 12 words, in the voice above.
+- No link in the caption: it makes a confession sound like an ad. The link lives in the bio, and in the first comment on Facebook. Telegram keeps its link.
 - Hashtags are mood words (#confession, #3am, #unsent), never explicit tags.
 - Every original official drop is written by us; never repost someone's identifiable story.
 

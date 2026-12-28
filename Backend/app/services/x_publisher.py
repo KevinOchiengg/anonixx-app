@@ -1,5 +1,5 @@
 """Posts drops to the Anonixx X (Twitter) account: the teaser card or image with a short
-caption and the drop's link. Video drops without a teaser card post the caption only.
+caption. Video drops without a teaser card post the caption only.
 Needs X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN and X_ACCESS_TOKEN_SECRET (OAuth 1.0a,
 from an X developer app with Read and Write permission)."""
 
@@ -76,10 +76,10 @@ class XPublisher:
             raise RuntimeError(f"X media upload failed [{res.status_code}]: {data}")
         return str(media_id)
 
-    async def post(self, confession: str, link: str, image_url: str | None = None, on_send: OnSend = None) -> dict:
-        text = build_caption(confession, platform="x", link=link)
+    async def post(self, confession: str, image_url: str | None = None, on_send: OnSend = None) -> dict:
+        text = build_caption(confession, platform="x")
         async with httpx.AsyncClient(timeout=self._timeout) as client:
-            body: dict = {"text": text}
+            body: dict = {"text": text} if text else {}
             if image_url:
                 body["media"] = {"media_ids": [await self._upload_image(client, image_url)]}
             res = await send_once(client, TWEETS_URL, on_send=on_send, headers=self._auth("POST", TWEETS_URL), json=body)

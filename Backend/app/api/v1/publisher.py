@@ -198,7 +198,7 @@ def _job_out(job: Optional[dict]) -> Optional[dict]:
         "status": job.get("status"),
         "error": job.get("error"),
         "only": job.get("only") or [],
-        "platforms": {p: {k: r.get(k) for k in ("status", "url", "error", "reason")} for p, r in (job.get("platforms") or {}).items()},
+        "platforms": {p: {k: r.get(k) for k in ("status", "url", "error", "reason", "link_to_add")} for p, r in (job.get("platforms") or {}).items()},
     }
 
 
@@ -213,7 +213,7 @@ async def _went_live(db, drop_id: str) -> dict:
             if r.get("status") in ("posted", "unconfirmed") and p not in last:
                 when = row.get("processed_at")
                 last[p] = {"at": when.isoformat() if isinstance(when, datetime) else when, "url": r.get("url"),
-                           "unconfirmed": r["status"] == "unconfirmed"}
+                           "unconfirmed": r["status"] == "unconfirmed", "link_to_add": r.get("link_to_add")}
     return last
 
 
@@ -290,7 +290,7 @@ def _file_out(drop: dict, look: social_file.Look) -> dict:
     status = "ready" if urls else "making" if social_file.is_making(drop, look) else "failed"
     return {"status": status, "kind": social_file.kind_of(drop), "urls": urls or [],
             "caption": drop.get("social_caption") or drop.get("confession") or "",
-            "telegram": telegram_publisher.is_configured(), "x_link": drop_link(str(drop["_id"]), "x")}
+            "telegram": telegram_publisher.is_configured(), "x_link": drop_link(str(drop["_id"]), "x")}   # x_link: app versions from before captions went link-free
 
 
 @router.post("/drops/{drop_id}/file")
