@@ -1,26 +1,28 @@
-"""The coral border while a drop plays, and the closing "a"."""
+"""A shared drop fills the screen, then closes into the "a"."""
+import asyncio
+
 import pytest
 from PIL import Image
 
-from app.services import social_file, social_frame as frame, social_motion as motion, social_still
+from app.services import social_file, social_frame as frame, social_motion as motion
 
 HOOKS = ["Hi.", "I still wear his hoodie.", "word " * 80, "a" * 300]
 
 
-def test_the_media_sits_in_the_window():
-    assert social_file.AREA["clean"] == tuple(round(v * 1.5) for v in frame.WINDOW)
-    post = social_still.SHAPES["post"]
-    assert social_file.AREA["post"] == (frame.WINDOW[0] * 1.5, post.top * 1.5, frame.WINDOW[2] * 1.5, post.bottom * 1.5)
+def test_the_media_fills_the_picture():
+    for look in ("clean", "post"):
+        assert social_file.AREA[look] == (0, 0, 1080, social_file.HEIGHTS[look])
 
 
-def test_a_thin_coral_line_around_a_clear_window():
-    img = frame.frame()
-    left, top, right, bottom = frame.WINDOW
-    for x, y in ((left + 1, 700), (right - 2, 700), (360, bottom - 2), (150, top + 1)):
-        *colour, solid = img.getpixel((x, y))
-        assert tuple(colour) == frame.CORAL and solid >= 250
-    assert img.getpixel((left + frame.LINE + 2, 700))[3] == img.getpixel((360, 700))[3] == 0
-    assert img.getpixel((left - 4, 700)) == img.getpixel((360, 20)) == frame.NIGHT + (255,)
+def test_the_wall_slides_in_from_the_full_screen(tmp_path):
+    pictures = frame.draw_closing(str(tmp_path), motion.MOTTO)
+    edges = []
+    for i in range(frame.WALL_FRAMES + 1):
+        with Image.open(pictures % i) as img:
+            assert img.size == (frame.W, frame.H)
+            night = [x for x in range(60) if img.getpixel((x, 1200)) == frame.NIGHT + (255,)]
+            edges.append(len(night))
+    assert edges == sorted(edges) and edges[0] < 12 and edges[-1] == frame.WALL[0]
 
 
 def test_the_keyhole_lands_in_the_a_and_never_jumps(tmp_path):
@@ -56,15 +58,40 @@ def test_the_ending_is_drawn_once(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("text", [None, "", "\U0001F92B", *HOOKS])
 def test_every_scene_starts_with_its_words_and_closes(text, tmp_path, plain_keyhole):
-    scenes = [motion.voice_scene(text, 6.0, str(tmp_path))[0]]
-    scenes += [motion.story_scene(text, str(tmp_path))] if text else []
-    for scene in scenes:
+    voice = motion.voice_scene(text, 6.0, str(tmp_path))[0]
+    assert voice.seconds == 6.0 and not any(layer.run for layer in voice.layers)
+    assert [layer.start for layer in voice.layers if layer.start is not None] == [3.0]   # the corner logo
+    story = [motion.story_scene(text, str(tmp_path))] if text else []
+    for scene in story:
         (closing,) = [layer for layer in scene.layers if layer.run]
         assert 1.5 <= closing.start == scene.end_at < scene.seconds
-        assert text not in HOOKS or sum(layer.start is None for layer in scene.layers) >= 3   # words from the first frame
+    for scene in [voice, *story]:
+        assert text not in HOOKS or sum(layer.start is None for layer in scene.layers) >= 2   # words from the first frame
 
 
 def test_a_mono_voice_keeps_its_volume():
     assert social_file._DOUBLED in social_file._sound(1, 1, 5, 9.0).split("[own]")[0]
     assert social_file._STEREO in social_file._sound(1, 2, 5, 9.0).split("[own]")[0]
     assert "anullsrc" in social_file._sound(0, 0, 5, 9.0)
+    assert "[own]" not in social_file._sound(1, 1, None, 9.0)   # a voice has no lock sound
+
+
+@pytest.mark.parametrize("length, sound, ends", [(6.0, 2, False), (14.9, 0, False), (15.0, 2, True), (80.0, 1, True)])
+def test_only_longer_videos_get_the_ending(length, sound, ends, tmp_path, monkeypatch, plain_keyhole):
+    asked = []
+
+    async def probe(_):
+        return length, 30.0, sound
+
+    async def run(args, frames=None):
+        asked.append(args)
+        return True
+
+    monkeypatch.setattr(social_file, "_probe", probe)
+    monkeypatch.setattr(social_file, "_run", run)
+    assert asyncio.run(social_file._clean_media({}, "in.mp4", str(tmp_path), "out.mp4"))
+    (args,) = asked
+    seconds = float(args[len(args) - 1 - args[::-1].index("-t") + 1])
+    assert (social_file._CLICK[1] in args) == ends
+    assert seconds == pytest.approx(min(length, social_file.MAX_CLEAN_SECONDS) + (motion.END_SECONDS if ends else 0))
+    assert ends or args[args.index("-map", args.index("-map") + 1) + 1] == ("0:a:0" if sound else "1:a")   # never without sound

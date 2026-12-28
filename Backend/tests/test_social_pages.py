@@ -2,7 +2,6 @@
 import asyncio
 
 import pytest
-from PIL import Image
 
 from app.services import card_generator, social_file, social_still
 from tests.test_social_publishing import OK, FakePage, _tick, setup  # noqa: F401
@@ -54,16 +53,6 @@ def test_media_that_isnt_cleared_never_goes_out(setup, monkeypatch):  # noqa: F8
 def test_the_card_goes_out_when_the_video_cant_be_made(setup, monkeypatch):  # noqa: F811
     sent, _ = _post(setup, monkeypatch, {}, urls=None)
     assert sent == ("image", "https://example.com/card.jpg")
-
-
-@pytest.mark.parametrize("look", ["clean", "post"])
-def test_photo_frame_fits_and_leaves_the_photo_clear(look, tmp_path):
-    out = tmp_path / "f.png"
-    social_still.photo_frame(look, str(out))
-    with Image.open(out) as img:
-        assert img.size == social_still.pixels(look) == (1080, social_file.HEIGHTS[look])
-        _, top, _, bottom = social_file.AREA[look]
-        assert img.getchannel("A").crop((110, top + 130, 970, bottom - 60)).getextrema() == (0, 0)
 
 
 @pytest.mark.parametrize("text", WORDS)

@@ -1,6 +1,5 @@
-"""Still pictures in the shared look: a photo in the coral border, and the square card of a drop's words.
-The card has no ending, so the motto sits on it. Sizes are for a 720-wide picture, drawn at SCALE."""
-from dataclasses import dataclass
+"""The square card of a drop's words. It has no ending, so the logo and motto sit on it.
+Sizes are for a 720-wide picture, drawn at SCALE."""
 from typing import Optional
 
 from PIL import Image, ImageFilter
@@ -8,32 +7,16 @@ from PIL import Image, ImageFilter
 from app.services import social_frame, social_motion as motion
 from app.services.social_text import BOLD, MEDIUM, SERIF, cut, load_font, wrap, wrap_even
 
-SCALE = 1.5   # 720 wide becomes 1080
+SCALE = 1.5             # 720 wide becomes 1080
+SIDE, WORDS_END = 720, 662
 CARD_HOOKS = ((72, 2), (60, 3), (50, 4), (44, 5))   # size, most lines
-
-
-@dataclass(frozen=True)
-class Shape:
-    height: int
-    top: int            # the window in the frame
-    bottom: int
-    words_end: int = 0  # where the card's last line ends
-
-
-# "clean" fills a phone screen; "post" is 4:5, the tallest photo Instagram takes.
-SHAPES = {"clean": Shape(1280, 104, 1252), "post": Shape(900, 62, 866), "card": Shape(720, 62, 686, 662)}
-
-
-def pixels(look: str) -> tuple[int, int]:
-    return round(motion.W * SCALE), round(SHAPES[look].height * SCALE)
 
 
 class _Sheet:
     """A see-through picture that takes 720-wide positions and draws them sharp."""
 
-    def __init__(self, shape: Shape):
-        self.shape = shape
-        self.img = Image.new("RGBA", (round(motion.W * SCALE), round(shape.height * SCALE)), (0, 0, 0, 0))
+    def __init__(self):
+        self.img = Image.new("RGBA", (round(SIDE * SCALE),) * 2, (0, 0, 0, 0))
 
     def label(self, y: float) -> None:
         self.img.alpha_composite(social_frame.art("confession", round(178 * SCALE)), (round(motion.LEFT * SCALE), round(y * SCALE)))
@@ -44,28 +27,23 @@ class _Sheet:
 
     def foot(self, line: str) -> float:
         """The motto over the address, at the bottom. Returns where they start."""
-        end = self.shape.words_end
-        self.words([line], BOLD, 28, end - 44, motion.CORAL)
-        self.words([motion.MOTTO], SERIF, 32, end - 88)
-        return end - 88
+        self.words([line], BOLD, 28, WORDS_END - 44, motion.CORAL)
+        self.words([motion.MOTTO], SERIF, 32, WORDS_END - 88)
+        return WORDS_END - 88
 
-    def framed(self) -> Image.Image:
-        self.img.alpha_composite(social_frame.frame(self.shape.height, self.shape.bottom, SCALE, self.shape.top))
-        return self.img
+    def logo(self) -> None:
+        logo = social_frame.art("logo", round(140 * SCALE))
+        self.img.alpha_composite(logo, ((self.img.width - logo.width) // 2, round(48 * SCALE)))
 
 
 def _tall(font: str, size: float, lines: int) -> float:
     return motion.line_step(font, size) * lines
 
 
-def photo_frame(look: str, out: str) -> None:
-    """The coral border as a see-through picture to lay over a photo. Nothing else covers the photo."""
-    _Sheet(SHAPES[look]).framed().save(out, compress_level=1)
-
-
 def words_card(text: Optional[str], backdrop: Optional[Image.Image] = None) -> Image.Image:
     """A drop's words as a square card, over the night lights or a blurred picture."""
-    sheet = _Sheet(SHAPES["card"])
+    sheet = _Sheet()
+    sheet.logo()
     hook, parts = motion.split_story(text)
     hook = hook or "Someone dropped a confession."
     for size, most in CARD_HOOKS:
@@ -79,7 +57,7 @@ def words_card(text: Optional[str], backdrop: Optional[Image.Image] = None) -> I
 
     sheet.label(158)
     sheet.words(lines, SERIF, size, 212)
-    y, floor = 212 + _tall(SERIF, size, len(lines)) + 14, sheet.shape.words_end - 104
+    y, floor = 212 + _tall(SERIF, size, len(lines)) + 14, WORDS_END - 104
     body = wrap(" ".join(parts), load_font(MEDIUM, 32), motion.STORY_WIDTH)
     room = max(0, int((floor - y) // _tall(MEDIUM, 32, 1)))
     if body and room:
@@ -91,5 +69,5 @@ def words_card(text: Optional[str], backdrop: Optional[Image.Image] = None) -> I
         photo = backdrop.convert("RGBA").resize(picture.size).filter(ImageFilter.GaussianBlur(33))
         picture = Image.blend(picture, photo, 0.5)
         picture.alpha_composite(Image.new("RGBA", picture.size, motion.NIGHT + (96,)))
-    picture.alpha_composite(sheet.framed())
+    picture.alpha_composite(sheet.img)
     return picture.convert("RGB")

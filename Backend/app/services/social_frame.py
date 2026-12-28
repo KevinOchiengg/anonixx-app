@@ -1,5 +1,5 @@
-"""The frame every shared drop wears: a thin coral border on night, and the ending, where a wall of our doodles closes
-into the keyhole of our padlock "a". Sizes are for 720x1280."""
+"""The ending every shared drop gets: a wall of our doodles closes into the keyhole of our padlock "a".
+Sizes are for 720x1280."""
 import os
 import tempfile
 import threading
@@ -11,10 +11,9 @@ from app.services.audiogram import ASSETS
 from app.services.social_text import SERIF, load_font
 
 W, H = 720, 1280
-CORAL, NIGHT = (255, 99, 74), (11, 15, 24)
-WINDOW = (34, 104, 686, 1252)          # the media shows here; X trims about 28 px off each side
-RADIUS, LINE = 40, 4
-TAG = (270, 76, 180, 56)               # the logo's tag: x, y, width, height
+NIGHT = (11, 15, 24)
+WALL, RADIUS = (34, 104, 686, 1252), 40   # where the coral wall settles; X trims about 28 px off each side
+WALL_FRAMES = 12                       # how long it takes to get there from the full screen
 ICON = (250, 425, 220)                 # the closing "a": x, y, size
 ICON_HOLE = (ICON[0] + 0.47 * ICON[2], ICON[1] + 0.449 * ICON[2], 0.065 * ICON[2])
 CARD = (190, 675, 530, 803)            # the box with our name and motto
@@ -66,29 +65,6 @@ def art(name: str, width: int) -> Image.Image:
         return img.convert("RGBA").resize((width, round(img.height * width / img.width / 2) * 2), Image.LANCZOS)
 
 
-def _tag(img: Image.Image, scale: float, down: float = 0) -> None:
-    """The logo on its night tag, hanging over the window's top edge."""
-    x, y, w, h = (v * scale for v in TAG)
-    y += down * scale
-    img.paste(NIGHT + (255,), mask=_rounded(img.size, (x, y, x + w, y + h), h / 2))
-    logo = art("logo", round(140 * scale))
-    img.alpha_composite(logo, (round(x + (w - logo.width) / 2), round(y + (h - logo.height) / 2 - 2 * scale)))
-
-
-def frame(height: int = H, bottom: float = WINDOW[3], scale: float = 1, top: float = WINDOW[1]) -> Image.Image:
-    """The night edge, the thin coral border around a see-through window, and the logo."""
-    size = (round(W * scale), round(height * scale))
-    box = [v * scale for v in (WINDOW[0], top, WINDOW[2], bottom)]
-    line = LINE * scale
-    window = _rounded(size, box, RADIUS * scale)
-    inside = _rounded(size, (box[0] + line, box[1] + line, box[2] - line, box[3] - line), RADIUS * scale - line)
-    out = Image.new("RGBA", size, NIGHT + (255,))
-    out.putalpha(ImageChops.invert(window))
-    out.paste(CORAL + (255,), mask=ImageChops.subtract(window, inside))
-    _tag(out, scale, top - WINDOW[1])
-    return out
-
-
 # ── The end: the keyhole closes and turns out to be the one in the "a" ──
 def _part(now: float, start: float, length: float) -> float:
     return min(1.0, max(0.0, (now - start) / length))
@@ -111,11 +87,10 @@ def _card(motto: str) -> tuple[Image.Image, Image.Image]:
 
 
 def draw_closing(work: str, motto: str) -> str:
-    """Numbered pictures of the coral wall closing over the window. The icon hangs on the keyhole, so they shrink and
+    """Numbered pictures of the coral wall closing over the drop. The icon hangs on the keyhole, so they shrink and
     land together; the last picture is the closing card."""
     pictures = os.path.join(work, "end%02d.png")
     back, icon = wall(W, H), art("icon", ICON[2] * 2).convert("RGB")
-    outside = ImageChops.invert(_rounded((W, H), WINDOW, RADIUS))
     pieces = tuple(zip(_card(motto), (26, 31)))      # each with the frame it starts on
     (x, y, size), (x1, y1, r1), (x0, y0, r0) = ICON, ICON_HOLE, (W / 2, H / 2, 720)
     for i in range(CLOSING_FRAMES):
@@ -136,12 +111,9 @@ def draw_closing(work: str, motto: str) -> str:
             if risen:
                 img.alpha_composite(_faded(piece, risen), (0, round(6 * (1 - risen))))
         img = _cut(img.convert("RGB"), _keyhole((W, H), hole_x, hole_y, r), 12)
-        img.paste(NIGHT + (255,), mask=outside)
-        gone = _part(i, LAND_FRAME - 5, 7)
-        if gone < 1:
-            tagged = img.copy()
-            _tag(tagged, 1)
-            img = Image.blend(tagged, img, gone)
+        settled = 1 - (1 - _part(i, 0, WALL_FRAMES)) ** 3
+        edge = [a + (b - a) * settled for a, b in zip((0, 0, W, H), WALL)]
+        img.paste(NIGHT + (255,), mask=ImageChops.invert(_rounded((W, H), edge, RADIUS * settled)))
         img.save(pictures % i, compress_level=1)
     return pictures
 

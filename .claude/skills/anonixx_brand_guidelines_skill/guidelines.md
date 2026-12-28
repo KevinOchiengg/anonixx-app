@@ -161,7 +161,7 @@ Anonixx is dark by default: night navy surfaces, soft light text, and one coral 
 
 **Rules**
 
-- One coral thing per view should draw the eye: the main action. One exception: drops shared on other apps wear a thin coral border and end on a full coral doodle screen, so they are known as ours.
+- One coral thing per view should draw the eye: the main action. One exception: drops shared on other apps end on a full coral doodle screen, so they are known as ours.
 - Soft tints of coral (8–18% opacity) fill icon tiles, the active tab and coral borders.
 - Captions over media use white at 90% `rgba(255,255,255,0.9)` with a dark text shadow; "more" and "less" are bold pure white.
 - Never use gold, green or red for decoration; they carry meaning. One exception: the feed rail colours below.
@@ -252,14 +252,14 @@ Marketing shows the confession, not the app. The hook is a line people wish they
 
 1. Open with one confession-style line in the serif or as on-screen text.
 2. Hold on it long enough to read; no fast cuts over the words.
-3. Shared drops play in a thin coral border, then a coral doodle wall closes into the keyhole of the padlock "a". Then the mark and the motto: Where secrets meet.
+3. Shared drops play full screen with no border or watermark, then a coral doodle wall closes into the keyhole of the padlock "a". Then the mark and the motto: Where secrets meet. Videos under 15 seconds have no ending, so they loop. Voices show our logo in the corner for their last 3 seconds instead.
 
 **Channels**
 
 | Channel | Format | Note |
 | --- | --- | --- |
 | TikTok | Faceless confession videos: text on a dark, moody clip | Posted by hand from Share → TikTok, with a trending sound; the caption is the drop's words, then anonixx.com |
-| Instagram | Reels and carousel confessions | The coral border look, the same on every app |
+| Instagram | Reels and carousel confessions | Full screen with the coral ending, the same on every app |
 | X | One-line confessions | No threads explaining the product |
 | WhatsApp and communities | Share cards of single drops | The share card is the ad |
 

@@ -73,10 +73,7 @@ def test_everything_stays_clear_of_the_other_apps_buttons(text, tmp_path, plain_
 
 def test_nothing_covers_a_video(tmp_path, plain_keyhole):
     scene = motion.media_scene(12.0, str(tmp_path))
-    (only,) = [layer for layer in scene.layers if layer.start is None]
-    with Image.open(only.path) as img:   # the frame, clear all the way down the window
-        assert img.getchannel("A").crop((70, 230, 650, 1210)).getextrema() == (0, 0)
-    assert all(layer.start >= 12.0 for layer in scene.layers if layer is not only)
+    assert scene.layers and all(layer.start is not None and layer.start >= 12.0 for layer in scene.layers)
 
 
 def test_short_confession_is_told_in_full():

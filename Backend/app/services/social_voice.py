@@ -22,7 +22,7 @@ FINE = 2                     # the wall is drawn this much larger, then shrunk, 
 STEP = 0.1                   # seconds of sound behind each character of the envelope
 WAVE_BARS, BAR, GAP = 86, 4, 2
 WAVE_W, WAVE_H, TIME_H = WAVE_BARS * (BAR + GAP) - GAP, 420, 44
-WAVE_TOP = 200                # just under the logo
+WAVE_TOP = 240                # below the corner logo
 WAVE_STOPS = ((143, 209, 79), (255, 178, 26), (255, 122, 26), (255, 59, 48), (255, 31, 107))
 UNPLAYED = 0.3
 LIGHT_UP = 0.4               # seconds a bar takes to change colour
@@ -209,7 +209,7 @@ def wall_picture(seed: str, level: float) -> Image.Image:
 
 
 def place_wave(title_top: float) -> tuple[int, int]:
-    """(top, height) of the wave between the logo and the title. A tall title makes the wave shorter."""
+    """(top, height) of the wave between the corner logo and the title. A tall title makes the wave shorter."""
     room = title_top - TIME_H - 12 - WAVE_TOP
     height = int(min(WAVE_H, room)) // 2 * 2
     return round(WAVE_TOP + (room - height) / 2), height

@@ -1,5 +1,5 @@
 """Files for sharing a drop on other apps by hand, dressed as Anonixx (super admin). Looks at 1080x1920:
-"clean" (social_motion.py, social_still.py) is what every app gets, "home" is the Anonixx home screen.
+"clean" (social_motion.py) is what every app gets, "home" is the Anonixx home screen.
 "post" is the clean look for photos on our Facebook and Instagram pages, at 1080x1350.
 Videos, voices and written drops become 720x1280 videos; photos stay photos. Made once per look, kept on R2."""
 import asyncio
@@ -14,7 +14,6 @@ from typing import Iterator, Literal, Optional
 from PIL import Image, ImageDraw, ImageFont
 
 from app.services import social_motion as motion
-from app.services import social_still as still
 from app.services import social_voice as voice_look
 from app.services.audiogram import ASSETS, _background
 from app.services.social_text import BOLD, MEDIUM, SERIF, clean_lines, cut, load_font, wrap
@@ -32,15 +31,16 @@ NIGHT = "0x0b0f18"
 MAX_SECONDS = 140          # the longest video a free X account can post
 MAX_VOICE_SECONDS = 60
 MAX_CLEAN_SECONDS = 60     # the moving look costs the server about twice as much a second
+ENDING_FROM = 15           # shorter videos get no ending, so they loop
 FPS = 20
 TIMEOUT = 480
-VERSIONS = {"clean": 8, "home": 1, "post": 4}   # raise one when its look changes, so its files are made again
+VERSIONS = {"clean": 9, "home": 1, "post": 5}   # raise one when its look changes, so its files are made again
 
 # The home screen: the area the media fills, where the title ends, its width, headline and body sizes, the reading area
 LEFT = 52
 HEIGHTS = {"clean": 1920, "home": 1920, "post": 1350}
 # Where the media shows: left, top, right, bottom
-AREA = {"clean": (51, 156, 1029, 1878), "home": (0, 168, 1080, 1723), "post": (51, 93, 1029, 1299)}
+AREA = {"clean": (0, 0, 1080, 1920), "home": (0, 168, 1080, 1723), "post": (0, 0, 1080, 1350)}
 TALL = {"clean": 1.4, "home": 1.2, "post": 1.0}   # media at least this tall fills its area
 TITLE_END, TITLE_WIDTH, HEAD, BODY, READ_AREA = 1516, 800, 84, 50, (250, 1490)
 TEXT_SIZES = (76, 66, 58)
@@ -238,8 +238,9 @@ async def _text(drop: dict, work: str, out: str) -> bool:
     ])
 
 
-async def _photo(src: str, look: Look, frame: str, out: str) -> bool:
-    return await _run(["-i", src, "-i", frame, "-filter_complex", f"[0:v]{_fit(look, 1080)}[p];[p][1:v]overlay=0:0", "-frames:v", "1", "-q:v", "3", out])
+async def _photo(src: str, look: Look, frame: Optional[str], out: str) -> bool:
+    graph = f"[0:v]{_fit(look, 1080)}" + ("[p];[p][1:v]overlay=0:0" if frame else "")
+    return await _run(["-i", src, *(["-i", frame] if frame else []), "-filter_complex", graph, "-frames:v", "1", "-q:v", "3", out])
 
 
 # ── The clean look ───────────────────────────────────────────────
@@ -282,25 +283,34 @@ _STEREO = "aformat=sample_rates=44100:channel_layouts=stereo"
 _DOUBLED = "aresample=44100,pan=stereo|c0=c0|c1=c0"   # mono at full volume; aformat would make it quieter
 
 
-def _sound(own: int, channels: int, click: int, length: float) -> str:
+def _sound(own: int, channels: int, click: Optional[int], length: float) -> str:
     """The drop's own sound (input own) fading out, or silence because some apps refuse a video without sound, then
-    the lock's click (input click).  -> [a]"""
+    the lock's click (input click) if it has the ending.  -> [a]"""
     before = "anullsrc=r=44100:cl=stereo"
     if channels:
         before = f"[{own}:a:0]{_DOUBLED if channels == 1 else _STEREO},afade=t=out:st={max(0, length - 0.4):.2f}:d=0.4,apad"
+    if click is None:
+        return f";{before}[a]"
     return (f";{before}[own];[{click}:a]{_DOUBLED},adelay={round((length + motion.CLICK_AT) * 1000)}:all=1[click];"
             "[own][click]amix=inputs=2:duration=first:normalize=0[a]")
 
 
 async def _clean_media(drop: dict, src: str, work: str, out: str) -> bool:
-    """A video that ends on the Anonixx end screen."""
+    """A video that ends on the Anonixx end screen, or a short one on its own."""
     length, fps, sound = await _probe(src)
     if not length:
         return False
+    rate = min(fps, motion.FPS) if fps >= 10 else motion.FPS
+    fitted = f"[0:v]{_fit('clean', 720)},fps={rate:g},"
+    if length < ENDING_FROM:
+        silence = [] if sound else ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
+        return await _run([
+            "-threads", "2", "-i", src, *silence, "-filter_complex", f"{fitted}format=yuv420p[v]",
+            "-map", "[v]", "-map", "0:a:0" if sound else "1:a", "-t", f"{length:.2f}", *_H264, "-preset", "veryfast", "-crf", "24", *_AAC, out,
+        ])
     length = min(length, MAX_CLEAN_SECONDS)
     scene = await asyncio.to_thread(motion.media_scene, length, work)
-    rate = min(fps, motion.FPS) if fps >= 10 else motion.FPS
-    base = f"[0:v]{_fit('clean', 720)},fps={rate:g},{_HELD}"
+    base = fitted + _HELD
     return await _run([
         "-threads", "2", "-t", f"{length:.2f}", "-i", src, *motion.inputs(scene), *_CLICK,
         "-filter_complex", base + motion.layers_graph(scene, 1) + _sound(0, sound, 1 + len(scene.layers), length),
@@ -309,7 +319,7 @@ async def _clean_media(drop: dict, src: str, work: str, out: str) -> bool:
 
 
 async def _clean_voice(drop: dict, src: str, work: str, out: str) -> bool:
-    """A voice on its own wall from the feed, with the wave following it, then the end screen."""
+    """A voice on its own wall from the feed, with the wave following it, and our logo in the corner at the end."""
     whole, _, sound = await _probe(src)
     if not whole or not sound:
         return False
@@ -325,8 +335,8 @@ async def _clean_voice(drop: dict, src: str, work: str, out: str) -> bool:
     return await _run([
         "-threads", "1", "-loop", "1", "-framerate", str(FPS), "-t", f"{length:.2f}", "-i", wall, "-t", f"{length:.2f}", "-i", src,
         "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{width}x{height + voice_look.TIME_H}", "-framerate", str(FPS), "-i", "pipe:0",
-        *motion.inputs(scene), *_CLICK,
-        "-filter_complex", f"[0:v][2:v]overlay=x={(motion.W - width) // 2}:y={y},{_HELD}" + motion.layers_graph(scene, 3) + _sound(1, sound, 3 + len(scene.layers), length),
+        *motion.inputs(scene),
+        "-filter_complex", f"[0:v][2:v]overlay=x={(motion.W - width) // 2}:y={y},format=yuv420p[base];" + motion.layers_graph(scene, 3) + _sound(1, sound, None, length),
         "-map", "[v]", "-map", "[a]", "-t", f"{scene.seconds:.2f}", *_H264, "-preset", "veryfast", "-crf", "23", *_AAC, out,
     ], voice_look.wave_frames(envelope, length, whole, FPS, height))
 
@@ -355,11 +365,10 @@ async def _make(db, drop: dict, look: Look) -> Optional[list[str]]:
         urls = []
         if media == "image":
             for i, src in enumerate(drop.get("images") or [drop["media_url"]]):
-                frame, out = os.path.join(work, f"frame{i}.png"), os.path.join(work, f"{i}.jpg")
+                frame, out = None, os.path.join(work, f"{i}.jpg")
                 if look == "home":
+                    frame = os.path.join(work, f"frame{i}.png")
                     await asyncio.to_thread(_frame, drop.get("confession") if i == 0 else None, frame)
-                else:
-                    await asyncio.to_thread(still.photo_frame, look, frame)
                 if not await _photo(src, look, frame, out):
                     return None
                 urls.append(await asyncio.to_thread(r2_storage.upload_path_at, out, f"{key}-{i}.jpg", "image/jpeg"))

@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-from app.services import social_frame
 from app.services import social_motion as motion
 from app.services import social_voice as voice
 
@@ -54,7 +53,7 @@ def test_wave_and_title_never_meet(text, rest, tmp_path, plain_keyhole):
     _, title_top = motion.voice_scene(text, 20, str(tmp_path), rest)
     top, height = voice.place_wave(title_top)
     assert height >= 200 and top + height + voice.TIME_H <= title_top
-    assert top >= social_frame.TAG[1] + social_frame.TAG[3]   # below the logo
+    assert top >= voice.WAVE_TOP   # below the corner logo
 
 
 def test_frames_are_whole_and_light_up():
