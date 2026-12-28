@@ -42,8 +42,8 @@ Dark night navy, soft light text, and one coral colour that carries every action
 
 | Part | Size | Style |
 | --- | --- | --- |
-| First line | 17 px | Serif italic 600, white |
-| Rest | 15 px, line height 1.4 | Sans 400, white 90% |
+| First line | 15 px | Serif italic 600, white |
+| Rest | 14 px, line height 1.4 | Sans 400, white 90% |
 | Cut | 2 lines | Ends in "… more" |
 
 Text-only confession cards: the first line is the headline (20–22 px, bold) and the rest is normal.

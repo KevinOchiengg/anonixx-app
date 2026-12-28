@@ -219,8 +219,8 @@ const st = StyleSheet.create({
   },
   foot: { position: 'absolute', left: rp(14), right: 78, bottom: rp(18) },
   name: { color: '#fff', fontSize: rf(16), fontWeight: '800', marginBottom: rp(4), textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
-  cap: { color: 'rgba(246,230,236,0.92)', fontSize: rf(15), lineHeight: rf(21) },
-  hook: { fontFamily: 'Fraunces-SemiBoldItalic', fontSize: rf(17), lineHeight: rf(23), color: '#fff' },
+  cap: { color: 'rgba(246,230,236,0.92)', fontSize: rf(14), lineHeight: rf(20) },
+  hook: { fontFamily: 'Fraunces-SemiBoldItalic', fontSize: rf(15), lineHeight: rf(20), color: '#fff' },
   tag: { alignSelf: 'flex-start', marginTop: rp(8), paddingHorizontal: rp(9), paddingVertical: rp(2), borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.18)' },
   tagText: { color: 'rgba(255,255,255,0.9)', fontSize: rf(11.5), fontWeight: '700', letterSpacing: 0.2 },
   cta: {
