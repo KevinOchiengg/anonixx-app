@@ -472,6 +472,8 @@
 .so-go { width: 100%; min-height: 52px; margin-top: 18px; }
 .sheet .so-note { min-height: 21px; margin: 10px 0 0; text-align: center; font-size: 14px; }
 .so-note button { min-height: 44px; margin: -12px 0; padding: 0 12px; border: 0; background: transparent; color: var(--fg); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.sheet .so-reply { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 14px; }
+.so-reply svg { width: 18px; height: 18px; color: var(--rose); }
 .so-done { padding: 20px 0 4px; text-align: center; }
 .so-app .so-posted { display: inline-flex; align-items: center; gap: 3px; margin-top: -5px; font-size: 12px; font-weight: 700; color: #4ade80; }
 .so-posted svg, .so-already svg { width: 14px; height: 14px; }

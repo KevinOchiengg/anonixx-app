@@ -59,6 +59,7 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
   const [done, setDone] = useState<{ title: string; text: string; url?: string } | null>(null);
   const [handed, setHanded] = useState<"shared" | "saved" | null>(null);
   const [marking, setMarking] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const counted = useRef(false);
   const live = useRef(true);
   const photo = post.media_type === "image";
@@ -141,6 +142,12 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
     }
   }
 
+  async function copyReplyLink() {
+    if (!made) return;
+    setError("");
+    try { await navigator.clipboard.writeText(made.x_link); setLinkCopied(true); } catch { setError("Couldn't copy the link. Try again."); }
+  }
+
   function handedOver(how: "shared" | "saved") {
     if (!counted.current) onShared();
     counted.current = true;
@@ -217,6 +224,11 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
         {handed && !posted ? <button type="button" onClick={() => mark(true)} disabled={marking}>Mark as posted</button>
           : error || handed ? "" : !ready ? "The first time can take a few minutes." : toChannel ? "Goes straight to the channel." : app === "save" ? "" : `This copies the caption. Pick ${name} in the next menu.`}
       </p>
+      {app === "x" && made && (handed || posted) ? (
+        <button type="button" className="btn ghost so-reply" onClick={copyReplyLink} aria-live="polite">
+          {linkCopied ? <><Check aria-hidden />Copied. Paste it as the first reply</> : <><Link2 aria-hidden />Copy link for the first reply</>}
+        </button>
+      ) : null}
     </>
   );
 }

@@ -65,6 +65,7 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }) {
   const [done, setDone] = useState(null);
   const [handed, setHanded] = useState(false);
   const [marking, setMarking] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const counted = useRef(false);
   const live = useRef(true);
 
@@ -148,6 +149,16 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }) {
     }
   };
 
+  const copyReplyLink = async () => {
+    setError('');
+    try {
+      await Clipboard.setStringAsync(made.x_link);
+      setLinkCopied(true);
+    } catch {
+      setError("Couldn't copy the link. Try again.");
+    }
+  };
+
   const send = async () => {
     if (toChannel) { postToChannel(); return; }
     setError('');
@@ -222,6 +233,12 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }) {
           {error || handed ? '' : !ready ? 'The first time can take a few minutes.' : toChannel ? 'Goes straight to the channel.' : `This copies the caption. Pick ${name} in the next menu.`}
         </Text>
       )}
+      {app === 'x' && made && (handed || posted) ? (
+        <TouchableOpacity style={[s.btn, s.ghost, s.wide, s.reply]} onPress={copyReplyLink} accessibilityRole="button" accessibilityLiveRegion="polite">
+          {linkCopied ? <Check size={18} color={THEME.primary} /> : <Link2 size={18} color={THEME.primary} />}
+          <Text style={s.btnText}>{linkCopied ? 'Copied. Paste it as the first reply' : 'Copy link for the first reply'}</Text>
+        </TouchableOpacity>
+      ) : null}
     </View>
   );
 }
@@ -499,6 +516,7 @@ const s = StyleSheet.create({
   prepInput: { height: 197, maxHeight: 197, fontSize: 16 },
   markRow: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
   mark: { color: THEME.text, fontSize: 14, fontFamily: 'DMSans-Bold', textDecorationLine: 'underline' },
+  reply: { flexDirection: 'row', gap: 8, marginTop: 14 },
   prepNote: { color: THEME.textSecondary, fontSize: 14, minHeight: 20, marginTop: 10, textAlign: 'center' },
   wide: { flex: 0, alignSelf: 'stretch', marginTop: 10 },
   done: { alignItems: 'center', paddingTop: 20 },

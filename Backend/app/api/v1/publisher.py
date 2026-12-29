@@ -290,7 +290,7 @@ def _file_out(drop: dict, look: social_file.Look) -> dict:
     status = "ready" if urls else "making" if social_file.is_making(drop, look) else "failed"
     return {"status": status, "kind": social_file.kind_of(drop), "urls": urls or [],
             "caption": drop.get("social_caption") or drop.get("confession") or "",
-            "telegram": telegram_publisher.is_configured(), "x_link": drop_link(str(drop["_id"]), "x")}   # x_link: app versions from before captions went link-free
+            "telegram": telegram_publisher.is_configured(), "x_link": drop_link(str(drop["_id"]), "x")}   # x_link goes in the first reply on X
 
 
 @router.post("/drops/{drop_id}/file")
