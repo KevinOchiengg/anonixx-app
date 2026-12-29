@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
 from app.database import get_database
 from app.dependencies import require_super_admin
+from app.services import social_stats
 from app.utils import geoip
 from app.utils.countries import NAME_BY_CODE, known_country
 from app.utils.user_tz import valid_tz
@@ -409,7 +410,7 @@ async def _recent(db, since) -> list:
     ]
 
 
-VISITOR_TABS = ("overview", "content", "search", "sources", "recent")
+VISITOR_TABS = ("overview", "content", "search", "sources", "posts", "recent")
 
 
 @router.get("/admin/visitors", summary="Site visitors, one tab at a time (super admin)")
@@ -464,6 +465,8 @@ async def visitors_overview(
             "devices": _group(db, views_m, "device", 5),
             "browsers": _group(db, views_m, "browser", 6),
         }
+    elif tab == "posts":
+        jobs = {"social": social_stats.report(db, since)}
     else:
         jobs = {"recent": _recent(db, since)}
 

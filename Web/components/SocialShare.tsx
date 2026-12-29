@@ -11,7 +11,7 @@ import { ago } from "@/lib/activity";
 import { dropShareUrl, myInviteCode, handCaption, shareTarget, type ShareMedium } from "@/lib/shareLink";
 
 type App = "tiktok" | "x" | "telegram" | "clapper" | "save";
-type SocialFile = { status: "ready" | "making" | "failed"; kind: "video" | "photo"; urls: string[]; caption: string; telegram: boolean; x_link: string };
+type SocialFile = { status: "ready" | "making" | "failed"; kind: "video" | "photo"; urls: string[]; caption: string; telegram: boolean };
 type Posted = Partial<Record<App, { at: string; by_hand: boolean }>>;
 type Job = { id: string; status: string; error?: string; platforms: { telegram?: { status?: string; url?: string; error?: string } } };
 
@@ -22,6 +22,7 @@ const APPS: Record<App, { name: string; look: "clean"; tile: string; icon: React
   clapper: { name: "Clapper", look: "clean", tile: "", icon: <Clapperboard aria-hidden /> },
   save: { name: "Save", look: "clean", tile: "", icon: <Download aria-hidden /> },
 };
+const BY_SAVING: App = "clapper";   // takes no videos from the share menu, so they go through the phone's gallery
 const POLL_MS = 3000;
 const GIVE_UP_MS = 10 * 60_000;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -59,7 +60,6 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
   const [done, setDone] = useState<{ title: string; text: string; url?: string } | null>(null);
   const [handed, setHanded] = useState<"shared" | "saved" | null>(null);
   const [marking, setMarking] = useState(false);
-  const [linkCopied, setLinkCopied] = useState(false);
   const counted = useRef(false);
   const live = useRef(true);
   const photo = post.media_type === "image";
@@ -142,12 +142,6 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
     }
   }
 
-  async function copyReplyLink() {
-    if (!made) return;
-    setError("");
-    try { await navigator.clipboard.writeText(made.x_link); setLinkCopied(true); } catch { setError("Couldn't copy the link. Try again."); }
-  }
-
   function handedOver(how: "shared" | "saved") {
     if (!counted.current) onShared();
     counted.current = true;
@@ -161,7 +155,7 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
     if (app === "save") { download(files); onShared(); setDone({ title: "Saved.", text: "It's in your downloads." }); return; }
     const text = handCaption(caption, app);
     navigator.clipboard?.writeText(text).catch(() => {});
-    if (!navigator.canShare?.({ files })) {
+    if (app === BY_SAVING || !navigator.canShare?.({ files })) {
       download(files);
       handedOver("saved");
       return;
@@ -216,19 +210,14 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
         <button type="button" className="btn so-go" onClick={() => { setError(""); setTries((n) => n + 1); }}>Try again</button>
       ) : (
         <button type="button" className="btn so-go" onClick={send} disabled={!ready || sending}>
-          {!ready ? `Making your ${what}…` : sending ? "Posting…" : app === "save" ? `Save ${what}` : toChannel ? "Post to our channel" : `Open ${name}`}
+          {!ready ? `Making your ${what}…` : sending ? "Posting…" : app === "save" ? `Save ${what}` : toChannel ? "Post to our channel" : app === BY_SAVING ? `Save ${what} for ${name}` : `Open ${name}`}
         </button>
       )}
       <p className="so-note" aria-live="polite">
-        {handed === "saved" ? "Saved to your downloads. " : ""}
+        {handed === "saved" ? app === BY_SAVING ? `Saved. Open ${name}, tap + and pick it, then paste the caption. ` : "Saved to your downloads. " : ""}
         {handed && !posted ? <button type="button" onClick={() => mark(true)} disabled={marking}>Mark as posted</button>
-          : error || handed ? "" : !ready ? "The first time can take a few minutes." : toChannel ? "Goes straight to the channel." : app === "save" ? "" : `This copies the caption. Pick ${name} in the next menu.`}
+          : error || handed ? "" : !ready ? "The first time can take a few minutes." : toChannel ? "Goes straight to the channel." : app === "save" ? "" : app === BY_SAVING ? "This copies the caption too." : `This copies the caption. Pick ${name} in the next menu.`}
       </p>
-      {app === "x" && made && (handed || posted) ? (
-        <button type="button" className="btn ghost so-reply" onClick={copyReplyLink} aria-live="polite">
-          {linkCopied ? <><Check aria-hidden />Copied. Paste it as the first reply</> : <><Link2 aria-hidden />Copy link for the first reply</>}
-        </button>
-      ) : null}
     </>
   );
 }

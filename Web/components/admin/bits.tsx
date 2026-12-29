@@ -46,15 +46,15 @@ export function Pager({
 }
 
 export function Tabs<T extends string>({
-  value, options, onChange, counts,
-}: { value: T; options: readonly T[]; onChange: (v: T) => void; counts?: Partial<Record<T, number | undefined>> }) {
+  value, options, onChange, counts, labels,
+}: { value: T; options: readonly T[]; onChange: (v: T) => void; counts?: Partial<Record<T, number | undefined>>; labels?: Partial<Record<T, string>> }) {
   return (
     <div className="adm-tabs" role="tablist">
       {options.map((o) => {
         const n = counts?.[o];
         return (
           <button key={o} type="button" role="tab" aria-selected={o === value} className={o === value ? "on" : ""} onClick={() => onChange(o)}>
-            {o}{n ? <em>{n > 99 ? "99+" : n}</em> : null}
+            {labels?.[o] ?? o}{n ? <em>{n > 99 ? "99+" : n}</em> : null}
           </button>
         );
       })}

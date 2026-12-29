@@ -31,9 +31,19 @@ const APPS = {
   telegram: { name: 'Telegram', look: 'clean', tile: '#26A5E4', icon: <TelegramLogo size={29} /> },
   clapper: { name: 'Clapper', look: 'clean', icon: <Clapperboard size={26} color={THEME.primary} /> },
 };
+const BY_SAVING = 'clapper';   // takes no videos from the share menu, so they go through the phone's gallery
 const POLL_MS = 3000;
 const GIVE_UP_MS = 10 * 60000;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Saves files to the phone's gallery. False if the phone's owner said no. */
+async function saveToGallery(uris) {
+  const { Asset, requestPermissionsAsync } = await import('expo-media-library');   // missing from app versions built before it
+  const needsAsking = Platform.OS === 'ios' || Platform.Version < 30;
+  if (needsAsking && !(await requestPermissionsAsync(true)).granted) return false;
+  for (const uri of uris) await Asset.create(uri);
+  return true;
+}
 
 function Tile({ label, tile, posted, onPress, children }) {
   return (
@@ -65,7 +75,6 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }) {
   const [done, setDone] = useState(null);
   const [handed, setHanded] = useState(false);
   const [marking, setMarking] = useState(false);
-  const [linkCopied, setLinkCopied] = useState(false);
   const counted = useRef(false);
   const live = useRef(true);
 
@@ -149,29 +158,23 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }) {
     }
   };
 
-  const copyReplyLink = async () => {
-    setError('');
-    try {
-      await Clipboard.setStringAsync(made.x_link);
-      setLinkCopied(true);
-    } catch {
-      setError("Couldn't copy the link. Try again.");
-    }
-  };
-
   const send = async () => {
     if (toChannel) { postToChannel(); return; }
     setError('');
     const text = handCaption(caption, app);
     await Clipboard.setStringAsync(text).catch(() => {});
     try {
-      // The share menu takes one file at a time.
-      for (const uri of files) await Sharing.shareAsync(uri, { mimeType: photo ? 'image/jpeg' : 'video/mp4', dialogTitle: `Share to ${name}` });
+      if (app === BY_SAVING) {
+        if (!(await saveToGallery(files))) { setError(`Allow Anonixx to add ${what} in your phone's settings, then try again.`); return; }
+      } else {
+        // The share menu takes one file at a time.
+        for (const uri of files) await Sharing.shareAsync(uri, { mimeType: photo ? 'image/jpeg' : 'video/mp4', dialogTitle: `Share to ${name}` });
+      }
       if (!counted.current) onShared();
       counted.current = true;
       setHanded(true);
     } catch {
-      setError(`Couldn't open ${name}. Try again.`);
+      setError(app === BY_SAVING ? `Couldn't save the ${what}. Try again.` : `Couldn't open ${name}. Try again.`);
     }
   };
 
@@ -221,24 +224,19 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }) {
       <TouchableOpacity style={[s.btn, s.wide, { marginTop: 18 }, !retry && (!ready || sending) && { opacity: 0.45 }]} disabled={!retry && (!ready || sending)}
         onPress={retry ? () => { setError(''); setTries((n) => n + 1); } : send}>
         <Text style={s.btnText}>
-          {retry ? 'Try again' : !ready ? `Making your ${what}…` : sending ? 'Posting…' : toChannel ? 'Post to our channel' : `Open ${name}`}
+          {retry ? 'Try again' : !ready ? `Making your ${what}…` : sending ? 'Posting…' : toChannel ? 'Post to our channel' : app === BY_SAVING ? `Save ${what} for ${name}` : `Open ${name}`}
         </Text>
       </TouchableOpacity>
+      {handed && !posted && app === BY_SAVING ? <Text style={s.prepNote}>Saved. Open {name}, tap + and pick it, then paste the caption.</Text> : null}
       {handed && !posted ? (
         <TouchableOpacity style={s.markRow} onPress={() => mark(true)} disabled={marking} accessibilityRole="button">
           <Text style={s.mark}>Mark as posted</Text>
         </TouchableOpacity>
       ) : (
         <Text style={s.prepNote}>
-          {error || handed ? '' : !ready ? 'The first time can take a few minutes.' : toChannel ? 'Goes straight to the channel.' : `This copies the caption. Pick ${name} in the next menu.`}
+          {error || handed ? '' : !ready ? 'The first time can take a few minutes.' : toChannel ? 'Goes straight to the channel.' : app === BY_SAVING ? 'This copies the caption too.' : `This copies the caption. Pick ${name} in the next menu.`}
         </Text>
       )}
-      {app === 'x' && made && (handed || posted) ? (
-        <TouchableOpacity style={[s.btn, s.ghost, s.wide, s.reply]} onPress={copyReplyLink} accessibilityRole="button" accessibilityLiveRegion="polite">
-          {linkCopied ? <Check size={18} color={THEME.primary} /> : <Link2 size={18} color={THEME.primary} />}
-          <Text style={s.btnText}>{linkCopied ? 'Copied. Paste it as the first reply' : 'Copy link for the first reply'}</Text>
-        </TouchableOpacity>
-      ) : null}
     </View>
   );
 }
@@ -516,7 +514,6 @@ const s = StyleSheet.create({
   prepInput: { height: 197, maxHeight: 197, fontSize: 16 },
   markRow: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
   mark: { color: THEME.text, fontSize: 14, fontFamily: 'DMSans-Bold', textDecorationLine: 'underline' },
-  reply: { flexDirection: 'row', gap: 8, marginTop: 14 },
   prepNote: { color: THEME.textSecondary, fontSize: 14, minHeight: 20, marginTop: 10, textAlign: 'center' },
   wide: { flex: 0, alignSelf: 'stretch', marginTop: 10 },
   done: { alignItems: 'center', paddingTop: 20 },

@@ -12,6 +12,7 @@ import { JourneyModal, PageDetail, type Journey } from "@/components/admin/visit
 import { LivePanel, RecentVisitors } from "@/components/admin/visitors/Live";
 import { BestTimes, CountryTastes } from "@/components/admin/visitors/Panels";
 import { usePaged } from "@/components/admin/bits";
+import { OurPosts, type Social } from "@/components/admin/visitors/OurPosts";
 
 type Period = {
   visitors: number; new_visitors: number; returning_visitors: number; sessions: number; views: number;
@@ -27,10 +28,12 @@ type Data = Partial<{
   interest_kinds: Row[];
   searches: Row[]; search_themes: Row[]; search_places: Row[]; zero_result_searches: Row[];
   referrers: Row[]; campaigns: Row[]; sources: Row[]; countries: Row[]; regions?: Row[]; cities?: Row[]; devices: Row[]; browsers: Row[];
+  social: Social;
 }>;
 
 const RANGES = [1, 7, 30, 90] as const;
-const TABS = ["overview", "live", "content", "search", "sources"] as const;
+const TABS = ["overview", "live", "content", "search", "sources", "posts"] as const;
+const TAB_LABELS = { posts: "Our posts" };
 
 /** "▲ 18%" against the period before; lower is better for bounce rate. */
 function Delta({ now, before, lowerIsBetter }: { now: number; before: number; lowerIsBetter?: boolean }) {
@@ -99,7 +102,7 @@ export default function VisitorsPage() {
           {RANGES.map((r) => <button key={r} type="button" className={days === r ? "on" : ""} onClick={() => setDays(r)}>{r === 1 ? "Today" : `${r}d`}</button>)}
         </div>
       </div>
-      <Tabs value={tab} options={TABS} onChange={setTab} />
+      <Tabs value={tab} options={TABS} labels={TAB_LABELS} onChange={setTab} />
       {error ? <p className="err">{error}</p> : null}
 
       {tab === "live" ? (
@@ -113,6 +116,7 @@ export default function VisitorsPage() {
           {tab === "content" ? <Content d={data} days={days} pick={pick} /> : null}
           {tab === "search" ? <Search d={data} /> : null}
           {tab === "sources" ? <Sources d={data} /> : null}
+          {tab === "posts" && data.social ? <OurPosts d={data.social} /> : null}
         </div>
       )}
 

@@ -443,3 +443,35 @@
 .adm-main > h2 + p.muted { margin: 0 0 16px; font-size: 14px; }
 .ade-test { align-self: flex-end; text-decoration: none; }
 .adm-btn.off { opacity: 0.45; pointer-events: none; }
+
+/* Visitors → Our posts */
+.adm-posts { list-style: none; margin: 0; padding: 0; }
+.adm-posts li { display: grid; grid-template-columns: 48px minmax(0, 1fr) repeat(4, 64px); gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.adm-posts li:last-child { border: 0; }
+.adm-posts small { color: var(--muted); font-size: 12.5px; }
+.adm-posts .pic { position: relative; width: 48px; height: 64px; border-radius: 10px; background: var(--surface-alt); }
+.adm-posts .pic img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
+.adm-posts .pic i { position: absolute; right: -5px; bottom: -5px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; border: 2px solid var(--surface); }
+.adm-posts .pic svg { width: 11px; height: 11px; }
+.adm-posts .facebook { background: #1877f2; }
+.adm-posts .instagram { background: #dd2a7b; }
+.adm-posts .what { min-width: 0; display: grid; gap: 3px; }
+.adm-posts .what > a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 15px; font-weight: 700; line-height: 1.3; color: inherit; }
+.adm-posts .n { display: grid; gap: 1px; text-align: right; }
+.adm-posts .n b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.adm-posts .visits b { color: var(--rose); }
+.adm-linktest { align-self: start; }
+.adm-linktest p { margin: 0; }
+.adm-versus { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.adm-versus > div { padding: 14px; border-radius: 14px; background: var(--surface-alt); display: grid; gap: 8px; align-content: start; }
+.adm-versus > div:last-child { box-shadow: inset 0 0 0 1.5px var(--rose); }
+.adm-versus h4 { margin: 0; font-size: 14px; }
+.adm-versus p { margin: 0; display: grid; font-size: 13px; color: var(--muted); }
+.adm-versus p b { font-size: 20px; color: var(--fg); font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  .adm-posts li { grid-template-columns: 48px repeat(4, minmax(0, 1fr)); row-gap: 8px; }
+  .adm-posts .pic { grid-row: 1 / 3; align-self: start; }
+  .adm-posts .what { grid-column: 2 / -1; }
+  .adm-posts .n { text-align: left; }
+  .adm-posts .n b { font-size: 15px; }
+}

@@ -1,10 +1,11 @@
 """Background monitor: alerts super admins about failures and spikes (each type at most once
-per COOLDOWN), sends a daily digest, and scores newly flagged posts for risk."""
+per COOLDOWN), sends a daily digest, scores newly flagged posts for risk and reads our social posts' numbers."""
 import asyncio
 import logging
 from datetime import datetime, timedelta, timezone
 
 from app.config import settings
+from app.services import social_stats
 
 log = logging.getLogger(__name__)
 
@@ -157,7 +158,7 @@ async def score_flagged(db, limit: int = 10) -> int:
 
 
 async def run_once(db) -> None:
-    for step in (check_alerts, daily_digest, score_flagged):
+    for step in (check_alerts, daily_digest, score_flagged, social_stats.collect):
         try:
             await step(db)
         except Exception as e:
