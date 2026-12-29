@@ -1,8 +1,8 @@
 "use client";
-// Super admin's Share sheet: the drop as an Anonixx-look video or photos for TikTok, X, Telegram and Clapper,
+// Super admin's Share sheet: the drop as an Anonixx-look video or photos for TikTok, X and Telegram,
 // our own pages, or the link. App twin: Frontend/src/components/feed/AdminShareSheet.jsx.
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, Clapperboard, Download, Instagram, Link2, Loader2, Share2 } from "lucide-react";
+import { Check, ChevronLeft, Download, Instagram, Link2, Loader2, Share2 } from "lucide-react";
 import { TelegramLogo, TikTokLogo, WhatsAppLogo, XLogo } from "./BrandLogos";
 import Sheet from "./Sheet";
 import PagesSheet from "./PagesSheet";
@@ -10,7 +10,7 @@ import { api, ApiError, type Post } from "@/lib/api";
 import { ago } from "@/lib/activity";
 import { dropShareUrl, myInviteCode, handCaption, shareTarget, type ShareMedium } from "@/lib/shareLink";
 
-type App = "tiktok" | "x" | "telegram" | "clapper" | "save";
+type App = "tiktok" | "x" | "telegram" | "save";
 type SocialFile = { status: "ready" | "making" | "failed"; kind: "video" | "photo"; urls: string[]; caption: string; telegram: boolean };
 type Posted = Partial<Record<App, { at: string; by_hand: boolean }>>;
 type Job = { id: string; status: string; error?: string; platforms: { telegram?: { status?: string; url?: string; error?: string } } };
@@ -19,10 +19,8 @@ const APPS: Record<App, { name: string; look: "clean"; tile: string; icon: React
   tiktok: { name: "TikTok", look: "clean", tile: "so-black", icon: <TikTokLogo /> },
   x: { name: "X", look: "clean", tile: "so-black", icon: <XLogo /> },
   telegram: { name: "Telegram", look: "clean", tile: "so-telegram", icon: <TelegramLogo /> },
-  clapper: { name: "Clapper", look: "clean", tile: "", icon: <Clapperboard aria-hidden /> },
   save: { name: "Save", look: "clean", tile: "", icon: <Download aria-hidden /> },
 };
-const BY_SAVING: App = "clapper";   // takes no videos from the share menu, so they go through the phone's gallery
 const POLL_MS = 3000;
 const GIVE_UP_MS = 10 * 60_000;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -155,7 +153,7 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
     if (app === "save") { download(files); onShared(); setDone({ title: "Saved.", text: "It's in your downloads." }); return; }
     const text = handCaption(caption, app);
     navigator.clipboard?.writeText(text).catch(() => {});
-    if (app === BY_SAVING || !navigator.canShare?.({ files })) {
+    if (!navigator.canShare?.({ files })) {
       download(files);
       handedOver("saved");
       return;
@@ -210,13 +208,13 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
         <button type="button" className="btn so-go" onClick={() => { setError(""); setTries((n) => n + 1); }}>Try again</button>
       ) : (
         <button type="button" className="btn so-go" onClick={send} disabled={!ready || sending}>
-          {!ready ? `Making your ${what}…` : sending ? "Posting…" : app === "save" ? `Save ${what}` : toChannel ? "Post to our channel" : app === BY_SAVING ? `Save ${what} for ${name}` : `Open ${name}`}
+          {!ready ? `Making your ${what}…` : sending ? "Posting…" : app === "save" ? `Save ${what}` : toChannel ? "Post to our channel" : `Open ${name}`}
         </button>
       )}
       <p className="so-note" aria-live="polite">
-        {handed === "saved" ? app === BY_SAVING ? `Saved. Open ${name}, tap + and pick it, then paste the caption. ` : "Saved to your downloads. " : ""}
+        {handed === "saved" ? "Saved to your downloads. " : ""}
         {handed && !posted ? <button type="button" onClick={() => mark(true)} disabled={marking}>Mark as posted</button>
-          : error || handed ? "" : !ready ? "The first time can take a few minutes." : toChannel ? "Goes straight to the channel." : app === "save" ? "" : app === BY_SAVING ? "This copies the caption too." : `This copies the caption. Pick ${name} in the next menu.`}
+          : error || handed ? "" : !ready ? "The first time can take a few minutes." : toChannel ? "Goes straight to the channel." : app === "save" ? "" : `This copies the caption. Pick ${name} in the next menu.`}
       </p>
     </>
   );
@@ -264,7 +262,7 @@ export default function SocialShare({ post, uid, onClose, onCopied }: { post: Po
         <section className="so-group">
           <h4>Post the {what}</h4>
           <div className="so-grid">
-            {(["tiktok", "x", "telegram", "clapper"] as const).map((id) => (
+            {(["tiktok", "x", "telegram"] as const).map((id) => (
               <Tile key={id} label={APPS[id].name} tile={APPS[id].tile} posted={!!posted[id]} onClick={() => setApp(id)}>{APPS[id].icon}</Tile>
             ))}
             <Tile label="Our pages" tile="so-pages" onClick={() => setPages(true)}><Instagram aria-hidden /></Tile>

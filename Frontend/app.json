@@ -33,9 +33,6 @@
         "RECORD_AUDIO",
         "CAMERA"
       ],
-      "blockedPermissions": [
-        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
-      ],
       "package": "com.anonixx.app",
       "intentFilters": [
         {
@@ -100,15 +97,7 @@
         }
       ],
       "react-native-compressor",
-      "expo-sharing",
-      [
-        "expo-media-library",
-        {
-          "photosPermission": "Anonixx needs access to your photos to share images and videos in chat.",
-          "savePhotosPermission": "Anonixx saves videos and photos to your phone when you ask it to.",
-          "granularPermissions": []
-        }
-      ]
+      "expo-sharing"
     ],
     "extra": {
       "eas": {
