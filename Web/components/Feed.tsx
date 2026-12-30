@@ -35,8 +35,8 @@ type Item =
   | { kind: "live"; key: string; live: LiveCard }
   | { kind: "status" };
 
-// Guests see the "Heads up" sign-up card once a visit, after this many drops.
-const JOIN_AFTER = 20;
+// Guests see the "Heads up" sign-up card once a visit, when they reach this drop.
+const JOIN_AT = 9;
 const JOIN_SHOWN_KEY = "anonixx.join.shown";
 let joinShown = false; // when storage is blocked
 const joinWasShown = () => { try { return joinShown || sessionStorage.getItem(JOIN_SHOWN_KEY) === "1"; } catch { return joinShown; } };
@@ -116,7 +116,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
   const [ended, setEnded] = useState(false);
   const [replay, setReplay] = useState<string[]>([]);
   const [active, setActive] = useState(0);
-  // Guests: after JOIN_AFTER drops, once a visit, the "Heads up" card opens over the feed, which stops
+  // Guests: at drop JOIN_AT, once a visit, the "Heads up" card opens over the feed, which stops
   // scrolling until they choose: join (the sign-up screen on top), sign in, or Not now.
   const [joinPrompt, setJoinPrompt] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
@@ -371,7 +371,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     if (!ready || user) { setJoinPrompt(false); setJoinOpen(false); return; }
     let seen = 0;
     for (let i = 0; i <= active && i < items.length; i++) if (items[i].kind === "post") seen++;
-    if (seen > JOIN_AFTER && !joinWasShown()) {
+    if (seen >= JOIN_AT && !joinWasShown()) {
       markJoinShown();
       setJoinPrompt(true);
     }

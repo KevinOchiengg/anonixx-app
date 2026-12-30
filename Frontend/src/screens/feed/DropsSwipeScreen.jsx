@@ -370,8 +370,8 @@ const PaywallLock = ({ poster, price, busy, onUnlock }) => (
 
 // Admin video drops marked for guests: GUEST_PREVIEW_SECONDS, then sign up to keep watching.
 const GUEST_PREVIEW_SECONDS = 9;
-// Guests get the Heads up card (to sign-up) once a visit, after this many drops.
-const GUEST_SIGNUP_AFTER = 20;
+// Guests get the Heads up card (to sign-up) once a visit, when they reach this drop.
+const GUEST_SIGNUP_AT = 9;
 let headsUpShown = false; // once each time the app is opened
 const openSignUp = (navigation) => navigation.navigate('AuthNav', { screen: 'SignUp', params: { fromFeed: true } });
 
@@ -1901,7 +1901,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
     return () => clearTimeout(t);
   }, [onScreenId, screenFocused, interested]);
 
-  // Guests: the "Heads up" card opens once a visit, after 20 drops; it leads to sign-up
+  // Guests: the "Heads up" card opens once a visit, at the 9th drop; it leads to sign-up
   // or sign-in, or Not now (same as the website).
   const guestSeen = useRef(new Set());
   const [headsUp, setHeadsUp] = useState(false);
@@ -1912,7 +1912,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
     const key = item.__replayKey || item.id;
     if (guestSeen.current.has(key)) return;
     guestSeen.current.add(key);
-    if (guestSeen.current.size > GUEST_SIGNUP_AFTER) {
+    if (guestSeen.current.size >= GUEST_SIGNUP_AT) {
       headsUpShown = true;
       setHeadsUp(true);
     }
