@@ -156,7 +156,7 @@ const PostRow = React.memo(({ item, onDelete, editing, onEdit, onChangeText, onS
     ) : null}
     {editing != null ? (
       <TouchableOpacity onPress={onMature} style={[st.sortChip, mature && st.sortChipOn, { alignSelf: 'flex-start', marginTop: 8 }]} activeOpacity={0.8}>
-        <Text style={[st.sortText, mature && st.sortTextOn]}>Mature: blurred until tapped</Text>
+        <Text style={[st.sortText, mature && st.sortTextOn]}>Sensitive: blurred until tapped</Text>
       </TouchableOpacity>
     ) : null}
     {editing == null ? (

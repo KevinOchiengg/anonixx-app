@@ -466,7 +466,7 @@ async def list_drops(
             "video_edit":        d.get("video_edit") if d.get("is_admin_drop") else None,
             "duration_seconds":  d.get("duration_seconds"),
             "sound":             d.get("sound"),
-            "mature":            bool(d.get("blur")),
+            "mature":            bool(d.get("sensitive")),   # the blur tick; the 18+ label is `sensitivity`
             "report_count":      d.get("report_count", 0),
             "moderation_status": d.get("moderation_status"),
             "created_at":        d["created_at"].isoformat() if d.get("created_at") else None,
@@ -512,7 +512,7 @@ class AdminEditDropRequest(BaseModel):
     video_edit: Optional[dict] = None         # video drops: trim window + text over the video
     sound_id: Optional[str] = None            # super admin: a Sounds library track; "" removes it
     sound_mute_original: Optional[bool] = None
-    mature: Optional[bool] = None             # blurred for every viewer until tapped
+    mature: Optional[bool] = None             # the blur tick: veiled for every viewer until tapped
 
 
 @router.patch("/drops/{drop_id}", summary="Edit the text of a post made by an admin (users' posts stay untouchable)")
@@ -554,10 +554,8 @@ async def edit_admin_drop(
         extra["video_edit"] = clean_video_edit(edit)
 
     if data.mature is not None:
-        from app.utils.content_mode import classify_sensitivity, held
-        extra["blur"] = data.mature and drop.get("kind") != "hookup"   # hookups are never veiled
-        # A held photo or video only leaves review through the media review list.
-        extra["sensitivity"] = "mature" if held(drop) else classify_sensitivity(text, marked_mature=data.mature)
+        # Only the veil. The 18+ label (Google, the age question) never changes here.
+        extra["sensitive"] = data.mature and drop.get("kind") != "hookup"   # hookups are never veiled
 
     unset: dict = {}
     if data.sound_id is not None:
@@ -592,7 +590,7 @@ async def edit_admin_drop(
     if data.sound_id is not None:
         out["sound"] = extra.get("sound")
     if data.mature is not None:
-        out["mature"] = data.mature
+        out["mature"] = extra["sensitive"]
     return out
 
 

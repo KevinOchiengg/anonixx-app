@@ -241,7 +241,7 @@ export default function AdminPosts() {
                           className="adm-edit" rows={4} maxLength={900} autoFocus value={editing.text}
                           onChange={(e) => setEditing({ ...editing, text: e.target.value })} aria-label="Post text"
                         />
-                        <label className="small"><input type="checkbox" checked={editing.mature} onChange={(e) => setEditing({ ...editing, mature: e.target.checked })} /> Mature: blurred until the viewer taps</label>
+                        <label className="small"><input type="checkbox" checked={editing.mature} onChange={(e) => setEditing({ ...editing, mature: e.target.checked })} /> Sensitive: blurred until the viewer taps</label>
                       </>
                     ) : null}
                     {on === "video" && d.media_url ? (
