@@ -80,9 +80,11 @@ function ConfessionCard({ post, headline, fontStyle, onKnock, extend }: Props) {
   return (
     <div className={`cc cc-${cat}`} style={{ "--cc-tint": meta.tint } as React.CSSProperties}>
       <CategoryLabel c={cat} />
-      <div className={`cc-copy${open ? " open" : ""}`} ref={copyRef} id={`cc-${post.id}`}>
-        {head ? <Head className={`cc-head${body ? "" : " solo"}`} style={fontStyle}>{head}</Head> : null}
-        {body ? (headline && !head ? <h1 className={`cc-body lead${segs ? "" : " plain"}`}>{segs ? <Marks segs={segs} /> : body}</h1> : <p className={`cc-body${head ? "" : " lead"}${segs ? "" : " plain"}`}>{segs ? <Marks segs={segs} /> : body}</p>) : null}
+      <div className="cc-frame">
+        <div className={`cc-copy${open ? " open" : ""}`} ref={copyRef} id={`cc-${post.id}`}>
+          {head ? <Head className={`cc-head${body ? "" : " solo"}`} style={fontStyle}>{head}</Head> : null}
+          {body ? (headline && !head ? <h1 className={`cc-body lead${segs ? "" : " plain"}`}>{segs ? <Marks segs={segs} /> : body}</h1> : <p className={`cc-body${head ? "" : " lead"}${segs ? "" : " plain"}`}>{segs ? <Marks segs={segs} /> : body}</p>) : null}
+        </div>
       </div>
       {cut || open ? (
         <button type="button" className="cc-more" onClick={toggle} aria-expanded={open} aria-controls={`cc-${post.id}`}>
@@ -108,10 +110,12 @@ export function ConfessionPreview({ category, text, facts = [], name, placeholde
   return (
     <div className={`cc cc-preview cc-${category}`} style={{ "--cc-tint": CATEGORIES[category].tint } as React.CSSProperties} aria-live="polite">
       <div className="cc-preview-top"><CategoryLabel c={category} />{right}</div>
-      <div className="cc-copy">
-        {head ? <p className={`cc-head${body ? "" : " solo"}`}>{head}</p> : null}
-        {body ? <p className={`cc-body${head ? "" : " lead"}`}>{body}</p> : null}
-        {!head && !body ? <p className="cc-body cc-empty">{placeholder || "Your confession shows here as you write."}</p> : null}
+      <div className="cc-frame">
+        <div className="cc-copy">
+          {head ? <p className={`cc-head${body ? "" : " solo"}`}>{head}</p> : null}
+          {body ? <p className={`cc-body${head ? "" : " lead"}`}>{body}</p> : null}
+          {!head && !body ? <p className="cc-body cc-empty">{placeholder || "Your confession shows here as you write."}</p> : null}
+        </div>
       </div>
       <Chips facts={facts} />
       {name ? <span className="cc-by">{name} · just now</span> : null}

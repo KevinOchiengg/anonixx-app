@@ -126,7 +126,7 @@ function ConfessionCard({
   const scrollRef = useRef(null);
   useEffect(() => { setOpen(false); }, [post.id]);
   // Open text gets the room left after the label, chips, action and the slide's insets.
-  const openMax = Math.max(rs(160), winH - topInset - bottomInset - rp(250));
+  const openMax = Math.max(rs(160), winH - topInset - bottomInset - rp(262));
   const toggle = () => {
     if (open) scrollRef.current?.scrollTo({ y: 0, animated: false });
     setOpen((o) => !o);
@@ -166,19 +166,22 @@ function ConfessionCard({
           </View>
 
           {/* Closed, taps pass through to the double-tap layer; open, the text scrolls on its own. */}
-          {open ? (
-            <ScrollView
-              ref={scrollRef}
-              style={{ maxHeight: openMax }}
-              nestedScrollEnabled
-              showsVerticalScrollIndicator
-              contentContainerStyle={c.openPad}
-            >
-              {copy}
-            </ScrollView>
-          ) : (
-            <View pointerEvents="none">{copy}</View>
-          )}
+          <View style={c.frame} pointerEvents="box-none">
+            <View pointerEvents="none" style={[c.line, { borderLeftColor: meta.tint }]} />
+            {open ? (
+              <ScrollView
+                ref={scrollRef}
+                style={{ maxHeight: openMax }}
+                nestedScrollEnabled
+                showsVerticalScrollIndicator
+                contentContainerStyle={c.openPad}
+              >
+                {copy}
+              </ScrollView>
+            ) : (
+              <View pointerEvents="none">{copy}</View>
+            )}
+          </View>
         </View>
 
         {(cut || open) && (
@@ -232,10 +235,13 @@ export const ConfessionPreview = React.memo(({ category, text, facts = [], name,
         </View>
         {right}
       </View>
-      <View style={c.copy}>
-        {head ? <Text style={[c.head, p.head]}>{head}</Text> : null}
-        {body ? <Text style={[c.body, p.body]}>{body}</Text> : null}
-        {!head && !body ? <Text style={[c.body, p.body, { color: T.textMute }]}>{placeholder || 'Your confession shows here as you write.'}</Text> : null}
+      <View style={c.frame}>
+        <View pointerEvents="none" style={[c.line, { borderLeftColor: meta.tint }]} />
+        <View style={c.copy}>
+          {head ? <Text style={[c.head, p.head]}>{head}</Text> : null}
+          {body ? <Text style={[c.body, p.body]}>{body}</Text> : null}
+          {!head && !body ? <Text style={[c.body, p.body, { color: T.textMute }]}>{placeholder || 'Your confession shows here as you write.'}</Text> : null}
+        </View>
       </View>
       {facts.length > 0 && (
         <View style={[c.chips, { marginLeft: rp(16) }]}>
@@ -256,6 +262,12 @@ const c = StyleSheet.create({
     marginBottom: rp(14),
   },
   labelText: { fontFamily: 'DMSans-Bold', fontSize: rf(12), letterSpacing: 1.2, textTransform: 'uppercase' },
+  frame: { paddingLeft: rp(16), paddingVertical: rp(6) },
+  // A coral border that starts to turn in at both ends; with no top or bottom border the tips thin out to nothing.
+  line: {
+    position: 'absolute', left: 0, top: 0, bottom: 0, width: rs(12),
+    borderLeftWidth: 1.5, borderTopLeftRadius: rs(10), borderBottomLeftRadius: rs(10),
+  },
   copy: { gap: rp(10) },
   head: {
     fontFamily: 'Fraunces-SemiBoldItalic', fontSize: rf(21), lineHeight: rf(28), color: T.text,
