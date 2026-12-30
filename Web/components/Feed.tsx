@@ -455,7 +455,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
     );
     root.querySelectorAll("[data-idx]").forEach((n) => io.observe(n));
     return () => io.disconnect();
-  }, [items.length]);
+  }, [items, adultLocked]);   // slides are swapped for new ones when either changes
 
   useEffect(() => {
     const it = items[active];
