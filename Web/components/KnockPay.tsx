@@ -13,6 +13,7 @@ import { markKnocked } from "@/lib/knocked";
 import { canAskPush, markPushAsked, turnOnPush } from "@/lib/pushAsk";
 
 type Pack = { id: string; coins: number; display_price: string };
+/** `kind: "person"`: a knock on someone with no drop, so `id` is their user id. */
 type Target = { id: string; anonymous_name?: string | null; kind?: string | null; ask?: boolean };
 const PHONE_KEY = "anonixx.mpesa.phone";
 
@@ -27,9 +28,10 @@ export function useKnock(onToast?: (m: string) => void) {
     if (busy) return;
     setBusy(post.id);
     try {
-      const viaProfile = !!post.kind && post.kind !== "hookup";
+      const person = post.kind === "person";
+      const viaProfile = !person && !!post.kind && post.kind !== "hookup";
       const r = await api<{ connection_id?: string; status?: string; already?: boolean; already_unlocked?: boolean }>("/unlock-requests", {
-        body: { target_type: "drop", target_id: post.id, payment_method: "coins", ...(viaProfile ? { via_profile: true } : {}) },
+        body: { target_type: person ? "user" : "drop", target_id: post.id, payment_method: "coins", ...(viaProfile ? { via_profile: true } : {}) },
       });
       refresh();
       if (r.connection_id) {
@@ -83,12 +85,26 @@ export function useKnock(onToast?: (m: string) => void) {
     if (ok) await payIn(post);
   }, [busy, user?.is_premium, user?.coin_balance, confirm, payIn]);
 
+  /** From a profile: their live post, else their latest confession, else them. Already linked opens the chat. */
+  const knockPerson = useCallback(async (userId: string, name?: string | null) => {
+    const who = name || "They";
+    try {
+      const t = await api<{ connection_id: string | null; post: Target | null; person?: boolean }>(`/chat-profile/${userId}/knock-target`);
+      if (t.connection_id) { router.push(`/chat/${t.connection_id}`); return; }
+      const target = t.post || (t.person ? { id: userId, kind: "person", anonymous_name: name } : null);
+      if (target) await knock(target);
+      else onToast?.(`${who} isn't taking Knocks right now.`);
+    } catch (e) {
+      onToast?.((e as Error).message);
+    }
+  }, [knock, onToast, router]);
+
   const ui = (
     <>
       {pay ? <PaySheet need={Math.max(1, COST.linkUp - (user?.coin_balance ?? 0))} name={pay.anonymous_name ?? null} onClose={() => setPay(null)} onPaid={() => { const p = pay; setPay(null); payIn(p); }} /> : null}
     </>
   );
-  return { knock, busy, ui };
+  return { knock, knockPerson, busy, ui };
 }
 
 function PaySheet({ need, name, onClose, onPaid }: { need: number; name: string | null; onClose: () => void; onPaid: () => void }) {

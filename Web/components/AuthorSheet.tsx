@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import AuthorAvatar from "./AuthorAvatar";
-import { api, type Post } from "@/lib/api";
+import { api } from "@/lib/api";
 import Sheet from "./Sheet";
 import { Link2 } from "./feedicons";
 import { MapPin } from "lucide-react";
@@ -24,27 +24,22 @@ type Profile = {
 
 const GENDER: Record<string, string> = { male: "Male", female: "Female", nonbinary: "Non-binary" };
 
-export default function AuthorSheet({
-  post, onClose, onLinkUp, ask = false,
-}: {
-  post: Post;
-  onClose: () => void;
-  onLinkUp: (post: Post) => void;
-  ask?: boolean;
-}) {
+type Who = { user_id?: string | null; anonymous_name?: string | null; avatar_url?: string | null; gender?: string | null };
+
+export default function AuthorSheet({ who, onClose, onLinkUp }: { who: Who; onClose: () => void; onLinkUp: () => void }) {
   const [p, setP] = useState<Profile | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let live = true;
-    api<Profile>(`/connect/profile/id/${post.user_id}`)
+    api<Profile>(`/connect/profile/id/${who.user_id}`)
       .then((r) => { if (live) setP(r); })
       .catch((e) => { if (live) setError((e as Error).message || "Could not load this profile."); });
     return () => { live = false; };
-  }, [post.user_id]);
+  }, [who.user_id]);
 
-  const name = p?.anonymous_name || post.anonymous_name || "Anonymous";
-  const avatar = p?.avatar_url || post.avatar_url;
+  const name = p?.anonymous_name || who.anonymous_name || "Anonymous";
+  const avatar = p?.avatar_url || who.avatar_url;
   const canLinkUp = p ? !p.is_self : false;
 
   return (
@@ -52,7 +47,7 @@ export default function AuthorSheet({
       <Sheet onClose={onClose} tall>
         <div className="ap">
           <div className="ap-avatar">
-            <AuthorAvatar src={avatar} seed={post.user_id} name={name} gender={p?.gender ?? post.author_gender} size={84} />
+            <AuthorAvatar src={avatar} seed={who.user_id} name={name} gender={p?.gender ?? who.gender} size={84} />
           </div>
           <h3 className="ap-name">{name}</h3>
 
@@ -90,10 +85,10 @@ export default function AuthorSheet({
                 <p className="u-copy">This is how others see you.</p>
               ) : canLinkUp ? (
                 <>
-                  <button className="u-cta" onClick={() => { onClose(); onLinkUp(post); }}>
+                  <button className="u-cta" onClick={() => { onClose(); onLinkUp(); }}>
                     <Link2 />Link Up
                   </button>
-                  <p className="u-hint">"They decide. No answer in 7 days, your coins come back."</p>
+                  <p className="u-hint">They decide. No answer in 7 days, your coins come back.</p>
                 </>
               ) : null}
             </>

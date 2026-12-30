@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from typing import List, Optional
 from datetime import datetime, timedelta, timezone
 from bson import ObjectId
+from pymongo.errors import DuplicateKeyError
 
 from app.database import get_database
 from app.dependencies import get_current_user_id
@@ -59,7 +60,7 @@ DOOR_COPY = {
 INTENT_CHIPS = {"free-tonight", "can-host", "can-pick-up", "drinks-first", "just-talk", "nearby"}
 
 class CreateUnlockRequestBody(BaseModel):
-    target_type: str            # "drop" — the only target type now
+    target_type: str            # "drop", or "user": a knock on someone who has no drop to knock on
     target_id: str
     payment_method: str = "coins"
     # Optional photo/video so the owner has an idea who's knocking.
@@ -88,8 +89,17 @@ class AcceptAllBody(BaseModel):
 
 async def _resolve_target(target_type: str, target_id: str, db) -> dict:
     """{doc, owner_id, target_expires_at, confession_snippet}. target_expires_at is None if it never expires."""
+    if target_type == "user":
+        user = await db["users"].find_one({"_id": ObjectId(target_id)}, {"anonymous_name": 1}) if ObjectId.is_valid(target_id) else None
+        if not user:
+            raise HTTPException(status_code=404, detail="Room not found.")
+        return {
+            "doc": {"_id": user["_id"], "kind": "person", "sender_id": target_id, "confession": "",
+                    "sender_anonymous_name": user.get("anonymous_name") or "Anonymous"},
+            "owner_id": target_id, "target_expires_at": None, "confession_snippet": "",
+        }
     if target_type != "drop":
-        raise HTTPException(status_code=400, detail="target_type must be 'drop'.")
+        raise HTTPException(status_code=400, detail="target_type must be 'drop' or 'user'.")
 
     try:
         doc = await db["drops"].find_one({"_id": ObjectId(target_id)})
@@ -229,8 +239,6 @@ async def create_unlock_request(
     current_user_id: str = Depends(get_current_user_id),
     db = Depends(get_database),
 ):
-    if data.target_type != "drop":
-        raise HTTPException(status_code=400, detail="target_type must be 'drop'.")
     if data.payment_method != "coins":
         # Only coins for now; card/M-Pesa charges on accept aren't supported.
         raise HTTPException(status_code=501, detail="Only coin unlocks are supported right now.")
@@ -268,8 +276,8 @@ async def create_unlock_request(
     if await is_blocked_between(db, owner_id, current_user_id):
         raise HTTPException(status_code=404, detail="Room not found.")
     owner_room = await db["chat_profiles"].find_one({"user_id": owner_id}, {"knocks_open": 1, "knocks_paused_until": 1, "door_rule": 1}) or {}
-    from app.api.v1.chat_profile import knocks_open_of
-    if not knocks_open_of(owner_room):
+    from app.api.v1.chat_profile import knocks_open_of, takes_person_knocks
+    if not knocks_open_of(owner_room) or (data.target_type == "user" and not await takes_person_knocks(db, owner_id)):
         raise HTTPException(status_code=403, detail="This Room isn't taking knocks right now.")
 
     # The peek: only pieces of the knocker's own Room.
@@ -391,7 +399,16 @@ async def _ask(data, doc, owner_id, requester_id, requester, requester_name, sni
         "status": "pending", "connection_id": None, "created_at": now, "responded_at": None,
         "expires_at": now + timedelta(days=REQUEST_EXPIRY_DAYS), "held": cost,
     }
-    await db["drop_unlock_requests"].insert_one(req_doc)
+    try:
+        await db["drop_unlock_requests"].insert_one(req_doc)
+    except DuplicateKeyError:
+        # The same knock landed twice at once: keep the first and give this one's coins back.
+        if cost > 0:
+            await credit_coins(
+                db=db, user_id=requester_id, amount=cost, reason="linkup_refund",
+                description="Knock refunded: it was already sent", meta={"drop_id": data.target_id},
+            )
+        return {"status": "pending", "already": True, "cost": cost}
     request_id = str(req_doc["_id"])
     await emit_unlock_request_received(owner_id, {"request_id": request_id, "requester_anonymous_name": requester_name})
     await activity.record(db, owner_id, "linkup_request", actor_id=requester_id, text=pitch, url="/inbox")

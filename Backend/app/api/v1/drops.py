@@ -3097,6 +3097,9 @@ async def _complete_unlock(
             {"$set": {"expires_at": now_utc() + timedelta(days=grace_days)}},
         )
 
+    if drop.get("kind") == "person":   # no drop was unlocked, and they just accepted the knock themselves
+        return
+
     # Notify sender
     unlock_count = drop.get("unlock_count", 0) + 1
     await send_push_notification(

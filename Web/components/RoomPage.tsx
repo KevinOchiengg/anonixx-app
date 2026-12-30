@@ -28,6 +28,7 @@ type Preview = {
   };
   inside: boolean;
   post: { id: string; kind: "hookup" | "confession" | null; content: string; hookup: Hookup; live_until: string | null; live: boolean; linkup_count: number } | null;
+  person?: boolean;   // no live post, but they can be knocked on directly
   connection_id: string | null;
   my_request: { id: string; status: string } | null;
   incoming_request: { id: string } | null;
@@ -233,10 +234,11 @@ function Inner({ userId, postId }: { userId: string; postId: string | null }) {
         <span>{name} isn&apos;t answering the door right now. Come back later.</span>
       </div>
     );
-  } else if (live && post) {
+  } else if ((live && post) || p.person) {
+    const target = live && post ? { id: post.id, kind: post.kind } : { id: userId, kind: "person" };
     bar = (
       <div className="rm-bar knock">
-        <button className="rm-knock" onClick={() => knockIn({ id: post.id, anonymous_name: name })}>
+        <button className="rm-knock" onClick={() => knockIn({ ...target, anonymous_name: name })}>
           <KnockLabel name={name} />
         </button>
         <small>{cost ? `They decide. No answer in 7 days, your ${cost} coins come back.` : "Free for you. They decide."}</small>
@@ -245,7 +247,7 @@ function Inner({ userId, postId }: { userId: string; postId: string | null }) {
   } else {
     bar = (
       <div className="rm-bar quiet">
-        <span>{name} isn&apos;t taking knocks right now. Catch their next post on the feed.</span>
+        <span>{name} isn&apos;t taking Knocks right now.</span>
       </div>
     );
   }

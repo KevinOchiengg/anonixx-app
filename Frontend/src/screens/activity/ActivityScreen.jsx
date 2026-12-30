@@ -7,8 +7,10 @@ import {
   AtSign, Bell, Bookmark, Coins, DoorOpen, Gift, Heart, MessageCircle, Radio, Sparkles,
 } from 'lucide-react-native';
 import Avatar from '../../components/common/Avatar';
+import AnonProfileSheet from '../../components/connect/AnonProfileSheet';
 import { useUnread } from '../../context/UnreadContext';
 import { ACTIVITY_FILTERS, activityApi, openActivity, sectionOf, timeAgo } from '../../utils/activity';
+import { linkedChat } from '../../utils/knock';
 import { rs, rf, rp } from '../../utils/responsive';
 import T from '../../utils/theme';
 
@@ -41,15 +43,15 @@ const iconFor = (kind) => KIND_ICON[kind] || FALLBACK_ICON;
 function Who({ item, onPerson }) {
   const [first, second] = item.actors;
   const others = item.count - 1;
-  const name = (p) => <Text style={s.bold} onPress={() => onPerson(p.id)} suppressHighlighting>{p.name}</Text>;
+  const name = (p) => <Text style={s.bold} onPress={() => onPerson(p, item.kind)} suppressHighlighting>{p.name}</Text>;
   if (others <= 0) return name(first);
   if (others === 1 && second) return <>{name(first)} and {name(second)}</>;
   return <>{name(first)} and {others} others</>;
 }
 
-function Face({ p, size, style, onPerson }) {
+function Face({ p, kind, size, style, onPerson }) {
   return (
-    <TouchableOpacity activeOpacity={0.7} style={style} onPress={() => onPerson(p.id)} accessibilityLabel={`${p.name}'s Room`} hitSlop={4}>
+    <TouchableOpacity activeOpacity={0.7} style={style} onPress={() => onPerson(p, kind)} accessibilityLabel={`See ${p.name}'s profile`} hitSlop={4}>
       <Avatar uri={p.avatar_url} seed={p.id} name={p.name} gender={p.gender} size={size} />
     </TouchableOpacity>
   );
@@ -69,11 +71,11 @@ const RowAvatar = React.memo(({ item, onPerson }) => {
     <View style={s.ava}>
       {second ? (
         <>
-          <Face p={second} size={rs(36)} style={s.backFace} onPerson={onPerson} />
-          <Face p={first} size={rs(36)} style={s.frontFace} onPerson={onPerson} />
+          <Face p={second} kind={item.kind} size={rs(36)} style={s.backFace} onPerson={onPerson} />
+          <Face p={first} kind={item.kind} size={rs(36)} style={s.frontFace} onPerson={onPerson} />
         </>
       ) : (
-        <Face p={first} size={rs(48)} onPerson={onPerson} />
+        <Face p={first} kind={item.kind} size={rs(48)} onPerson={onPerson} />
       )}
       <View style={[s.kind, { backgroundColor: color }]}>
         <Icon size={rs(11)} color={color === T.gold ? '#1a1205' : '#fff'} strokeWidth={2.6} />
@@ -178,7 +180,16 @@ export default function ActivityScreen({ navigation }) {
   }, [items]);
 
   const onPressRow = useCallback((item) => openActivity(navigation, item.url), [navigation]);
-  const onPerson = useCallback((userId) => navigation.navigate('Room', { userId }), [navigation]);
+  const [who, setWho] = useState(null);
+  const [whoOpen, setWhoOpen] = useState(false);
+
+  // Their details card, as on the feed. Already linked opens the chat; a knock on you opens their Room to answer it.
+  const onPerson = useCallback(async (p, kind) => {
+    const chat = await linkedChat(p.id);
+    if (chat) navigation.navigate('DropChat', { connectionId: chat });
+    else if (kind === 'linkup_request') navigation.navigate('Room', { userId: p.id });
+    else { setWho(p); setWhoOpen(true); }
+  }, [navigation]);
 
   return (
     <SafeAreaView style={s.screen} edges={['top']}>
@@ -230,6 +241,14 @@ export default function ActivityScreen({ navigation }) {
           contentContainerStyle={s.list}
         />
       )}
+      <AnonProfileSheet
+        visible={whoOpen}
+        userId={who?.id}
+        anonymousName={who?.name}
+        byUser
+        onClose={() => setWhoOpen(false)}
+        navigation={navigation}
+      />
     </SafeAreaView>
   );
 }

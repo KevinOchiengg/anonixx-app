@@ -299,13 +299,14 @@ export default function RoomScreen({ route, navigation }) {
     );
   } else if (room.knocks_open === false) {
     bar = <Text style={[s.barText, { color: th.muted }]}>{name} isn't answering the door right now. Come back later.</Text>;
-  } else if (live && post) {
+  } else if ((live && post) || p.person) {
+    const target = live && post ? { id: post.id, kind: post.kind } : { id: userId, kind: 'person' };
     bar = (
       <View style={{ flex: 1, gap: rp(8) }}>
         <TouchableOpacity
           activeOpacity={0.88}
           accessibilityLabel={`Knock on ${name}'s door`}
-          onPress={() => knockIn(navigation, { id: post.id, anonymous_name: name, avatar_url: pic, content: post.content }, showToast)}
+          onPress={() => knockIn(navigation, { ...target, anonymous_name: name }, showToast)}
         >
           <LinearGradient colors={[th.accent, th.accent2]} start={{ x: 0, y: 0 }} end={{ x: 1.6, y: 1 }} style={s.knock}>
             <KnockLabel name={name} style={[s.knockText, { color: th.bg }]} />
@@ -317,7 +318,7 @@ export default function RoomScreen({ route, navigation }) {
       </View>
     );
   } else {
-    bar = <Text style={[s.barText, { color: th.muted }]}>{name} isn't taking knocks right now. Catch their next post on the feed.</Text>;
+    bar = <Text style={[s.barText, { color: th.muted }]}>{name} isn't taking Knocks right now.</Text>;
   }
 
   return (

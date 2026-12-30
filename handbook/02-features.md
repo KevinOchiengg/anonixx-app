@@ -51,7 +51,7 @@ The website has the same parts, plus public pages for Google: guides, topics, ci
 ## Rooms, Knocks and Link Up
 
 1. Every poster has a **Room**: theme, font, picture, gallery (up to 3), welcome note or audio, door rules, call permissions.
-2. Others **Knock** for free. The Link Up fee (6 coins, `COINS_UNLOCK_COST`) is held when the knock is sent.
+2. Others **Knock** for free. The Link Up fee (6 coins, `COINS_UNLOCK_COST`) is held when the knock is sent. Anyone can be knocked on, even with no drops (from 2026-12-30): the knock goes on their live hookup post, else their latest confession, else on the person (`target_type: "user"`). Never on admins, hidden Rooms, or someone taking a break from Knocks.
 3. The owner **Lets them In**. The fee is kept and a **Link Up** chat opens. Decline, cancel, no answer in 7 days, or a deleted post gives the coins back.
 4. If the owner never writes within 7 days of letting someone in, the fee is refunded.
 5. Mutual knocks connect free. Premium members link up free.
@@ -70,7 +70,7 @@ The website has the same parts, plus public pages for Google: guides, topics, ci
 
 ## Activity and alerts
 
-- **Activity centre:** knocks, replies and other things people do on your drops. Tap a face or name to open that person's Room and knock.
+- **Activity centre:** knocks, replies and other things people do on your drops. Tap a face or name for the same details card as the feed, with Link Up. If you're already linked it opens the chat; if they knocked on you it opens their Room, with Accept and Decline.
 - **Push alerts:** website (web push) and app (Expo). After you send a knock or a message, a soft "Know when they reply" card asks at most once every 7 days.
 
 ## Money

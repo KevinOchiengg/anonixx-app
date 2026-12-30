@@ -901,7 +901,7 @@ export default function Feed({ initialPosts, initialCursor, startId, fillAfterSt
             onNeedAuth={() => { setAdComments(null); setGate("Sign in to comment"); }}
           />
         ) : null}
-        {profileFor ? <AuthorSheet post={profileFor} onClose={() => setProfileFor(null)} onLinkUp={knockIn} /> : null}
+        {profileFor ? <AuthorSheet who={{ ...profileFor, gender: profileFor.author_gender }} onClose={() => setProfileFor(null)} onLinkUp={() => knockIn(profileFor)} /> : null}
         {knockUi}
         {shareFor && user?.is_super_admin ? (
           <SocialShare post={shareFor} uid={user.id} onClose={() => setShareFor(null)} onCopied={() => flash("Link copied.")} />

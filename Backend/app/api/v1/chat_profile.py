@@ -90,6 +90,14 @@ def availability_of(doc: Optional[dict], now: Optional[datetime] = None) -> str:
     return "open" if knocks_open_of(doc, now) else "break"
 
 
+async def takes_person_knocks(db, user_id: str) -> bool:
+    """Can someone knock on this member without a drop? Never on admins, hidden Rooms or unconfirmed ages."""
+    user = await db["users"].find_one({"_id": ObjectId(user_id)}, {"age_verified": 1, "is_admin": 1, "is_active": 1}) or {}
+    room = await db["chat_profiles"].find_one({"user_id": user_id}, {"knocks_open": 1, "knocks_paused_until": 1, "listing": 1})
+    return bool(user.get("age_verified")) and not user.get("is_admin") and user.get("is_active") is not False \
+        and availability_of(room) == "open"
+
+
 def closed_query(now: datetime) -> dict:
     """Mongo condition for chat_profiles not taking knocks right now (mirrors knocks_open_of)."""
     return {"knocks_open": False, "$or": [{"knocks_paused_until": None}, {"knocks_paused_until": {"$gt": now}}]}
@@ -538,7 +546,7 @@ async def get_knock_target(
     db               = Depends(get_database),
 ):
     """What a Link Up from someone's profile unlocks: their live hookup post, else their latest
-    confession. Also says if you're already linked up, so the chat opens instead."""
+    confession, else the person themself (`person`). Also says if you're already linked up, so the chat opens instead."""
     if not ObjectId.is_valid(user_id) or user_id == current_user_id:
         raise HTTPException(status_code=404, detail="Room not found.")
     user = await db["users"].find_one({"_id": ObjectId(user_id)}, {"anonymous_name": 1, "is_active": 1})
@@ -552,6 +560,7 @@ async def get_knock_target(
         "connection_id": link.get("connection_id"),
         "pending": bool(link.get("pending_id")),
         "post": {"id": str(post["_id"]), "kind": post.get("kind"), "anonymous_name": user.get("anonymous_name")} if post else None,
+        "person": not post and await takes_person_knocks(db, user_id),
     }
 
 
@@ -620,9 +629,9 @@ async def get_room_preview(
             {"sender_id": current_user_id, "unlocker_id": user_id},
         ], "removed_at": None}, {"_id": 1})
     mine = await db["drop_unlock_requests"].find_one(
-        {"requester_id": current_user_id, "target_id": post["id"], "status": {"$in": ["pending", "accepting"]}},
+        {"requester_id": current_user_id, "owner_id": user_id, "status": {"$in": ["pending", "accepting"]}, "expires_at": {"$gt": now}},
         {"_id": 1, "status": 1},
-    ) if post and user_id != current_user_id else None
+    ) if user_id != current_user_id else None
     theirs = await db["drop_unlock_requests"].find_one(
         {"requester_id": user_id, "owner_id": current_user_id, "status": "pending", "expires_at": {"$gt": now}},
         {"_id": 1, "pitch": 1, "intents": 1, "target_id": 1, "media_url": 1, "media_type": 1,
@@ -656,6 +665,7 @@ async def get_room_preview(
         "room": room,
         "inside": inside,
         "post": post,
+        "person": user_id != current_user_id and not (post and post["live"]) and await takes_person_knocks(db, user_id),
         "connection_id": str(connection["_id"]) if connection else None,
         "my_request": {"id": str(mine["_id"]), "status": mine["status"]} if mine else None,
         "incoming_request": {

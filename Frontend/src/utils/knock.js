@@ -23,14 +23,17 @@ export async function linkedChat(userId) {
   }
 }
 
-/** Returns { connectionId } | { pending, already } | { short: true } | { error }. */
-export async function payIn(postId, viaProfile = false) {
+/** `kind: 'person'`: a knock on someone with no drop, so `id` is their user id.
+ * Returns { connectionId } | { pending, already } | { short: true } | { error }. */
+export async function payIn({ id, kind }) {
+  const person = kind === 'person';
+  const viaProfile = !person && !!kind && kind !== 'hookup';
   try {
     const token = await AsyncStorage.getItem('token');
     const res = await fetch(`${API_BASE_URL}/api/v1/unlock-requests`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ target_type: 'drop', target_id: postId, payment_method: 'coins', ...(viaProfile ? { via_profile: true } : {}) }),
+      body: JSON.stringify({ target_type: person ? 'user' : 'drop', target_id: id, payment_method: 'coins', ...(viaProfile ? { via_profile: true } : {}) }),
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.connection_id) return { connectionId: data.connection_id, fresh: !data.already_unlocked };
@@ -86,12 +89,12 @@ export function settleKnock(navigation, post, r, showToast) {
   const who = post.anonymous_name || 'They';
   if (r.connectionId) navigation.navigate('DropChat', { connectionId: r.connectionId, linkedUp: !!r.fresh });
   else if (r.pending) knockSent(navigation, post, who, r.already);
-  else if (r.short) navigation.navigate('Coins', { knockFor: { id: post.id, name: post.anonymous_name || null, cost: r.cost || LINKUP_COST, viaProfile: !!post.kind && post.kind !== 'hookup' } });
+  else if (r.short) navigation.navigate('Coins', { knockFor: { id: post.id, name: post.anonymous_name || null, cost: r.cost || LINKUP_COST, kind: post.kind || null } });
   else showToast?.({ type: 'warning', message: r.error });
 }
 
 /** Tap Knock: confirm, then pay and settle. */
 export async function knockIn(navigation, post, showToast) {
   if (!(await confirm(knockCopy(post)))) return;
-  settleKnock(navigation, post, await payIn(post.id, !!post.kind && post.kind !== 'hookup'), showToast);
+  settleKnock(navigation, post, await payIn(post), showToast);
 }

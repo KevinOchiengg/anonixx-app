@@ -2,11 +2,15 @@
 import { useKept } from "@/lib/pageMemory";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AtSign, Bell, Bookmark, Coins, DoorOpen, Gift, Heart, MessageCircle, Radio, Sparkles, type LucideIcon,
 } from "lucide-react";
 import AppShell from "./AppShell";
 import AuthorAvatar from "./AuthorAvatar";
+import AuthorSheet from "./AuthorSheet";
+import { useKnock } from "./KnockPay";
+import { linkedChat } from "@/lib/linkup";
 import {
   ACTIVITY_FILTERS, ACTIVITY_READ_EVENT, activityApi, sectionOf, timeAgo,
   type ActivityCategory, type ActivityItem,
@@ -34,38 +38,40 @@ const KIND_ICON: Record<string, { Icon: LucideIcon; tone: string }> = {
 const FALLBACK_ICON = { Icon: Bell, tone: "rose" };
 
 type Actor = ActivityItem["actors"][number];
+type OnPerson = (p: Actor, kind: string) => void;
 
 function iconFor(kind: string) {
   return KIND_ICON[kind] || FALLBACK_ICON;
 }
 
-function Who({ item }: { item: ActivityItem }) {
+function Who({ item, onPerson }: { item: ActivityItem; onPerson: OnPerson }) {
+  const open = (p: Actor) => onPerson(p, item.kind);
   const [first, second] = item.actors;
   if (!first) return null;
   const others = item.count - 1;
-  if (others <= 0) return <Person p={first} />;
-  if (others === 1 && second) return <><Person p={first} /> and <Person p={second} /></>;
-  return <><Person p={first} /> and {others} others</>;
+  if (others <= 0) return <Person p={first} onOpen={open} />;
+  if (others === 1 && second) return <><Person p={first} onOpen={open} /> and <Person p={second} onOpen={open} /></>;
+  return <><Person p={first} onOpen={open} /> and {others} others</>;
 }
 
-function Person({ p }: { p: Actor }) {
-  return <Link href={`/room/${p.id}`} className="act-person"><b>{p.name}</b></Link>;
+function Person({ p, onOpen }: { p: Actor; onOpen: (p: Actor) => void }) {
+  return <button type="button" className="act-person" onClick={() => onOpen(p)}><b>{p.name}</b></button>;
 }
 
-function Avatar({ item }: { item: ActivityItem }) {
+function Avatar({ item, onPerson }: { item: ActivityItem; onPerson: OnPerson }) {
   const { Icon, tone } = iconFor(item.kind);
   const [first, second] = item.actors;
   return (
     <span className={`act-ava${second ? " stack" : ""}`}>
       {first ? (
         <>
-          <Link href={`/room/${first.id}`} className="act-face" aria-label={`${first.name}'s Room`}>
+          <button type="button" className="act-face" onClick={() => onPerson(first, item.kind)} aria-label={`See ${first.name}'s profile`}>
             <AuthorAvatar src={first.avatar_url} seed={first.id} name={first.name} gender={first.gender} size={48} />
-          </Link>
+          </button>
           {second ? (
-            <Link href={`/room/${second.id}`} className="act-face back" aria-label={`${second.name}'s Room`}>
+            <button type="button" className="act-face back" onClick={() => onPerson(second, item.kind)} aria-label={`See ${second.name}'s profile`}>
               <AuthorAvatar src={second.avatar_url} seed={second.id} name={second.name} gender={second.gender} size={48} />
-            </Link>
+            </button>
           ) : null}
           <i className={`act-kind ${tone}`}><Icon strokeWidth={2.4} aria-hidden /></i>
         </>
@@ -89,13 +95,13 @@ function Thumb({ item }: { item: ActivityItem }) {
   return null;
 }
 
-function Row({ item }: { item: ActivityItem }) {
+function Row({ item, onPerson }: { item: ActivityItem; onPerson: OnPerson }) {
   const body = (
     <>
-      <Avatar item={item} />
+      <Avatar item={item} onPerson={onPerson} />
       <span className="act-body">
         <span className="act-line">
-          {item.actors.length ? <><Who item={item} /> {item.action}</> : <b>{item.title}</b>}
+          {item.actors.length ? <><Who item={item} onPerson={onPerson} /> {item.action}</> : <b>{item.title}</b>}
           <time dateTime={item.at}> · {timeAgo(item.at)}</time>
         </span>
         {item.text ? <span className="act-text">{item.actors.length ? `“${item.text}”` : item.text}</span> : null}
@@ -118,6 +124,24 @@ function Inner() {
   const [error, setError] = useState("");
   const [loadingMore, setLoadingMore] = useState(false);
   const sentinel = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const [who, setWho] = useState<Actor | null>(null);
+  const [toast, setToast] = useState("");
+  const { knockPerson, ui: knockUi } = useKnock(setToast);
+
+  // Their details card, as on the feed. Already linked opens the chat; a knock on you opens their Room to answer it.
+  const openPerson: OnPerson = async (p, kind) => {
+    const chat = await linkedChat(p.id);
+    if (chat) router.push(`/chat/${chat}`);
+    else if (kind === "linkup_request") router.push(`/room/${p.id}`);
+    else setWho(p);
+  };
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(""), 2800);
+    return () => window.clearTimeout(t);
+  }, [toast]);
 
   useEffect(() => {
     let alive = true;
@@ -193,11 +217,20 @@ function Inner() {
         sections.map((s) => (
           <section key={s.name} className="act-section">
             <h2>{s.name}</h2>
-            {s.rows.map((it) => <Row key={it.id} item={it} />)}
+            {s.rows.map((it) => <Row key={it.id} item={it} onPerson={openPerson} />)}
           </section>
         ))
       )}
       {next ? <div ref={sentinel} className="act-more">{loadingMore ? "Loading…" : ""}</div> : null}
+      {who ? (
+        <AuthorSheet
+          who={{ user_id: who.id, anonymous_name: who.name, avatar_url: who.avatar_url, gender: who.gender }}
+          onClose={() => setWho(null)}
+          onLinkUp={() => knockPerson(who.id, who.name)}
+        />
+      ) : null}
+      {knockUi}
+      {toast ? <div className="act-toast" role="status">{toast}</div> : null}
     </div>
   );
 }

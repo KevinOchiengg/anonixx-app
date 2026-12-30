@@ -136,7 +136,7 @@ export default function AnonProfileSheet({
   }, [visible, anonymousName]);
 
   // ── Link up: the one-tap knock on their post. ──
-  // byUser (opened from a comment): sends a request on their latest post that they accept or
+  // byUser (opened from a comment or Activity): a knock on their latest post, or on them if they have none, that they accept or
   // decline (coins leave only on accept), or opens the chat if you're already linked.
   const handleLinkUp = useCallback(async () => {
     if (!post && !(byUser && userId)) return;
@@ -150,8 +150,11 @@ export default function AnonProfileSheet({
       if (t.connection_id) {
         closeSheet();
         setTimeout(() => navigation?.navigate('DropChat', { connectionId: t.connection_id }), 300);
-      } else if (!t.post) showToast({ type: 'info', message: `${anonymousName || 'They'} hasn't posted anything to link up on yet.` });
-      else setPay({ target: t.post, copy: knockCopy(t.post) });
+        return;
+      }
+      const target = t.post || (t.person ? { id: userId, kind: 'person', anonymous_name: anonymousName } : null);
+      if (target) setPay({ target, copy: knockCopy(target) });
+      else showToast({ type: 'info', message: `${anonymousName || 'They'} isn't taking Knocks right now.` });
     } catch {
       showToast({ type: 'warning', message: "Can't reach Anonixx right now." });
     }
@@ -161,7 +164,7 @@ export default function AnonProfileSheet({
     if (!pay || paying) return;
     setPaying(true);
     const { target } = pay;
-    const r = await payIn(target.id, !!target.kind && target.kind !== 'hookup');
+    const r = await payIn(target);
     setPaying(false);
     closeSheet();
     setTimeout(() => settleKnock(navigation, target, r, showToast), 300);
@@ -368,7 +371,7 @@ export default function AnonProfileSheet({
                       <Text style={styles.connectBtnText}>Link Up</Text>
                     </View>
                   </TouchableOpacity>
-                  <Text style={styles.connectSub}>'They decide. No answer in 7 days, your coins come back.'</Text>
+                  <Text style={styles.connectSub}>They decide. No answer in 7 days, your coins come back.</Text>
                 </>
               )}
 

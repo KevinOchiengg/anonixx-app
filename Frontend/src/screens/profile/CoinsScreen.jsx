@@ -302,7 +302,7 @@ export default function CoinsScreen({ navigation, route }) {
   useEffect(() => {
     if (!knockFor || walking.current || (balance ?? 0) < (knockFor.cost || LINKUP_COST)) return;
     walking.current = true;
-    payIn(knockFor.id, !!knockFor.viaProfile).then((r) => {
+    payIn(knockFor).then((r) => {
       if (r.connectionId) navigation.replace('DropChat', { connectionId: r.connectionId, linkedUp: !!r.fresh });
       else if (r.pending) {
         navigation.goBack();
