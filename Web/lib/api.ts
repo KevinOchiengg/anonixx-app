@@ -155,7 +155,7 @@ export async function loadMoreClient(cursor?: string | null, like?: string): Pro
     // `like`: the shared drop the visit started on, so what follows is more like it.
     const q = cursor ? `?cursor=${encodeURIComponent(cursor)}` : like ? `?like=${encodeURIComponent(like)}` : "";
     const res = await fetch(`${API_URL}/public/feed${q}`, {
-      signal: ctl.signal, headers: { ...placeHeaders(), "X-Device-Id": getDeviceId() },
+      signal: ctl.signal, headers: { ...placeHeaders(), "X-Device-Id": getDeviceId(), "X-Content-Mode": "full" },
     });
     return res.ok ? ((await res.json()) as FeedPage) : null;
   } catch {

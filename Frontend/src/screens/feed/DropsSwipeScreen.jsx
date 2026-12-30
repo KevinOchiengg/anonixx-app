@@ -370,8 +370,9 @@ const PaywallLock = ({ poster, price, busy, onUnlock }) => (
 
 // Admin video drops marked for guests: GUEST_PREVIEW_SECONDS, then sign up to keep watching.
 const GUEST_PREVIEW_SECONDS = 9;
-// Guests get the Heads up card (to sign-up) after every GUEST_SIGNUP_EVERY drops.
-const GUEST_SIGNUP_EVERY = 9;
+// Guests get the Heads up card (to sign-up) once a visit, after this many drops.
+const GUEST_SIGNUP_AFTER = 20;
+let headsUpShown = false; // once each time the app is opened
 const openSignUp = (navigation) => navigation.navigate('AuthNav', { screen: 'SignUp', params: { fromFeed: true } });
 
 const GuestLock = ({ poster, onJoin }) => (
@@ -1900,19 +1901,21 @@ export default function DropsSwipeScreen({ navigation, route }) {
     return () => clearTimeout(t);
   }, [onScreenId, screenFocused, interested]);
 
-  // Guests: the "Heads up" card opens after every 9th drop they've seen; it leads to sign-up
+  // Guests: the "Heads up" card opens once a visit, after 20 drops; it leads to sign-up
   // or sign-in, or Not now (same as the website).
   const guestSeen = useRef(new Set());
   const [headsUp, setHeadsUp] = useState(false);
   useEffect(() => {
-    if (isAuthenticated || !screenFocused) return;
+    if (isAuthenticated || !screenFocused || headsUpShown) return;
     const item = data[activeIndex];
     if (!item || item.__ad || item.__live) return;
     const key = item.__replayKey || item.id;
     if (guestSeen.current.has(key)) return;
     guestSeen.current.add(key);
-    const n = guestSeen.current.size;
-    if (n > 1 && (n - 1) % GUEST_SIGNUP_EVERY === 0) setHeadsUp(true);
+    if (guestSeen.current.size > GUEST_SIGNUP_AFTER) {
+      headsUpShown = true;
+      setHeadsUp(true);
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIndex, isAuthenticated, screenFocused]);
 

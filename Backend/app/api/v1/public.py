@@ -13,7 +13,7 @@ from app.api.v1.drops import (
     batch_format_drops, live_filter, _viewer_key, _none_list, _none_value, _seen_drop_ids, _fetch_for_you, _recycled_page, RECYCLE_PREFIX,
 )
 from app.utils import ranker, taste
-from app.utils.content_mode import SAFE_FILTER, showcase_ok
+from app.utils.content_mode import GUEST_FILTER, SAFE_FILTER, mature_allowed, showcase_ok
 from app.utils.search_safety import fold
 from app.utils.feed_mix import not_promoted, first_page_extras, apply_first_page_extras
 from app.tasks import scheduled_publisher
@@ -31,7 +31,7 @@ _NOT_THIN = {"$expr": {"$gte": [{"$strLenCP": {"$trim": {"input": {"$ifNull": ["
 _LIVE = {"is_active": True, "moderation_status": "visible"}
 
 # A brand-new guest's first feed page, kept briefly so a rush of new visitors doesn't each wait on
-# the database. Keyed by (country, time zone, ranker on, limit).
+# the database. Keyed by (country, time zone, ranker on, 18+ allowed, limit).
 NEWCOMER_CACHE_S = 30
 NEWCOMER_CACHE_MAX = 256
 _newcomer_cache: dict = {}
@@ -52,11 +52,16 @@ async def public_feed(
     x_country: Optional[str] = Header(None, alias="X-Country"),
     x_device_id: Optional[str] = Header(None, alias="X-Device-Id"),
     x_tz: Optional[str] = Header(None, alias="X-Tz"),
+    x_content_mode: Optional[str] = Header(None, alias="X-Content-Mode"),
+    user_agent: Optional[str] = Header(None),
     db = Depends(get_database),
 ):
     scheduled_publisher.nudge(db)
     now = datetime.now(timezone.utc)
-    query: dict = {**_LIVE, **SAFE_FILTER, **live_filter(now)}   # finished "tonight" hookups drop out
+    # Guests in a browser watch everything, 18+ included; the site asks their age first. Server renders and Google don't.
+    adult = mature_allowed(x_content_mode, None, user_agent)
+    content = GUEST_FILTER if adult else SAFE_FILTER
+    query: dict = {**_LIVE, **content, **live_filter(now)}   # finished "tonight" hookups drop out
     stream = {"$and": [query, not_promoted(now)]}
     country = country_from_header(x_country)
 
@@ -69,7 +74,7 @@ async def public_feed(
     viewer_taste, seen, seed = await asyncio.gather(
         taste.load(db, viewer_key),
         _seen_drop_ids(db, viewer_key) if viewer_key and not recycling else _none_list(),
-        taste.seed_drop(db, seed_id, SAFE_FILTER),
+        taste.seed_drop(db, seed_id, content),
     )
     # Arrived on a shared drop: what follows leans towards drops like it.
     if seed_id:
@@ -78,7 +83,7 @@ async def public_feed(
 
     # A brand-new guest's first page is the same for everyone in their country and time zone.
     newcomer = not cursor and not seen and not seed_id
-    cache_key = (country, x_tz, ranked, limit) if newcomer and not viewer_taste else None
+    cache_key = (country, x_tz, ranked, adult, limit) if newcomer and not viewer_taste else None
     if cache_key and (hit := _newcomer_cache.get(cache_key)) and hit[0] > time.monotonic():
         return hit[1]
 
@@ -103,7 +108,7 @@ async def public_feed(
     (page, next_cursor, has_more), extras = await asyncio.gather(
         main_page(),
         first_page_extras(
-            db, stream_query=stream, pool_query=query, opener_query=query, now=now, day=day, country=country,
+            db, stream_query=stream, pool_query=query, opener_query={**query, **SAFE_FILTER}, now=now, day=day, country=country,
             showcase=newcomer, opener=newcomer,
         ) if not cursor else _none_value(),
     )
