@@ -181,17 +181,16 @@ function ConfessionCard({
             ) : (
               <View pointerEvents="none">{copy}</View>
             )}
+            {(cut || open) && (
+              <TouchableOpacity
+                onPress={toggle} hitSlop={HIT_SLOP} style={c.more}
+                accessibilityRole="button" accessibilityState={{ expanded: open }}
+              >
+                <Text style={c.moreText}>{open ? 'Show less' : 'Read the rest'}</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
-
-        {(cut || open) && (
-          <TouchableOpacity
-            onPress={toggle} hitSlop={HIT_SLOP} style={c.more}
-            accessibilityRole="button" accessibilityState={{ expanded: open }}
-          >
-            <Text style={c.moreText}>{open ? 'Show less' : 'Read the rest'}</Text>
-          </TouchableOpacity>
-        )}
 
         {(facts.length > 0 || (isOwnPost && cat === 'linkup' && post.live_until)) && (
           <View style={c.chips} pointerEvents="box-none">
@@ -279,7 +278,7 @@ const c = StyleSheet.create({
   },
   bodyLead: { fontSize: rf(18), lineHeight: rf(27), color: T.text },
   openPad: { paddingBottom: rp(6) },
-  more: { alignSelf: 'flex-start', marginLeft: rp(16), marginTop: -rp(4) },
+  more: { alignSelf: 'flex-start', marginTop: rp(10) },
   moreText: { fontFamily: 'DMSans-SemiBold', fontSize: rf(14), color: T.text, textDecorationLine: 'underline' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: rp(6), marginLeft: rp(16) },
   chip: {

@@ -46,14 +46,14 @@
 /* "Read the rest" opens the text in place; long ones scroll inside the card. */
 .cc-copy.open {
   max-height: calc(100dvh - 352px); min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  touch-action: pan-y; scrollbar-width: thin; padding-right: 6px;
+  touch-action: pan-y; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.22) transparent; padding-right: 6px;
   -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 18px), transparent);
           mask-image: linear-gradient(180deg, #000 calc(100% - 18px), transparent);
 }
 .cc-copy.open .cc-head, .cc-copy.open .cc-body { display: block; -webkit-line-clamp: unset; overflow: visible; }
 .cc-copy.open .cc-body { padding-bottom: 14px; }
 .cc-more {
-  margin: -4px 0 0 16px; padding: 2px 0; font-size: 14px; font-weight: 600; color: var(--fg);
+  display: block; margin: 10px 0 0; padding: 2px 0; font-size: 14px; font-weight: 600; color: var(--fg);
   text-decoration: underline; text-underline-offset: 3px;
 }
 
