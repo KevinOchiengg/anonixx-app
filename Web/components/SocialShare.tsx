@@ -12,7 +12,7 @@ import { dropShareUrl, myInviteCode, handCaption, shareTarget, type ShareMedium 
 
 type App = "tiktok" | "x" | "telegram" | "save";
 type SocialFile = { status: "ready" | "making" | "failed"; kind: "video" | "photo"; urls: string[]; caption: string; telegram: boolean };
-type Posted = Partial<Record<App, { at: string; by_hand: boolean }>>;
+type Posted = Partial<Record<App | "instagram" | "facebook", { at: string; by_hand: boolean }>>;
 type Job = { id: string; status: string; error?: string; platforms: { telegram?: { status?: string; url?: string; error?: string } } };
 
 const APPS: Record<App, { name: string; look: "clean"; tile: string; icon: React.ReactNode }> = {
@@ -25,12 +25,15 @@ const POLL_MS = 3000;
 const GIVE_UP_MS = 10 * 60_000;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function Tile({ label, tile = "", posted, onClick, href, children }: { label: string; tile?: string; posted?: boolean; onClick?: () => void; href?: string; children: React.ReactNode }) {
-  const inner = <><span className={`so-tile ${tile}`}>{children}</span>{label}{posted ? <span className="so-posted"><Check aria-hidden />Posted</span> : null}</>;
+function Tile({ label, tile = "", posted, onClick, href, children }: { label: string; tile?: string; posted?: string | false; onClick?: () => void; href?: string; children: React.ReactNode }) {
+  const inner = <><span className={`so-tile ${tile}`}>{children}</span>{label}{posted ? <span className="so-posted"><Check aria-hidden />{posted}</span> : null}</>;
   return href
     ? <a className="so-app" href={href} target="_blank" rel="noopener noreferrer" onClick={onClick}>{inner}</a>
     : <button type="button" className="so-app" onClick={onClick}>{inner}</button>;
 }
+
+/** "Posted" once both pages have the drop, or the name of the one that does. */
+const onPages = (p: Posted) => (p.instagram && p.facebook ? "Posted" : p.instagram ? "Instagram" : p.facebook ? "Facebook" : false);
 
 function download(files: File[]) {
   for (const file of files) {
@@ -133,6 +136,7 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
     try {
       const r = await api<{ posted: Posted }>(`/publisher/drops/${post.id}/posted`, { method: "POST", body: { app, posted: on } });
       onPosted(r.posted);
+      if (!on) setHanded((h) => (h === "shared" ? null : h));
     } catch {
       if (live.current) setError("Couldn't save that. Try again.");
     } finally {
@@ -161,6 +165,7 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
     try {
       await navigator.share({ files, text });
       handedOver("shared");
+      await mark(true);
     } catch (e) {
       if ((e as DOMException)?.name !== "AbortError") setError(`Couldn't open ${name}. Try again.`);
     }
@@ -179,6 +184,8 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
   }
 
   const ready = !!files;
+  // Posted on this visit. A drop posted earlier keeps "Open", so it can go out again.
+  const finished = !!handed && !!posted;
   return (
     <>
       <div className="so-head">
@@ -187,7 +194,7 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
       </div>
       {posted ? (
         <p className="so-already">
-          <Check aria-hidden />Posted {ago(posted.at)}
+          <Check aria-hidden />{finished ? "Posted" : `Posted ${ago(posted.at)}`}
           {posted.by_hand ? <button type="button" onClick={() => mark(false)} disabled={marking}>Not posted?</button> : null}
         </p>
       ) : null}
@@ -206,14 +213,16 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }: {
       {error ? <p className="small err" role="alert">{error}</p> : null}
       {error && !ready ? (
         <button type="button" className="btn so-go" onClick={() => { setError(""); setTries((n) => n + 1); }}>Try again</button>
+      ) : finished ? (
+        <button type="button" className="btn so-go" onClick={() => window.location.assign("/")} disabled={marking}>Done</button>
       ) : (
-        <button type="button" className="btn so-go" onClick={send} disabled={!ready || sending}>
+        <button type="button" className="btn so-go" onClick={send} disabled={!ready || sending || marking}>
           {!ready ? `Making your ${what}…` : sending ? "Posting…" : app === "save" ? `Save ${what}` : toChannel ? "Post to our channel" : `Open ${name}`}
         </button>
       )}
       <p className="so-note" aria-live="polite">
         {handed === "saved" ? "Saved to your downloads. " : ""}
-        {handed && !posted ? <button type="button" onClick={() => mark(true)} disabled={marking}>Mark as posted</button>
+        {handed && !posted && (handed === "saved" || error) ? <button type="button" onClick={() => mark(true)} disabled={marking}>Mark as posted</button>
           : error || handed ? "" : !ready ? "The first time can take a few minutes." : toChannel ? "Goes straight to the channel." : app === "save" ? "" : `This copies the caption. Pick ${name} in the next menu.`}
       </p>
     </>
@@ -263,9 +272,9 @@ export default function SocialShare({ post, uid, onClose, onCopied }: { post: Po
           <h4>Post the {what}</h4>
           <div className="so-grid">
             {(["tiktok", "x", "telegram"] as const).map((id) => (
-              <Tile key={id} label={APPS[id].name} tile={APPS[id].tile} posted={!!posted[id]} onClick={() => setApp(id)}>{APPS[id].icon}</Tile>
+              <Tile key={id} label={APPS[id].name} tile={APPS[id].tile} posted={!!posted[id] && "Posted"} onClick={() => setApp(id)}>{APPS[id].icon}</Tile>
             ))}
-            <Tile label="Our pages" tile="so-pages" onClick={() => setPages(true)}><Instagram aria-hidden /></Tile>
+            <Tile label="Our pages" tile="so-pages" posted={onPages(posted)} onClick={() => setPages(true)}><Instagram aria-hidden /></Tile>
             <Tile label={`Save ${what}`} onClick={() => setApp("save")}>{APPS.save.icon}</Tile>
           </div>
         </section>

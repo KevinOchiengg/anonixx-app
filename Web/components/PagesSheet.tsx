@@ -88,7 +88,7 @@ export default function PagesSheet({ dropId, onClose }: { dropId: string; onClos
     if (!page?.ready) return <span className="pp-state">Not connected</span>;
     if (id === "instagram" && st?.instagram_left === 0) return <span className="pp-state">No posts left today</span>;
     if (page.last?.unconfirmed) return <span className="pp-state">May be live. Check the page</span>;
-    if (page.last) return <span className="pp-state">Posted {ago(page.last.at)}{page.last.url ? <a href={page.last.url} target="_blank" rel="noopener noreferrer">View <ExternalLink aria-hidden /></a> : null}</span>;
+    if (page.last) return <span className="pp-state ok"><Check aria-hidden /> Posted {ago(page.last.at)}{page.last.url ? <a href={page.last.url} target="_blank" rel="noopener noreferrer">View <ExternalLink aria-hidden /></a> : null}</span>;
     return null;
   }
 

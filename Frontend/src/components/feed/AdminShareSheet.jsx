@@ -36,13 +36,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function Tile({ label, tile, posted, onPress, children }) {
   return (
-    <TouchableOpacity style={s.app} onPress={onPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={posted ? `${label}, posted` : label}>
+    <TouchableOpacity style={s.app} onPress={onPress} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={posted === 'Posted' ? `${label}, posted` : posted ? `${label}, posted on ${posted}` : label}>
       <View style={[s.appTile, tile && { backgroundColor: tile }]}>{children}</View>
       <Text style={s.appText} numberOfLines={1}>{label}</Text>
-      {posted ? <View style={s.posted}><Check size={13} color={THEME.success} /><Text style={s.postedText}>Posted</Text></View> : null}
+      {posted ? <View style={s.posted}><Check size={13} color={THEME.success} /><Text style={s.postedText} numberOfLines={1}>{posted}</Text></View> : null}
     </TouchableOpacity>
   );
 }
+
+/** "Posted" once both pages have the drop, or the name of the one that does. */
+const onPages = (p) => (p.instagram && p.facebook ? 'Posted' : p.instagram ? 'Instagram' : p.facebook ? 'Facebook' : false);
 
 function VideoPreview({ uri }) {
   const player = useVideoPlayer(uri, (p) => { p.loop = true; p.muted = true; p.play(); });
@@ -50,7 +53,7 @@ function VideoPreview({ uri }) {
 }
 
 /** Makes the file, then hands it to the phone's share menu or the Telegram channel. */
-function Prepare({ post, app, allPosted, onBack, onShared, onPosted }) {
+function Prepare({ post, app, allPosted, onBack, onShared, onPosted, onHome }) {
   const { name, look } = APPS[app];
   const posted = allPosted[app];
   const photo = post.media_type === 'image';
@@ -140,6 +143,7 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }) {
       const { ok, data } = await apiFetch(`/publisher/drops/${post.id}/posted`, { method: 'POST', body: { app, posted: on } });
       if (!ok) throw new Error();
       onPosted(data.posted);
+      if (!on) setHanded(false);
     } catch {
       if (live.current) setError("Couldn't save that. Try again.");
     } finally {
@@ -160,7 +164,9 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }) {
       setHanded(true);
     } catch {
       setError(`Couldn't open ${name}. Try again.`);
+      return;
     }
+    await mark(true);
   };
 
   if (done) {
@@ -179,6 +185,8 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }) {
 
   const ready = !!files;
   const retry = !!error && !ready;
+  // Posted on this visit. A drop posted earlier keeps "Open", so it can go out again.
+  const finished = handed && !!posted;
   return (
     <View>
       <View style={s.prepHead}>
@@ -187,7 +195,7 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }) {
       </View>
       {posted ? (
         <View style={s.already}>
-          <Check size={14} color={THEME.success} /><Text style={s.alreadyText}>Posted {ago(posted.at)}</Text>
+          <Check size={14} color={THEME.success} /><Text style={s.alreadyText}>{finished ? 'Posted' : `Posted ${ago(posted.at)}`}</Text>
           {posted.by_hand ? (
             <TouchableOpacity onPress={() => mark(false)} disabled={marking} hitSlop={12} accessibilityRole="button">
               <Text style={s.undo}>Not posted?</Text>
@@ -206,13 +214,13 @@ function Prepare({ post, app, allPosted, onBack, onShared, onPosted }) {
         </View>
       </View>
       {error ? <Text style={s.err}>{error}</Text> : null}
-      <TouchableOpacity style={[s.btn, s.wide, { marginTop: 18 }, !retry && (!ready || sending) && { opacity: 0.45 }]} disabled={!retry && (!ready || sending)}
-        onPress={retry ? () => { setError(''); setTries((n) => n + 1); } : send}>
+      <TouchableOpacity style={[s.btn, s.wide, { marginTop: 18 }, !retry && (!ready || sending || marking) && { opacity: 0.45 }]} disabled={!retry && (!ready || sending || marking)}
+        onPress={retry ? () => { setError(''); setTries((n) => n + 1); } : finished ? onHome : send}>
         <Text style={s.btnText}>
-          {retry ? 'Try again' : !ready ? `Making your ${what}…` : sending ? 'Posting…' : toChannel ? 'Post to our channel' : `Open ${name}`}
+          {retry ? 'Try again' : finished ? 'Done' : !ready ? `Making your ${what}…` : sending ? 'Posting…' : toChannel ? 'Post to our channel' : `Open ${name}`}
         </Text>
       </TouchableOpacity>
-      {handed && !posted ? (
+      {handed && !posted && error ? (
         <TouchableOpacity style={s.markRow} onPress={() => mark(true)} disabled={marking} accessibilityRole="button">
           <Text style={s.mark}>Mark as posted</Text>
         </TouchableOpacity>
@@ -314,7 +322,7 @@ function Pages({ dropId, onClose }) {
     if (p.last) {
       return (
         <View style={s.stateRow}>
-          <Text style={s.state}>Posted {ago(p.last.at)}</Text>
+          <Check size={14} color={THEME.success} /><Text style={[s.state, { color: THEME.success }]}>Posted {ago(p.last.at)}</Text>
           {p.last.url ? <Text style={s.view} onPress={() => Linking.openURL(p.last.url)}>View</Text> : null}
         </View>
       );
@@ -382,7 +390,7 @@ function Pages({ dropId, onClose }) {
   );
 }
 
-export default function AdminShareSheet({ post, onClose, onShared, onShareLink, onCopied }) {
+export default function AdminShareSheet({ post, onClose, onHome, onShared, onShareLink, onCopied }) {
   const insets = useSafeAreaInsets();
   const [view, setView] = useState('menu');   // menu | pages | an app
   const [posted, setPosted] = useState({});
@@ -418,8 +426,8 @@ export default function AdminShareSheet({ post, onClose, onShared, onShareLink, 
         <View style={s.group}>
           <Text style={s.groupTitle}>Post the {post.media_type === 'image' ? 'photos' : 'video'}</Text>
           <View style={s.grid}>
-            {Object.entries(APPS).map(([id, a]) => <Tile key={id} label={a.name} tile={a.tile} posted={!!posted[id]} onPress={() => setView(id)}>{a.icon}</Tile>)}
-            <Tile label="Our pages" tile="#dd2a7b" onPress={() => setView('pages')}><Instagram size={26} color="#fff" /></Tile>
+            {Object.entries(APPS).map(([id, a]) => <Tile key={id} label={a.name} tile={a.tile} posted={!!posted[id] && 'Posted'} onPress={() => setView(id)}>{a.icon}</Tile>)}
+            <Tile label="Our pages" tile="#dd2a7b" posted={onPages(posted)} onPress={() => setView('pages')}><Instagram size={26} color="#fff" /></Tile>
           </View>
         </View>
       ) : null}
@@ -446,7 +454,7 @@ export default function AdminShareSheet({ post, onClose, onShared, onShareLink, 
             {APPS[view] ? null : <Text style={s.title}>{view === 'pages' ? 'Post to our pages' : 'Share'}</Text>}
             <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 560 }}>
               {!post ? null : view === 'pages' ? <Pages dropId={post.id} onClose={onClose} />
-                : APPS[view] ? <Prepare key={view} post={post} app={view} allPosted={posted} onBack={() => setView('menu')} onShared={() => onShared(post)} onPosted={setPosted} />
+                : APPS[view] ? <Prepare key={view} post={post} app={view} allPosted={posted} onBack={() => setView('menu')} onShared={() => onShared(post)} onPosted={setPosted} onHome={onHome} />
                   : menu}
             </ScrollView>
           </Pressable>

@@ -314,6 +314,7 @@ async def social_file_status(drop_id: str, look: social_file.Look, db=Depends(ge
 
 # ── "Mark as posted": other apps never tell us, so the admin does ────
 HAND_APPS = ("tiktok", "x", "telegram", "clapper")
+POSTED_APPS = ("instagram", "facebook", *HAND_APPS)
 
 
 class HandPostBody(BaseModel):
@@ -323,7 +324,7 @@ class HandPostBody(BaseModel):
 
 async def _posted_out(db, drop: dict) -> dict:
     live = await _went_live(db, str(drop["_id"]))
-    posted = {a: {"at": live[a]["at"], "by_hand": False} for a in HAND_APPS if a in live and not live[a]["unconfirmed"]}
+    posted = {a: {"at": live[a]["at"], "by_hand": False} for a in POSTED_APPS if a in live and not live[a]["unconfirmed"]}
     for app, when in (drop.get("social_posted") or {}).items():
         posted[app] = {"at": when.isoformat(), "by_hand": True}
     return {"posted": posted}

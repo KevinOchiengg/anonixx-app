@@ -2010,6 +2010,17 @@ export default function DropsSwipeScreen({ navigation, route }) {
   ), [goTo]);
   const feedGestures = useMemo(() => Gesture.Simultaneous(chromeLongPress, feedPan), [chromeLongPress, feedPan]);
 
+  // A fresh feed from the top, without the linked drop or search results it was opened on.
+  const goHome = () => {
+    setAdminShare(null);
+    setLinkedPost(null);
+    setLinkedQueue(null);
+    likeRef.current = null;
+    navigation.setParams({ dropId: undefined, queue: undefined, commentId: undefined });
+    flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
+    loadFeed(true);
+  };
+
   // Opened from a shared link (anonixx.com/drop/<id>): show that drop first.
   const linkedDropId = route?.params?.dropId;
   const inviteFromLink = route?.params?.r;
@@ -2255,6 +2266,7 @@ export default function DropsSwipeScreen({ navigation, route }) {
       <AdminShareSheet
         post={adminShare}
         onClose={() => setAdminShare(null)}
+        onHome={goHome}
         onShared={(p) => signal(p.id, 'share')}
         onCopied={() => showToast({ type: 'success', message: 'Link copied.' })}
         onShareLink={sharePost}

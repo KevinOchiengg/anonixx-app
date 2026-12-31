@@ -122,17 +122,17 @@ def test_what_can_be_shared_by_hand(drop, allowed):
 
 
 def test_i_posted_it_can_be_marked_and_taken_off(setup):  # noqa: F811
-    went = {"x": {"status": "posted"}, "telegram": {"status": "unconfirmed"}}
+    went = {"x": {"status": "posted"}, "instagram": {"status": "posted"}, "telegram": {"status": "unconfirmed"}}
     _, db, doc = setup({"platforms": went, "processed_at": NOW})
 
     def mark(app, posted=True):
         body = api.HandPostBody(app=app, posted=posted)
         return asyncio.run(api.mark_hand_post(doc["drop_id"], body, db=db, _="admin"))["posted"]
 
-    assert set(asyncio.run(api.hand_posts(doc["drop_id"], db=db, _="admin"))["posted"]) == {"x"}
+    assert set(asyncio.run(api.hand_posts(doc["drop_id"], db=db, _="admin"))["posted"]) == {"x", "instagram"}
     marked = mark("tiktok")
     assert marked["tiktok"]["by_hand"] and not marked["x"]["by_hand"]
-    assert set(mark("tiktok", False)) == {"x"}
+    assert set(mark("tiktok", False)) == {"x", "instagram"}
 
 
 # ── Telegram ─────────────────────────────────────────────────────
